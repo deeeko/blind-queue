@@ -1,0 +1,16 @@
+\clearpage\phantomsection\addcontentsline{toc}{section}{\protect\numberline{}Tools to install}\hypertarget{tools}{}{\sffamily\bfseries\fontsize{20}{24}\selectfont Tools to install\par}\vspace{3pt}
+Your agent can install everything in this section. The Markdown guide holds the same list with copy-ready commands. ``Version used'' is what we ran on this project.
+\input{gen/tools}
+\subsection{Contract packages}
+Already pinned in \code{contracts-reference/package.json}. Run \code{npm install} in that folder. The folder's \code{.npmrc} turns on \code{legacy-peer-deps}, because OpenZeppelin's package names an older Zama version than the one we use. The pair compiles and passes all our tests. \ME
+\input{gen/pk1}
+\subsection{Web app packages}
+Current versions on the public package index on 23 December 2026. We have \textbf{not} built the web app with them yet. \SO
+\input{gen/pk2}
+\subsection{Python packages}
+\input{gen/pk3}
+\subsection{Only a person may do these}
+\begin{itemize}\item Create the browser wallet and write down its recovery phrase on paper. Use a new wallet with no real money.
+\item Type the deploy key into the keystore: \code{npx hardhat keystore set BSC\_TESTNET\_PRIVATE\_KEY}. Never paste a key into a chat, a file or a prompt.
+\item Sign in to GitHub, HackQuest, X, Discord and the hosting service.
+\item Claim test BNB. The official pages list 0.3 test BNB every 24 hours \src{16}. We have also seen a condition of a small real balance, so try this early.\end{itemize}

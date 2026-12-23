@@ -1,0 +1,22 @@
+# dependencies and build output
+node_modules/
+.venv/
+.tools/
+__pycache__/
+contracts-reference/artifacts/
+contracts-reference/cache/
+dist/
+test-results/
+playwright-report/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# private working notes, never in the public repo
+AGENTS.md
+CLAUDE.md
+HACKATHON_STATE.md
+.codex-jobs/
+source/main.log

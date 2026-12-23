@@ -1,0 +1,38 @@
+\chapter{Use case and product}
+\begin{summary}This part follows one saver through a cash shortage, today and with Blind Queue. It then shows why such shortages happen, who the product serves, and where it does not fit.\end{summary}
+\section{Amara's week}
+Amara is an example, not a real person. She has 100 dollars in an onchain savings pool. Four others are in it too: Ben has 60, Chen 140, Dina 200, and one large holder 500. The pool holds 1,000 in total. It has lent out 700 and keeps 300 in cash.
+
+Bad news breaks on a Tuesday evening. Amara wants her 100 back. Ben wants 60, Chen wants 40, the large holder wants all 500. Dina stays. That is 700 of requests against 300 of cash.
+
+\begin{longtable}{@{}L{19mm}R{17mm}R{27mm}R{27mm}L{49mm}@{}}\toprule\hd{Saver}&\hd{Asked for}&\hd{Paid today's way}&\hd{Paid by Blind Queue}&\hd{Balance left in the pool (Blind Queue)}\\\midrule\endhead
+Large holder&500.00&300.00&212.06&287.11\\Amara&100.00&0.00&42.41&57.42\\Ben&60.00&0.00&25.45&34.45\\Chen&40.00&0.00&16.96&122.97\\Dina&none&none&none&200.00\\\midrule
+Gap in treatment&&60 points&0 points&\\\bottomrule\end{longtable}
+\cp{Left: first come, first served, with the large holder first. Right: output of the reference contract, after the 0.39\% exit fee. \ME}
+
+\textbf{Today.} A program working for the large holder reacts within seconds and takes all 300. Amara sees ``insufficient liquidity'' and refreshes the page for days.
+
+\textbf{With Blind Queue.} Amara opens the pool, types 100 and signs. Her phone encrypts the number before it leaves. The screen says: ``Your request is in. This round closes in 41 minutes. Being early gives no advantage.'' The round closes and the contract works out one share for everybody, 109/256, about 42.6\%. After a cooling period she collects 42.41. The other 57.42 is still hers and she can ask again in the next round.
+\begin{plain}Nobody wins by being fast. Amara does not get everything, because the cash is not there. She gets the same deal as the largest holder.\end{plain}
+\section{Why pools run short}
+Diamond and Dybvig described the mechanism in 1983. A bank turns short-term deposits into long-term loans. If everyone stays calm, it works. If each depositor expects the others to leave, leaving first is the sensible choice, and the fear makes itself true \src{1}. The work was recognised with the 2022 prize in economic sciences \src{2}.
+
+Onchain pools have the same shape. In April 2026, after the KelpDAO exploit, Aave lost about \$8.45 billion in deposits within roughly 48 hours \src{3}. The part of the pool holding wrapped ether reached 100\% use, and at that point withdrawals are not possible \src{4}. One analysis put the time to reach it at 1.4 hours, with free cash falling from \$689 million to \$1.5 million \src{5}. In June 2026 a smaller pool, Altura's USDT vault, closed after more than \$8.5 million of redemption requests in a day \src{6}. \SO
+
+None of these sources shows that \emph{watching the queue} made the run worse. That link is our assumption. \AS
+\begin{warn}{Evidence against us.} Rules that limit withdrawals can themselves cause early runs. New York Fed researchers showed this in theory in 2014 \src{7}. A study of money market funds found that such limits made the March 2020 run worse \src{8}. In 2023 the US regulator removed the power of those funds to suspend withdrawals \src{9}. Those rules allowed a sudden stop at somebody's choice. Our queue always runs, by a fixed rule, and always pays what is there. We think that matters, but it is our reading and not a tested result.\end{warn}
+\section{Who it serves}
+\begin{longtable}{@{}L{22mm}L{40mm}L{42mm}L{42mm}@{}}\toprule\hd{Role}&\hd{Gains}&\hd{Risks}&\hd{Duties}\\\midrule\endhead
+Saver&The same share as everyone. Private amounts. No need to be fast&Waits for the round and the cooling. Gets part of the money in a shortage. Pays the exit fee&Read the result, collect the payout, protect the wallet\\
+Pool operator&An orderly exit in place of a race. Large holders can leave without a public signal&Less instant access than rival pools. Must keep enough cash&Publish the rules. Never lend while people queue. Report losses at once\\
+Guardian&A tool against theft that does not warn the thief&Can wrong an innocent person. Becomes a target&Act with several signers, on a schedule, and accept later disclosure\\\bottomrule\end{longtable}
+\section{Why a pool would adopt it, and where it does not fit}
+A pool keeps its lending business and replaces only its exit. The cost is slower withdrawals, one calculation per round, and three transactions per leaving saver (request, settle, withdraw). The plug-in point is an \emph{adapter}: a small contract that receives money the pool may lend and sends repayments back.
+
+It fits pools whose cash is temporarily short but whose loans are good. It does \textbf{not} fit:
+\begin{itemize}\item \textbf{Pools that have lost money.} A loss must be shared by everyone at once by lowering the value of each balance. An equal-share queue would let early leavers escape it.
+\item \textbf{Payments and trading accounts} that need instant access.
+\item \textbf{Pools with one or two savers}, where each can work out the other's amount.
+\item \textbf{Company wallets such as an exchange's}, unless their only exit is the queue (Part 8).\end{itemize}
+\section{The one number}
+For a round with requests $r_i>0$ and payouts $p_i$ before the fee, define the gap $G=\max_i p_i/r_i-\min_i p_i/r_i$. We show it live: the same five requests go through an ordinary pool and through Blind Queue, and the page prints both gaps. For Blind Queue, rounding each payout down to the smallest unit can move a ratio by less than $1/r_i$ units, which is under one millionth for any request above one dollar.

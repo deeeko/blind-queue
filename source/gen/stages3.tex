@@ -1,0 +1,42 @@
+\clearpage\phantomsection\addcontentsline{toc}{section}{\protect\numberline{}Stages of curriculum 3}{\sffamily\bfseries\fontsize{20}{24}\selectfont Stages of curriculum 3\par}\vspace{2pt}Do these in order. Tick the box only when the pass condition is met.\par
+\begin{stage}{3.1}{Deploy the queue}{A, 29 Dec}{MUST}
+\sg{Goal}{The real contract is live on the test network.}
+\sg{Input}{Stage 2.4 finished.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Deploy BlindQueue against the public cUSDCMock token.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Use short times for the demo pool: 5-minute rounds and 2-minute cooling.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Verify the source on the explorer.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{4.}Write every address in the project README.}
+\sg{Output}{Verified contract addresses.}
+\sg{Test}{Open the contract on the explorer.}
+\sg{Pass when}{\textbf{The source is verified and the first round shows as Open.}}
+\end{stage}
+\begin{stage}{3.2}{Deposit and request}{A, 30 Dec}{MUST}
+\sg{Goal}{Encrypted money goes in, an encrypted request is filed.}
+\sg{Input}{Test USDC, wrapped into cUSDCMock.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Mint test USDC, approve and wrap it.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Send it with confidentialTransferAndCall.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Encrypt a request in a script and send it.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{4.}Decrypt your own balance.}
+\sg{Output}{Two confirmed transactions for each of three wallets.}
+\sg{Test}{Try to decrypt wallet 1 from wallet 2.}
+\sg{Pass when}{\textbf{Your own balance is correct and the other wallet is refused.}}
+\end{stage}
+\begin{stage}{3.3}{Close, compute, settle, withdraw}{A, 31 Dec--1 Jan}{MUST}
+\sg{Goal}{One full round.}
+\sg{Input}{Three wallets with open requests.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Close the round, then compute it.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Wait out the cooling, settle each saver, withdraw.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Compare each payout with the plain calculation.}
+\sg{Output}{A list of transaction links for the whole round.}
+\sg{Test}{The worked example in Part 3, repeated on testnet.}
+\sg{Pass when}{\textbf{Every payout matches the plain calculation to the last unit.}}
+\end{stage}
+\begin{stage}{3.4}{Build the ordinary pool beside it}{B, 31 Dec--1 Jan}{MUST}
+\sg{Goal}{Judges can see the difference.}
+\sg{Input}{The same savers and the same cash.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Write a small first come, first served pool.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Run the same five requests through it, large holder first.}
+\sg{Output}{A second deployed contract.}
+\sg{Test}{Compare the two sets of payouts.}
+\sg{Pass when}{\textbf{The ordinary pool pays 300, 0, 0, 0 and Blind Queue pays everyone the same share.}}
+\end{stage}
+\begin{stage}{3.5}{Decide what stays}{Both, 2 Jan}{MUST}
+\sg{Goal}{Protect the date.}
+\sg{Input}{The state of stages 3.1 to 3.4.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}If 3.3 is not finished, drop the freeze list and all of 4.3.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Write the decision down.}
+\sg{Output}{One written decision.}
+\sg{Test}{Read it back a day later.}
+\sg{Pass when}{\textbf{Both builders agree on the final scope.}}
+\end{stage}
+\begin{ckpt}{Checkpoint 3.}A stranger with a block explorer can follow one full round from deposit to payout on BSC testnet. If not, fix it before curriculum 4.\end{ckpt}

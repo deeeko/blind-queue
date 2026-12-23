@@ -1,0 +1,152 @@
+{
+ "T1_solvency": {
+  "trials": 108750,
+  "passed": true
+ },
+ "T1b_binary_search": {
+  "trials": 16800,
+  "passed": true
+ },
+ "T2_idle_cash": {
+  "trials": 200000,
+  "passed": true,
+  "largest_fraction_of_bound": 0.9999
+ },
+ "T3_zero_share": {
+  "trials": 20001,
+  "passed": true,
+  "example": "R=2000, C=7, J=256 gives j=0"
+ },
+ "T4_order": {
+  "trials": 50000,
+  "passed": true
+ },
+ "T5_splitting": {
+  "trials": 50000,
+  "passed": true
+ },
+ "T6_lipschitz": {
+  "trials": 200000,
+  "passed": true,
+  "largest_ratio_seen": 1.7953,
+  "limit_case": 1.999998
+ },
+ "T7_variance": {
+  "trials": 200000,
+  "passed": true,
+  "mean": 0.2991,
+  "exact_mean": 0.3,
+  "var": 0.2096,
+  "exact_var": 0.21
+ },
+ "T8_decay": {
+  "trials": 2,
+  "passed": true,
+  "summable_example_limit": 0.5
+ },
+ "T8b_finish": {
+  "trials": 20000,
+  "passed": true
+ },
+ "T6b_jump": {
+  "trials": 1,
+  "passed": true
+ },
+ "T9_negative": {
+  "trials": 3,
+  "passed": true,
+  "overask_truth": 5,
+  "overask_lie": 19,
+  "uniform_one_wallet": "30",
+  "uniform_two_wallets": "40"
+ },
+ "T10_probe": {
+  "trials": 20000,
+  "passed": true,
+  "median_relative_width_after_one_round": 0.0199
+ },
+ "T11_freeze": {
+  "trials": 1000000,
+  "passed": true,
+  "uniform_theft": 0.5674,
+  "exact": 0.5677,
+  "last_second_no_cooling": 0,
+  "last_second_cooling": 0.9504
+ },
+ "T13_value_of_seeing": {
+  "trials": 4,
+  "passed": true,
+  "rows": [
+   {
+    "cost": 0,
+    "informed": 10.0,
+    "blind": 10.0,
+    "value_of_seeing": 0.0
+   },
+   {
+    "cost": 0.00390625,
+    "informed": 10.0,
+    "blind": 9.952,
+    "value_of_seeing": 0.048
+   },
+   {
+    "cost": 0.05,
+    "informed": 10.0,
+    "blind": 9.3854,
+    "value_of_seeing": 0.6146
+   },
+   {
+    "cost": 0.5,
+    "informed": 10.0,
+    "blind": 6.4992,
+    "value_of_seeing": 3.5008
+   }
+  ]
+ },
+ "T13b_cascade": {
+  "trials": 6,
+  "passed": true,
+  "rows": [
+   {
+    "s": 0.02,
+    "visible": 0.0386,
+    "hidden_no_extra_fear": 0.0296,
+    "breakeven_fear": 0.0386
+   },
+   {
+    "s": 0.05,
+    "visible": 0.0887,
+    "hidden_no_extra_fear": 0.0593,
+    "breakeven_fear": 0.0887
+   },
+   {
+    "s": 0.1,
+    "visible": 1.0,
+    "hidden_no_extra_fear": 0.1088,
+    "breakeven_fear": 1.0
+   },
+   {
+    "s": 0.15,
+    "visible": 1.0,
+    "hidden_no_extra_fear": 0.1583,
+    "breakeven_fear": 1.0
+   },
+   {
+    "s": 0.2,
+    "visible": 1.0,
+    "hidden_no_extra_fear": 0.2079,
+    "breakeven_fear": 1.0
+   },
+   {
+    "s": 0.3,
+    "visible": 1.0,
+    "hidden_no_extra_fear": 0.3069,
+    "breakeven_fear": 1.0
+   }
+  ]
+ },
+ "SYM_l1_column_sum": {
+  "trials": 1,
+  "passed": true
+ }
+}

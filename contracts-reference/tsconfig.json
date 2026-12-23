@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "es2022", "module": "node20", "strict": true, "skipLibCheck": true, "noEmit": true, "verbatimModuleSyntax": true, "types": ["node"] }, "include": ["test", "hardhat.config.ts"] }

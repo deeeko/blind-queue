@@ -1,0 +1,19 @@
+{
+ "runs": 1000,
+ "seed": 20261223,
+ "base": {
+  "n": 200,
+  "cash": 0.3,
+  "whale": 0.25,
+  "need": 0.1,
+  "crowd": 0.05,
+  "whale_leaves": 1,
+  "whale_first": 1,
+  "mu": 0.35,
+  "sd": 0.15,
+  "fear": 0.05,
+  "over": 0.0,
+  "repay": 0.1,
+  "J": 256
+ }
+}

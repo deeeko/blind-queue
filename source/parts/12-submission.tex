@@ -1,0 +1,52 @@
+\chapter{Submission}
+\begin{summary}What judges look at, what we must hand in, a three-minute script, and answers to hard questions.\end{summary}
+\section{The judging points}
+The page names five and gives no weights \src{23}.
+\begin{longtable}{@{}L{31mm}L{60mm}L{55mm}@{}}\toprule\hd{Point}&\hd{Our answer}&\hd{Weak spot, and what we do}\\\midrule\endhead
+Use case&Runs on savings pools, with 2026 examples&No user has confirmed it. Stage 1.2\\
+Confidentiality design&A full map of who can read what, and a tested gate&Conditional benefit. We say so ourselves\\
+Functionality&One full round on testnet beside an ordinary pool&Not deployed yet. Curriculum 3\\
+User experience&One-click judge mode, plain messages&Waiting times. We show the steps\\
+Mainnet readiness&Limits, roles, emergency path, tests that catch planted faults&No audit. The list in Part 11\\\bottomrule\end{longtable}
+\section{Checklist}
+Deadline: \textbf{15 January 2027, 23:59 UTC}. Zama prize pool: 10,000 cUSDT for up to five winners. Proposed split: 3,500, 2,500, 2,000, 1,000 and 1,000 \src{23}.
+\begin{itemize}[label={\tikz\draw[teal,line width=.8pt,rounded corners=1pt](0,0)rectangle(6.5pt,6.5pt);}]
+\item Working deployment on BSC testnet, addresses listed and verified
+\item Live web demo, tested in a private window and on a phone
+\item Code for the contracts and the web app
+\item Project documentation, including what stays encrypted and who can decrypt it
+\item Three-minute video
+\item X thread or article
+\item HackQuest form with its four links: code, website, X post, video
+\item Both builders registered, and eligibility confirmed in writing if possible\end{itemize}
+\section{Demo script, 3 minutes}
+\begin{longtable}{@{}L{20mm}L{52mm}L{74mm}@{}}\toprule\hd{Time}&\hd{On screen}&\hd{Words}\\\midrule\endhead
+0:00--0:20&Ordinary pool, balance 0 of 100 paid&``Amara has 100 dollars in a savings pool. Bad news breaks. One big holder is faster. She gets nothing.''\\
+0:20--0:35&The same five people, Blind Queue&``Same people, same cash, different exit. Requests are collected, then everyone gets the same share.''\\
+0:35--1:05&Amara files her request, the explorer shows only scrambled data&``Her phone encrypts the amount. The chain adds it up without ever seeing it.''\\
+1:05--1:35&Close and compute, live&``The contract now finds one fair share. It tries nine sizes, all encrypted. Nobody sees the total, not even us.''\\
+1:35--2:00&Result: 42.41 paid, 57.42 still hers. Both gaps&``She gets 42 now and keeps the rest. The gap between best and worst treated was 60 points. Here it is zero.''\\
+2:00--2:25&Attack buttons: too much, twice, peek&``Ask for a million: cut to your balance. Claim twice: refused. Read someone else's balance: refused.''\\
+2:25--2:45&The honest slide&``The fairness comes from the rule. The encryption hides big exits and private balances. In our model that helps when one giant starts the panic, and can hurt when a crowd does.''\\
+2:45--3:00&Link and test count&``It runs on BSC testnet, is not audited, and every number here links to its proof.''\\\bottomrule\end{longtable}
+\cp{Say only what is true on the day. If a stage is not finished, cut its line.}
+\section{Hard questions}
+\begin{longtable}{@{}L{49mm}L{97mm}@{}}\toprule\hd{Question}&\hd{Answer}\\\midrule\endhead
+Why not a public queue with the same rule?&It would be just as fair. It would also show every balance and every big exit. That is what encryption adds, and Part 9 shows when it matters.\\
+Can I ask for more than I need?&Yes, up to your balance, and it raises your payout. You pay a small fee and stop earning interest on it.\\
+Can I use many wallets?&You gain nothing inside a round. We prove it.\\
+What if the pool really lost money?&This is the wrong tool. Everyone must share a loss at once. We do not support that yet.\\
+Do you hide bad news?&A shortage can be published by anyone one round later. A loss must be announced at once.\\
+Can the guardian steal?&No. A guardian can only delay a payout, for a limited time, and the list can be opened afterwards.\\
+Can Zama read everything?&Only if enough of the separate key operators work together. Their documents give 9 of 13 as an example.\\
+What does it cost?&The hard step uses 28\% of the per-transaction limit, whatever the number of savers.\\
+Would it have saved Binance?&Not as built. Part 8 explains what would have to be different.\\
+Is it audited?&No. Nor is the confidential token library it uses.\\\bottomrule\end{longtable}
+\section{Open questions}
+\begin{enumerate}\item How long do encryption and reading take on BSC testnet?
+\item Does the share calculation run live at the measured cost?
+\item Are people more afraid of a hidden queue or of a visible run?
+\item Does a pool operator want this?
+\item What round and cooling times would real savers accept?
+\item Are there rules on team size, country or earlier code? The page does not say.
+\item Should the ``I am staying'' count be built, and can it be kept honest?\end{enumerate}

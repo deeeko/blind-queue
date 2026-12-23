@@ -1,0 +1,31 @@
+\chapter{Beyond the hackathon}
+\begin{summary}What separates a good demo from something people could trust with savings. The honest answer: a lot.\end{summary}
+\section{Ready for real money?}
+Not yet. Before mainnet, all of these must be true:
+\begin{enumerate}\item An independent audit of the queue, by people who know encrypted contracts.
+\item A way to share a real loss across everyone at once, before anyone can leave.
+\item A tested recovery path for a stolen account, moving money to a new address after a long public delay.
+\item A way to return tokens sent by mistake.
+\item Interest passed on to savers. Today it stays in the pool as a buffer.
+\item A multisig with a delay in front of every role, held by separate people.
+\item Monitoring that alerts a person, day and night.
+\item Written terms in plain language, reviewed by a lawyer.
+\item A patent and licence answer from Zama for commercial use.
+\item A small trial with a low deposit cap.\end{enumerate}
+Zama lists BNB Smart Chain mainnet as a supported chain in its Solidity package \ME, so the code would not need a new design to move.
+\section{Growing}
+\begin{longtable}{@{}L{26mm}R{34mm}R{30mm}L{54mm}@{}}\toprule\hd{Savers leaving per round}&\hd{Cost units, all steps}&\hd{Compute step}&\hd{What gives way first}\\\midrule\endhead
+100&0.4 billion&5.6 million&Nothing expected\\10,000&36 billion&5.6 million&Network throughput. Settle in groups, over hours\\1 million&3.6 trillion&5.6 million&This design. Split into many pools or add up requests in layers\\\bottomrule\end{longtable}
+\cp{Request + settle + withdraw = 3.63 million units per saver, from the measured table, multiplied out. No load test has been run.}
+The compute step stays the same size. The work for each person does not, and today every person pays for their own.
+\section{A possible business}
+\textbf{Customers} would be pools that fear a run. \textbf{Price} might be a small part of deposits, or a fee per round. \textbf{Why pay?} An orderly exit may keep large depositors who will not enter a pool where everyone sees them leave. All of this is \AS. No pool has said that it wants this. The first proof would be one operator willing to test it.
+\section{Questions for a lawyer}
+This is a list of questions, not legal advice.
+\begin{itemize}\item Does running the queue count as managing other people's money in our countries, or in our users' countries?
+\item Must savers be told about delays and partial payouts in a set form?
+\item Who is responsible for a wrong freeze? What proof must guardians have?
+\item Do hidden amounts conflict with reporting duties? Is selective sharing enough?
+\item Do sanctions rules apply to guardians or to the web app?
+\item What personal data do we hold, if any, and for how long?\end{itemize}
+\begin{plain}The demo can be finished in three weeks. A product people can trust takes an audit, a loss rule, a recovery rule and legal advice.\end{plain}

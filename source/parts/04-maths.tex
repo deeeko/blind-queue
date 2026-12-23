@@ -1,0 +1,85 @@
+\chapter{The mathematics}
+\begin{summary}Nineteen numbered results on thirteen questions. Fifteen are proven, and four tempting claims are refuted. Those four matter as much. The key ones were also checked by computer, about 1.89 million trials in all. A check is not a proof, but it catches slips.\end{summary}
+\textbf{Notation.} Savers $1,\dots,n$ have balances $b_i$ and ask for $x_i$. The contract uses $r_i=\min(x_i,b_i)$. $R=\sum r_i$ is the total asked, $C$ the free cash, $J$ the number of steps (we use 256). All are whole numbers $\ge0$, with $J\ge1$. Then
+\[ j=\max\{t\in\{0,\dots,J\}: tR\le JC\},\qquad p_i=\fl{\frac{r_i\,j}{J}} . \]
+The set always contains $t=0$, so $j$ exists. \textbf{Standing assumption:} $JR$ and $JC$ stay below $2^{64}$, so no number wraps. The contract limits total deposits to $10^{15}$ units and $256\times10^{15}<1.85\times10^{19}$. Fees are left out until Theorem \ref{t:cons}.
+\section{Money is never overspent}
+\begin{theorem}[Solvency]\label{t:solv}For all inputs, $0\le p_i\le r_i$ and $\sum p_i\le\min(C,R)$. This includes $R=0$. \PR\end{theorem}
+\begin{proof}Since $0\le j\le J$, $0\le r_ij/J\le r_i$, and $r_i$ is whole, so $0\le p_i\le r_i$ and $\sum p_i\le R$. Also $\sum p_i\le\sum r_ij/J=jR/J\le C$ by the choice of $j$. If $R=0$ every $r_i=0$, so every payout is 0 and the condition $0\le JC$ gives $j=J$ with no division by $R$.\end{proof}
+\begin{proposition}[The nine tries find $j$]\label{t:bits}Let $J=2^m$ and replace $C$ by $\min(C,R)$. Trying $2^m,2^{m-1},\dots,1$ and keeping each piece that fits gives $j$ whenever $R>0$. \PR\end{proposition}
+\begin{proof}Let $f(t)=[tR\le J\min(C,R)]$. It is true up to some point and false after it. The largest true $t$ is at most $J$, as $tR\le JR$. Suppose that before trying $2^k$ the kept sum $s$ satisfies $s\le j<s+2^{k+1}$. If $f(s+2^k)$ holds then $j\ge s+2^k$ and the new sum keeps the bounds with $2^k$ in place of $2^{k+1}$. If not, $j<s+2^k$ and $s$ keeps them. At the start $s=0$ and $j\le2^m<2^{m+1}$. After $k=0$, $s\le j<s+1$. If $R=0$ every try fits, and a final $\min(\cdot,J)$ returns $J$.\end{proof}
+\begin{plain}The pool cannot promise more than it has, even if nobody asks or the cash is zero.\end{plain}
+\section{How much cash sits idle}
+\begin{theorem}[Idle cash]\label{t:idle}Let $R>0$. If $C\ge R$ then $j=J$ and nothing is idle. Otherwise $0\le\min(C,R)-\sum p_i<R/J+n$. \PR\end{theorem}
+\begin{proof}If $C<R$ then $j<J$, and as $j$ is the largest allowed step, $(j+1)R>JC$, so $jR/J>C-R/J$. Each rounding loses less than 1, so $\sum p_i>jR/J-n>C-R/J-n$. The lower bound is Theorem \ref{t:solv}.\end{proof}
+\textbf{Choosing $J$.} To leave less than a fraction $\varepsilon$ of $R$ idle through the grid, take $J\ge1/\varepsilon$. With $J=256$ that is 0.39\%. With 20 steps it is 5\%. Idle money is not lost. It is free for the next round.
+\begin{plain}A finer grid wastes less cash. The nine-try method lets us afford a fine one.\end{plain}
+\section{The zero-share trap}
+\begin{theorem}[Trap and release]\label{t:trap}For $R>0$: $j=0$ exactly when $R>JC$. If requests $R$ stay the same and cash only accumulates, $j\ge1$ as soon as $C\ge R/J$, so less than $R/J$ is ever stuck. \PR\end{theorem}
+\begin{proof}$j\ge1$ means $t=1$ is allowed, which is $R\le JC$. Both statements follow. When $j=0$ nothing is set aside, so cash is not reduced and accumulates.\end{proof}
+Example: $R=2000$, $C=7$ gives $256\times7=1792<2000$, so nobody is paid in that round. We considered paying the crumbs by another rule and rejected it, because it would treat people differently. The app instead says plainly: ``There was not enough cash to pay anyone this round. Your full balance is still here.''
+\begin{plain}If there is almost nothing in the pool, nobody is paid that round. The money is not lost and the next round frees it.\end{plain}
+\section{Order and extra wallets do not help}
+\begin{theorem}[Order]\label{t:order}Within a round, payouts do not depend on the order of requests. \PR\end{theorem}
+\begin{proof}$j$ depends on the requests only through $R$, a sum, and $p_i$ depends only on $r_i$ and $j$.\end{proof}
+\begin{theorem}[Extra wallets]\label{t:split}If one saver splits $r$ into $r^{(1)},\dots,r^{(k)}$ with the same sum, their total payout does not rise. \PR\end{theorem}
+\begin{proof}$R$ is unchanged, so $j$ is unchanged. For real $a,b\ge0$, $\fl a+\fl b\le\fl{a+b}$. Apply it $k-1$ times to $r^{(l)}j/J$.\end{proof}
+\begin{plain}Being first gains nothing. Using ten wallets gains nothing. Both hold \emph{inside one round} only.\end{plain}
+\section{Small changes have small effects, except at the steps}
+Let $F_i(r)=r_i\min(1,C/R)$ be the ideal share, with real numbers and $C>0$.
+\begin{theorem}[Smoothness]\label{t:lip}$F$ extends continuously to $r=0$ with $F(0)=0$, and $\sum_i|F_i(r)-F_i(s)|\le2\sum_i|r_i-s_i|$ for all $r,s\ge0$. The constant 2 cannot be lowered. \PR\end{theorem}
+\begin{proof}For $0<R\le C$, $F(r)=r$, which tends to 0, so the extension is continuous. That region has constant 1. For $R>C$, $\partial F_i/\partial r_k=C(\delta_{ik}/R-r_i/R^2)$. Summing absolute values over $i$ for fixed $k$ gives
+\[\frac CR\Bigl(1-\frac{r_k}R\Bigr)+\frac CR\cdot\frac{R-r_k}{R}=\frac{2C}{R}\Bigl(1-\frac{r_k}{R}\Bigr)<2 .\]
+So $F$ has $\ell_1$ constant at most 2 on each region. The straight line from $r$ to $s$ crosses the plane $R=C$ at most once, since $R$ is linear along it, unless it lies inside it, where $F(r)=r$. $F$ is continuous there, so the two pieces add up. As $C/R\to1$ and $r_k/R\to0$ the sum tends to 2, so no smaller constant works.\end{proof}
+\begin{refuted}The version used by the contract is \emph{not} continuous. When $R$ crosses a step, everyone's share moves by $1/J$ at once, and one extra unit from one person can move the total paid by almost $R/J$. Example with $J=256$, $C=100$, $r=(128,128)$: $j=100$ and the payouts are $50,50$. Add 1 to the first request: $j=99$ and the payouts are $49,49$. \PR\end{refuted}
+\begin{plain}One person's change cannot swing everyone's result wildly. With our grid, the largest jump is 0.39\% of what each person asked for.\end{plain}
+\section{Luck against certainty}
+\begin{theorem}[Same average, no luck]\label{t:var}Let $n$ savers each ask for $a$, with $C=ma$ for a whole $m\le n$. In a first come, first served pool with random order, a saver's payout $X$ has mean $am/n$ and variance $a^2\frac mn(1-\frac mn)$. The ideal equal share pays $am/n$ with variance 0. \PR\end{theorem}
+\begin{proof}Under a random order a given saver is among the first $m$ with probability $m/n$, so $X$ is $a$ times a yes-or-no variable with that probability. The equal share is $aC/R=am/n$.\end{proof}
+\begin{warn}{Read this carefully.} When order is pure luck, an equal share does \emph{not} give small savers more on average. It removes the gamble. It gives them more on average only when others are faster, which is what bots and professionals are.\end{warn}
+\section{How long until everyone is paid}
+\begin{theorem}[Decay]\label{t:decay}Let $D_{t+1}=(1-f_t)D_t$ with $0\le f_t<1$ and $D_0>0$. Then $D_t\to0$ if and only if $\sum f_t=\infty$. If $f_t\ge f>0$ always, then $D_t\le D_0(1-f)^t$. \PR\end{theorem}
+\begin{proof}$\ln(1-f)\le-f$ gives $D_t\le D_0e^{-\sum_{s<t}f_s}$, so a diverging sum forces $D_t\to0$. If $\sum f_t<\infty$, choose $T$ with $\sum_{s\ge T}f_s\le\frac12$. As $\prod(1-f_s)\ge1-\sum f_s$, the product from $T$ on is at least $\frac12$ and the finitely many earlier factors are positive, so $D_t$ stays above a positive number. The rate is immediate.\end{proof}
+Paying a share forever is therefore not enough. With $f_t=1/(t+2)^2$ every round pays something, yet half the debt is never paid.
+\begin{theorem}[Finishing time]\label{t:finish}Suppose no new requests arrive, all unpaid requests are filed again, and rounding dust is ignored. Let $S_t$ be all the cash that has arrived by round $t$. Then everyone is paid in full in the first round with $S_t\ge D_0$. The grid adds no delay. \PR\end{theorem}
+\begin{proof}Let $P$ be the amount paid before round $t$. Cash in hand is $S_t-P$ and debt is $D_0-P$. If $S_t\ge D_0$, cash covers debt, so $j=J$. If $S_t<D_0$, solvency gives total payments $\le S_t<D_0$.\end{proof}
+With cash $C_0$ and steady repayments $a$ per round, that is round $\lceil(D_0-C_0)/a\rceil$ after the first. In Amara's pool, with $D_0=700$, $C_0=300$ and 100 repaid each round, it takes 4 more rounds.
+\begin{plain}The queue shares out what arrives. It cannot create money. If loans do not come back, people do not get paid in full.\end{plain}
+\section{What the design does not achieve}
+\begin{refuted}[``Nobody gains by asking for more''] False. With $C=50$ and another saver asking for 90, a saver who needs 10 receives 5 when honest and 19 when asking for 60. The cut to the balance limits this: nobody can ask for more than they own. \PR\end{refuted}
+A rule exists that removes this incentive. The uniform rule gives everyone up to a common ceiling, and Sprumont proved in 1991 that it is the only rule that is efficient, anonymous and safe from false requests \src{14}. The same paper notes that proportional sharing, which is ours, is not safe from them.
+\begin{refuted}[``Then use the uniform rule''] It breaks under extra wallets. Two savers want 60 each and cash is 60, so each gets 30. If the first splits into two wallets of 30, the ceiling is 20 and that person collects 40. Wallets are free, so we keep the proportional rule and its limit. \PR\end{refuted}
+\begin{refuted}[``Timing never matters''] Round 1 has cash 100 and only Ada asks, for 100. She is paid in full. Ben asks in round 2, when cash is 0, and gets nothing. Fairness holds inside a round and not between rounds. Longer rounds help. Operators also cannot lend while anyone is queueing. \PR\end{refuted}
+\begin{plain}The queue is fair inside a round. It does not make people honest about how much they need, and it does not remove every advantage of acting early.\end{plain}
+\section{What the public can learn}
+\begin{theorem}[Leakage]\label{t:leak}(a) Publishing $j$ reveals at most $\log_2(J+1)$ bits per round, about 8.01 for $J=256$. (b) If an observer knows $C$ and all requests but one, $v$, with known sum $K$, and $0<j<J$, then
+\[ \frac{JC}{j+1}-K<v\le\frac{JC}{j}-K . \]
+\PR\end{theorem}
+\begin{proof}(a) $j$ takes at most $J+1$ values, so its entropy, and hence its mutual information with anything, is at most $\log_2(J+1)$. (b) $j(K+v)\le JC<(j+1)(K+v)$. Rearrange.\end{proof}
+In our trials the median width of that interval was about 2\% of $v$. An observer who joins many rounds, changes their own request, and faces a victim who repeats the same amount can narrow it round after round. The observer also needs the cash figure, which is hidden, though a large insider may know it. \textbf{Assumptions behind everything else staying hidden:} the encryption scheme is secure, its key holders do not collude beyond their threshold, and our access rules are correct.
+\begin{plain}A crowd hides you. If everyone else in the round is one spy with many wallets, your amount can be estimated closely.\end{plain}
+\section{Catching a thief in time}
+Let detection take a random time $X$ after the theft, exponential with rate $a$, so the average is $1/a$. A round lasts $L$, and cooling lasts $D$.
+\begin{theorem}[Freeze timing]\label{t:freeze}(a) If the theft happens at a uniformly random moment of the round and there is no cooling, the chance of a freeze before payout is $1-\dfrac{1-e^{-aL}}{aL}$. (b) A thief who asks in the last second faces chance 0. (c) With cooling $D$, every thief is caught with chance at least $1-e^{-aD}$, so a miss rate of at most $e$ needs $D\ge-\ln(e)/a$. \PR\end{theorem}
+\begin{proof}(a) The time left, $U$, is uniform on $[0,L]$ and $P(X\le U\mid U)=1-e^{-aU}$. Average over $U$. (b) $U=0$. (c) The time to payout is at least $D$, and the chance grows with time. Solve $e^{-aD}\le e$.\end{proof}
+If detection takes 30 minutes on average, a 90-minute cooling period catches 95\%, and a miss rate of 1\% needs 139 minutes. The shape and the average are \AS.
+\begin{plain}Round length does not protect against theft. The waiting time afterwards does.\end{plain}
+\section{The books always balance}
+\begin{theorem}[Conservation]\label{t:cons}Let $T$ be the tokens recorded as received minus sent, $C$ free cash, $E$ money set aside, $L$ money lent, $K$ everything owed to savers (balances, open requests, unsettled requests, debts), and $Z$ fees plus interest received. After every successful action $T=C+E$ and $C+E+L=K+Z$, and $E$ is at least the sum of all debts and all unsettled payouts. \PR\end{theorem}
+\begin{proof}By induction. At deployment all are 0. Each action changes them as follows, and both equations survive every row.
+\begin{center}\begin{tabular}{@{}lcccccc@{}}\toprule\hd{Action}&$T$&$C$&$E$&$L$&$K$&$Z$\\\midrule
+Deposit $a$ accepted&$+a$&$+a$&&&$+a$&\\Request, close, void&&&&&&\\Compute, $e=\fl{jR/J}$&&$-e$&$+e$&&&\\Settle with fee $\phi$&&$+\phi$&$-\phi$&&$-\phi$&$+\phi$\\Settle a void round&&&&&&\\Withdraw, $s$ sent&$-s$&&$-s$&&$-s$&\\Lend $l$&$-l$&$-l$&&$+l$&&\\Repay $a$, $q=\min(a,L)$&$+a$&$+a$&&$-q$&&$+a-q$\\\bottomrule\end{tabular}\end{center}
+Request and void only move value inside $K$. For the last claim, compute adds $e=\fl{jR/J}\ge\sum\fl{r_ij/J}$, which covers that round's payouts. Settling turns a payout $p$ into a debt $p-\phi$ and removes $\phi$ from $E$, so the cover remains. Withdraw lowers debt and $E$ equally. No other action lowers $E$. Finally, compute keeps $C\ge0$ by Theorem \ref{t:solv}, and lending happens only when $C\ge l$.\end{proof}
+Four random runs of the contract, 259 transactions with 84 full checks of the books, matched a separate plain-number model on every ledger. \ME
+\begin{plain}Every unit is always in exactly one place. What it does not show: whether a borrower will pay back what is counted as lent.\end{plain}
+\section{When is hiding worth something}
+A saver needs $d$, others ask $S$, and the saver picks $r$ up to a limit. Payout is $\pi(r,S)$, rising in $r$. The saver values $u(r,S)=\min(\pi,d)-c\,\max(\pi-d,0)$, where $c$ is the cost of each dollar beyond the need. $S$ takes finitely many values with known chances.
+\begin{theorem}[Value of seeing the queue]\label{t:value}Let $V_{\text{see}}=\mathbb E\max_r u(r,S)$ and $V_{\text{blind}}=\max_r\mathbb E\,u(r,S)$. Then $V_{\text{see}}\ge V_{\text{blind}}$. If $c=0$ they are equal, and asking for the maximum is always best. In general they are equal if and only if one request is best for every possible $S$. \PR\end{theorem}
+\begin{proof}For any $r$, $u(r,S)\le\max_qu(q,S)$. Take expectations, then the maximum over $r$. If $c=0$, $u=\min(\pi,d)$ does not fall as $r$ rises, so the largest request is best for every $S$. Equality means that the blind optimum $r^*$ has $\mathbb E[\max_qu(q,S)-u(r^*,S)]=0$. The terms are $\ge0$ and each chance is positive, so $r^*$ is best for every $S$. The converse is clear.\end{proof}
+With $c>0$ the best request under shortage is $r=dS/(C-d)$ when $d<C$, which is what makes the payout exactly $d$. It changes with $S$, so seeing is worth something. For $d=10$, $C=50$ and four equally likely totals:
+\begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule\hd{Cost $c$ of each extra dollar}&0&1/256&0.05&0.50\\\midrule\hd{Gain from seeing the queue, \% of need}&0&0.5&6.1&35.0\\\bottomrule\end{tabular}\end{center}
+\subsection{Hiding and panic}
+Let a fraction $s$ leave for their own reasons, and let the others leave once visible exits pass a personal threshold with distribution $H$ (the threshold model of Granovetter \src{15}). Exits then settle at the smallest $x^*$ with $x=s+(1-s)H(x)$. If exits are hidden and people instead imagine a level $\omega$, exits are $s+(1-s)H(\omega)$.
+\begin{proposition}\label{t:panic}If $H$ is increasing, hiding gives fewer exits than showing exactly when $\omega<x^*$. \PR\end{proposition}
+\begin{proof}Compare $H(\omega)$ with $H(x^*)$.\end{proof}
+\begin{plain}Hiding helps only if people imagine something better than the truth. If silence frightens them more than the facts would, hiding makes the run worse.\end{plain}

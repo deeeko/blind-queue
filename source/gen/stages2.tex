@@ -1,0 +1,34 @@
+\clearpage\phantomsection\addcontentsline{toc}{section}{\protect\numberline{}Stages of curriculum 2}{\sffamily\bfseries\fontsize{20}{24}\selectfont Stages of curriculum 2\par}\vspace{2pt}Do these in order. Tick the box only when the pass condition is met.\par
+\begin{stage}{2.1}{Install the tools}{Each builder, 25 Dec}{MUST}
+\sg{Goal}{Both machines can build and test.}
+\sg{Input}{The tool list in this curriculum.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Install every tool marked Required.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Run each check command and compare the version.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Install the contract packages.}
+\sg{Output}{A list of tool versions for each machine.}
+\sg{Test}{\code{npx hardhat compile}}
+\sg{Pass when}{\textbf{The compile ends with no error.}}
+\end{stage}
+\begin{stage}{2.2}{Run the reference tests}{A, 25 Dec}{MUST}
+\sg{Goal}{Know that the starting point works on your machine.}
+\sg{Input}{The contracts-reference folder.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Run each test file.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Open the results folder and compare it with the measured tables in Part 10.}
+\sg{Output}{Your own results files.}
+\sg{Test}{\code{npx hardhat test}}
+\sg{Pass when}{\textbf{13 tests pass.}}
+\end{stage}
+\begin{stage}{2.3}{Make test wallets and get test BNB}{Each builder, by hand, 25--26 Dec}{MUST}
+\sg{Goal}{Money for transactions on the test network.}
+\sg{Input}{A new browser wallet used for nothing else.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Create a new wallet. Never reuse one that holds real money.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Claim test BNB from the official faucet, and ask in its Discord if the site refuses you.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Store the deploy key in the Hardhat keystore by typing it yourself.}
+\sg{Output}{Two funded test wallets.}
+\sg{Test}{Look both addresses up on testnet.bscscan.com.}
+\sg{Pass when}{\textbf{Each wallet shows at least 0.05 tBNB.}}
+\end{stage}
+\begin{stage}{2.4}{Run the share calculation on BSC testnet}{A, 26--28 Dec}{MUST}
+\sg{Goal}{Retire the biggest risk first.}
+\sg{Input}{ShareBench from the reference contracts, funded wallet A.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Add the BSC testnet network to the Hardhat config.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Deploy the test token and ShareBench.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Load R = 700 and C = 300, run the calculation, decrypt the result.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{4.}Record gas, cost units and the waiting time until decryption, ten times.}
+\sg{Output}{A table of ten live measurements.}
+\sg{Test}{The decrypted share, compared with 109.}
+\sg{Pass when}{\textbf{The share is 109 each time and the transaction stays under the live limits of 20,000,000 cost units and 5,000,000 depth.}}
+\end{stage}
+\begin{ckpt}{Checkpoint 2.}The share calculation has run on BSC testnet and its real cost is written down. If not, fix it before curriculum 3.\end{ckpt}

@@ -1,0 +1,35 @@
+{
+ "linear5": {
+  "gas": 1769441,
+  "hcu": 3005384,
+  "depth": 1379000,
+  "j": "3"
+ },
+ "linear10": {
+  "gas": 3193555,
+  "hcu": 5645704,
+  "depth": 2189000,
+  "j": "6"
+ },
+ "linear15": {
+  "gas": 4634773,
+  "hcu": 8286024,
+  "depth": 2999000,
+  "j": "9"
+ },
+ "linear20": {
+  "gas": 6075995,
+  "hcu": 10926344,
+  "depth": 3809000,
+  "j": "12"
+ },
+ "linear30": {
+  "reverted": "The contract function \"linear\" reverted with the following signature: | 0xfc344870 | "
+ },
+ "bitwise256": {
+  "gas": 4550455,
+  "hcu": 5273640,
+  "depth": 3566000,
+  "j": "156"
+ }
+}

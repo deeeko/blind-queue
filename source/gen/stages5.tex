@@ -1,0 +1,34 @@
+\clearpage\phantomsection\addcontentsline{toc}{section}{\protect\numberline{}Stages of curriculum 5}{\sffamily\bfseries\fontsize{20}{24}\selectfont Stages of curriculum 5\par}\vspace{2pt}Do these in order. Tick the box only when the pass condition is met.\par
+\begin{stage}{5.1}{Saver screens}{B, 3--6 Jan}{MUST}
+\sg{Goal}{A saver can finish the whole flow.}
+\sg{Input}{Contract addresses and the interface from Part 10.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Build Home, Deposit, Request, Result and Withdraw.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Give each screen its loading, empty, error and success state.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Show the round in plain words with a countdown.}
+\sg{Output}{A local web app.}
+\sg{Test}{Complete one round using only the screens.}
+\sg{Pass when}{\textbf{No step needs a script, on a laptop and on a phone.}}
+\end{stage}
+\begin{stage}{5.2}{One-click judge mode}{B, 7--8 Jan}{MUST}
+\sg{Goal}{A judge sees the point in 30 seconds.}
+\sg{Input}{Prepared demo wallets on testnet only.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}One button runs the same crisis through both pools.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Show both results side by side.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Add attack buttons: ask for too much, claim twice, peek at another saver.}
+\sg{Output}{The judge page.}
+\sg{Test}{Time a person who has never seen it.}
+\sg{Pass when}{\textbf{They can say what happened within 60 seconds.}}
+\end{stage}
+\begin{stage}{5.3}{Put it online}{B, 8 Jan}{MUST}
+\sg{Goal}{A public link that works.}
+\sg{Input}{The finished web app.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Deploy the web app to a hosting service.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Open it in a private window, with and without a wallet.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Set up a daily check that the page and the contract answer.}
+\sg{Output}{A public address.}
+\sg{Test}{Open it on a phone using mobile data.}
+\sg{Pass when}{\textbf{It loads, and a visitor without a wallet still sees the comparison.}}
+\end{stage}
+\begin{stage}{5.4}{Watch strangers use it}{Both, 9--10 Jan}{MUST}
+\sg{Goal}{Find what confuses people.}
+\sg{Input}{Three to five testers.}
+\sg{Steps}{\hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{1.}Give them the link and one sentence. Then stay silent.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{2.}Write down where they stop.\par \hangindent=1.3em\hangafter=1\noindent\makebox[1.3em][l]{3.}Fix the three worst problems.}
+\sg{Output}{Notes and three fixes.}
+\sg{Test}{Repeat with one new tester.}
+\sg{Pass when}{\textbf{Three testers finish without help.}}
+\end{stage}
+\begin{ckpt}{Checkpoint 5.}Three people who have never seen the project finish the demo without help. If not, fix it before curriculum 6.\end{ckpt}
