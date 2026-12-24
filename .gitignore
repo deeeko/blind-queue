@@ -17,6 +17,8 @@ playwright-report/
 # private working notes, never in the public repo
 AGENTS.md
 CLAUDE.md
+.claude/
 HACKATHON_STATE.md
 .codex-jobs/
+research/
 source/main.log
