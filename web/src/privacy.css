@@ -1,0 +1,123 @@
+.privacy-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  gap: 22px;
+  margin-bottom: 24px;
+}
+.privacy-review .panel {
+  padding: var(--pad);
+}
+.privacy-review p,
+.receipt-check p {
+  margin: 14px 0;
+  line-height: 1.5;
+}
+.privacy-review h3 {
+  font-size: 20px;
+  line-height: 1.22;
+  margin: 0;
+}
+.view-controls {
+  display: flex;
+  gap: 4px;
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 4px;
+  margin: 22px 0;
+}
+.view-controls button {
+  flex: 1;
+  color: var(--quiet);
+  font-size: 15px;
+  border-radius: 12px;
+}
+.view-controls button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--line);
+}
+.perspective dl {
+  gap: 14px;
+  grid-template-columns: 1fr 1.8fr;
+}
+.perspective dl > div {
+  display: contents;
+}
+.perspective dl dd {
+  margin: 0;
+}
+.copy {
+  background: var(--bg);
+  padding: 18px;
+  border-radius: 20px;
+}
+.copy > strong {
+  display: block;
+  margin-bottom: 10px;
+}
+.line-check,
+.check-summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+.line-check {
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+  font-size: 15px;
+}
+.line-check span {
+  color: var(--quiet);
+}
+.check-summary {
+  font-weight: 700;
+  padding: 18px 0;
+}
+.challenge button.secondary {
+  min-height: 48px;
+  padding-inline: 14px;
+  font-size: 16px;
+}
+.receipt-check {
+  border-block: 1px solid var(--edge);
+  margin: 14px 0;
+}
+.receipt-check > button {
+  width: 100%;
+  justify-content: flex-start;
+  padding-block: 12px;
+}
+.receipt-check > button svg:last-child {
+  margin-left: auto;
+}
+.receipt-check [aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.receipt-check [role='status'] {
+  display: block;
+  padding: 8px 0 16px;
+}
+@media (max-width: 1120px) {
+  .privacy-review {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .perspective dl {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .perspective dt:not(:first-child) {
+    margin-top: 6px;
+  }
+  .view-controls button {
+    font-size: 14px;
+  }
+  .challenge button.secondary {
+    font-size: 15px;
+  }
+  .line-check {
+    font-size: 14px;
+  }
+}

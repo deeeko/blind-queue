@@ -1,0 +1,80 @@
+{
+  "framework": null,
+  "installCommand": "npm --prefix web ci --no-audit --no-fund",
+  "buildCommand": "npm --prefix web run build",
+  "outputDirectory": "web/dist/site",
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/app",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/savings",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/demo",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/network",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/deposit",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/request",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/round/1",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/withdraw",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/activity",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/dashboard.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://data-seed-prebsc-1-s1.bnbchain.org:8545; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        }
+      ]
+    }
+  ]
+}

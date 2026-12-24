@@ -15,6 +15,12 @@ playwright-report/
 !.env.example
 
 # private working notes, never in the public repo
+/TODO.md
+/.vercel/
+/docs/
+/design/
+/experiments/
+/web/check-encryption.mjs
 AGENTS.md
 CLAUDE.md
 .claude/

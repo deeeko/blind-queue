@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Blind Queue: everyone gets the same share</title>
-  <meta name="description" content="Blind Queue collects withdrawal requests for a round, then pays every request the same share. The amounts stay hidden.">
+  <title>Blind Queue | A privacy-first savings platform</title>
+  <meta name="description" content="Set a savings goal and see what you could withdraw. When cash runs short, everyone gets the same fraction of their request.">
   <meta name="theme-color" content="#0D0B16">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="When a pool runs short, everyone gets the same share.">
-  <meta property="og:description" content="Blind Queue collects withdrawal requests for a round, then pays every request the same share. The amounts stay hidden.">
+  <meta property="og:title" content="Blind Queue | A privacy-first savings platform">
+  <meta property="og:description" content="Set a savings goal and see what you could withdraw. When cash runs short, everyone gets the same fraction of their request.">
   <!-- Needs the full web address once the site has one. -->
   <meta property="og:image" content="img/share.png">
   <meta property="og:image:alt" content="A queue of glass vaults, each filled with coins to the same level.">
@@ -85,7 +85,7 @@
         <a href="#hidden">What stays hidden</a>
         <a href="#questions">Questions</a>
       </nav>
-      <button type="button" class="button secondary js-only" data-wallet aria-haspopup="dialog">Connect wallet</button>
+      <a class="button secondary" data-dashboard href="/app">Open dashboard</a>
       <button type="button" class="menu js-only" aria-expanded="false" aria-controls="navigation" aria-label="Menu">
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
       </button>
@@ -95,15 +95,16 @@
   <main id="main">
     <section class="hero wrap" aria-labelledby="headline">
       <div class="intro">
-        <h1 id="headline"><span>When a pool<br> runs short,</span><br> everyone gets<br> the same share.</h1>
-        <p>Blind Queue collects withdrawal requests for a round, then pays every request the same share. The amounts stay hidden.</p>
+        <h1 id="headline"><span>A privacy-first</span><br> savings platform.</h1>
+        <p>Set a savings goal and see what you could withdraw. When cash runs short, everyone gets the same fraction of their request.</p>
         <div class="actions">
-          <a href="#compare" class="button primary" data-start>
+          <a href="#saving" class="button primary">See savings<svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+          <a href="#compare" class="button secondary" data-start>
             <svg class="icon" aria-hidden="true"><use href="#play"/></svg>Start the rush
           </a>
-          <a href="#how" class="button secondary">How it works<svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+
         </div>
-        <p class="note">Built for BNB Smart Chain testnet with the Zama Protocol. Test money only.</p>
+        <p class="note">Sample preview for BNB Smart Chain testnet. Test money only. Not audited.</p>
       </div>
       <!-- The same cut of glass and the same stack, stepped along the rear edge. -->
       <div class="vaults" aria-hidden="true">
@@ -336,6 +337,34 @@
       </div>
     </section>
 
+    <section class="section" id="saving" aria-labelledby="saving-title">
+      <div class="wrap saving-story">
+        <div>
+          <h2 id="saving-title"><span>Save at your pace.</span><br>Know what stays yours.</h2>
+          <p>Choose a goal and plan your deposits. Before you request money, see what could reach your wallet and how much stays saved.</p>
+          <p>Withdrawals happen in rounds. Payment can be delayed or zero. Anything unallocated returns to your savings after settlement.</p>
+          <a href="/savings" class="button primary">Plan my savings</a>
+        </div>
+        <div class="saving-example">
+          <div class="saving-cap"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Sample savings · Test dollars</div>
+          <div class="saving-switch js-only" role="group" aria-label="Sample savings over time">
+            <button aria-pressed="true" type="button">Saved</button>
+            <button aria-pressed="false" type="button">Requested</button>
+            <button aria-pressed="false" type="button">Settled</button>
+          </div>
+          <div aria-live="polite">
+            <p>Available savings</p>
+            <strong id="saved-total">140.000000</strong>
+            <div class="saving-track" aria-hidden="true"><div></div></div>
+            <p id="saved-explain">Chen has saved 140 test dollars. Follow a request for 40 to see what happens to the other 100.</p>
+            <dl id="saved-split">
+              <div><dt>Untouched savings</dt><dd>100.000000</dd></div>
+              <div><dt>Planned request</dt><dd>40.000000</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
     <section id="compare" class="section compare" aria-labelledby="rush-title">
       <div class="wrap">
         <div class="rush-intro">
@@ -425,7 +454,7 @@
             <p class="gap">Gap between best and worst: <strong>0 points</strong></p>
           </div>
         </div>
-        <p class="note">Example with sample numbers, before the exit fee of about 0.39%. Dina did not ask, so Dina's 200 stays in the pool. In a real round, nobody could see these amounts.</p>
+        <p class="note">Example with sample numbers, before the exit fee of about 0.39%. Dina did not ask, so Dina's 200 stays in the pool. The reference contract keeps individual requests encrypted.</p>
         <div role="status" aria-live="polite" aria-atomic="true" class="sr" id="result"></div>
       </div>
     </section>
@@ -487,7 +516,7 @@
           <ol class="zones">
             <li class="zone">
               <h3>Locked on your device</h3>
-              <p>You type 100. Your browser locks it before anything is sent.</p>
+              <p>In the planned wallet flow, your browser encrypts the request before sending it.</p>
               <div class="spot" aria-hidden="true">
                 <span class="where">Your device</span>
                 <div class="amount" id="ask"><b class="plain">100.00</b><span class="code">0x7f3a…c91e</span><svg class="icon"><use href="#lock"/></svg></div>
@@ -507,8 +536,8 @@
               </div>
             </li>
             <li class="zone">
-              <h3>Opened only by you</h3>
-              <p>You sign with your wallet and the answer opens on your device. The main key is split into parts, so nobody holds all of it.</p>
+              <h3>View your result</h3>
+              <p>In the planned flow, you authorize access with your wallet. The result opens on your device.</p>
               <div class="spot" aria-hidden="true">
                 <span class="where">Your device</span>
                 <div class="amount" id="paid"><b class="plain">42.41</b><span class="code">0xb204…7e1d</span><svg class="icon"><use href="#unlock"/></svg></div>
@@ -517,14 +546,14 @@
           </ol>
           <span class="traveller code" aria-hidden="true"></span>
           <div class="sealing-foot">
-            <p class="note">Sample amounts. The payout is after the 0.39% exit fee.</p>
+            <p class="note">Illustration only. No encryption runs here. The sample payout is after the 0.39% exit fee.</p>
             <button type="button" class="button secondary js-only" id="replay"><svg class="icon" aria-hidden="true"><use href="#retry"/></svg>Play again</button>
           </div>
         </div>
         <div class="collection">
           <div class="glass personal">
-            <h3>Only you</h3>
-            <p>Your balance, your request and your payout. They stay covered until you unlock them.</p>
+            <h3>Your private amounts</h3>
+            <p>The reference contract encrypts balances, requests and payouts. This sample only hides them on screen.</p>
             <svg class="star" aria-hidden="true" viewBox="0 0 128 128">
               <path d="M64 3C58 45 48 57 3 64c45 7 55 19 61 61 6-42 16-54 61-61C80 57 70 45 64 3Z" fill="url(#glass)" stroke="url(#polish)" stroke-width="2"/>
               <path d="m64 3 1 59 60 2-60 2-1 59-2-59-59-2 59-2Z" fill="url(#mint)"/>
@@ -561,8 +590,8 @@
                 </g>
               </svg>
             </div>
-            <h3>Nobody</h3>
-            <p>The total asked for and the cash left in the pool. Not even us.</p>
+            <h3>Encrypted totals</h3>
+            <p>The contract calculates the share without publishing total requests or available cash.</p>
           </div>
           <div class="glass participants">
             <svg class="diagram" viewBox="0 -52 360 220" aria-hidden="true">
@@ -588,7 +617,7 @@
           <div class="glass public">
             <div>
               <h3>Everyone</h3>
-              <p>Who asked, how many asked, and when. Taking part is not a secret.</p>
+              <p>A direct request reveals the wallet and block time. Combine amounts in a private draft to make fewer requests.</p>
             </div>
             <svg class="ledger" viewBox="0 0 310 290" aria-hidden="true">
               <defs>
@@ -635,7 +664,7 @@
             </ul>
           </aside>
         </div>
-        <p>The Zama Protocol calculates on encrypted numbers, so the contract never reads your amount. OpenZeppelin's confidential token contracts keep balances hidden. Rounds will run on BNB Smart Chain testnet.</p>
+        <p>The reference contract uses the Zama Protocol to calculate shares on encrypted amounts. Confidential tokens keep balances encrypted. This preview uses sample data.</p>
       </div>
     </section>
 
@@ -649,7 +678,7 @@
           </details>
           <details>
             <summary>Is my money locked until a date?</summary>
-            <p>No. There is no lock-up and no maturity date. You can ask to withdraw in any open round. If the pool is short, you get your share and can ask for the rest in the next round. Once a payout is ready, it does not expire.</p>
+            <p>There is no fixed maturity date. A request sets money aside until the round closes, checking time passes and the result is worked out. A payout may be partial, delayed or zero. Ask for the unpaid part again in a later round. Full payment is not guaranteed.</p>
           </details>
           <details>
             <summary>Should I hurry?</summary>
@@ -657,11 +686,11 @@
           </details>
           <details>
             <summary>Can I cancel a request?</summary>
-            <p>No. Whatever is not paid returns to your balance.</p>
+            <p>No. After settlement, the unpaid part returns to your pool balance. The exit fee stays in the pool.</p>
           </details>
           <details>
             <summary>How can it calculate if it cannot read the amounts?</summary>
-            <p>The Zama Protocol lets a contract add and compare numbers while they are encrypted. The result is encrypted too, and only you can unlock yours.</p>
+            <p>The contract can add and compare encrypted amounts. Contract permissions control who can read results. Wallet addresses and transaction times remain public.</p>
           </details>
           <details>
             <summary>Can anyone guess my amount?</summary>
@@ -693,7 +722,6 @@
         <nav aria-label="Built with">
           <h2>Built with</h2>
           <a href="https://docs.zama.org/protocol" rel="noopener">Zama Protocol</a>
-          <a href="https://docs.openzeppelin.com/confidential-contracts" rel="noopener">OpenZeppelin contracts</a>
           <a href="https://docs.bnbchain.org/" rel="noopener">BNB Smart Chain</a>
         </nav>
         <nav aria-label="Legal">
@@ -708,16 +736,6 @@
     </div>
   </footer>
 
-  <dialog id="wallet" aria-labelledby="wallet-title">
-    <svg class="dialog-key" aria-hidden="true" viewBox="0 0 120 64" fill="none"><g stroke="url(#polish)" stroke-width="2" stroke-linejoin="round"><path d="M34 6a26 26 0 1 0 24 36h28l8-8 8 8 12-12-10-10H58A26 26 0 0 0 34 6Z" fill="url(#mint)"/><circle cx="28" cy="32" r="8" fill="var(--panel)"/></g></svg>
-    <h2 id="wallet-title">Your wallet is your sign-in</h2>
-    <p>There is no account to create and no password to remember. You will connect a crypto wallet, and only you will be able to unlock your numbers.</p>
-    <p><strong>The app is not open yet.</strong> It opens on BNB Smart Chain testnet first, with test money.</p>
-    <p class="note">We will never ask for your private key or recovery phrase. Anyone who does is trying to steal from you.</p>
-    <div class="actions">
-      <a href="#compare" class="button primary" data-start>Start the rush</a>
-      <button type="button" class="button secondary" data-close>Close</button>
-    </div>
-  </dialog>
+
 </body>
 </html>

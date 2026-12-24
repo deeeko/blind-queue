@@ -1,0 +1,95 @@
+import { defineConfig } from 'vite'
+import { readFileSync, cpSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+// Build the dashboard illustration from the same local artwork as the landing page.
+const landing = readFileSync('../landing/index.html', 'utf8')
+const logo = landing.match(/<symbol id="mark"[\s\S]*?<\/symbol>/)?.[0]
+const vaults = landing.match(/<svg viewBox="0 0 830 790"[\s\S]*?<\/svg>/)?.[0]
+const tokens = readFileSync('../landing/styles.css', 'utf8').match(
+  /:root\s*\{[^}]*\}/,
+)?.[0]
+if (!logo || !vaults || !tokens)
+  throw Error('Check the landing page artwork and design tokens')
+const art = vaults.replace(
+  '<defs>',
+  `<defs>${logo}<style>
+  ${tokens}
+  ellipse[cx="345"] { opacity:.25 }
+  @media (prefers-reduced-motion: no-preference) {
+    .stack { animation: rise .85s ease-out both }
+    @keyframes rise { from { transform: translateY(205px) } }
+  }
+</style>`,
+)
+
+export default defineConfig({
+  envDir: false,
+  server: {
+    fs: {
+      allow: [
+        '.',
+        '../landing/img',
+        '../landing/fonts',
+        resolve('../contracts-reference/results/worked-example.json'),
+      ],
+    },
+  },
+  plugins: [
+    {
+      name: 'vault-art',
+      writeBundle({ dir }) {
+        for (const file of [
+          'terms.html',
+          'risks.html',
+          'privacy.html',
+          '404.html',
+          'index.html',
+          'styles.css',
+          'main.js',
+          'fonts/rethink-sans.woff2',
+          'fonts/OFL.txt',
+          'img/mark.svg',
+          'img/share.png',
+          'img/rail.svg',
+          'img/touch-icon.png',
+        ]) {
+          cpSync(resolve('../landing', file), resolve(dir, 'home', file), {
+            recursive: true,
+          })
+        }
+        // Publish only this directory. Keep the landing page at the root.
+        const site = resolve(dir, 'site')
+        cpSync(resolve(dir, 'home'), site, { recursive: true })
+        cpSync(resolve(dir, 'assets'), resolve(site, 'assets'), { recursive: true })
+        cpSync(resolve(dir, 'index.html'), resolve(site, 'dashboard.html'))
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const url = new URL(req.url, 'http://localhost')
+          if (
+            /^\/(?:index\.html|terms\.html|privacy\.html|risks\.html|404\.html|styles\.css|main\.js|fonts\/[^/]+|img\/[^/]+)?$/.test(
+              url.pathname,
+            )
+          ) {
+            req.url =
+              '/home' +
+              (url.pathname === '/' ? '/index.html' : url.pathname) +
+              url.search
+          }
+          next()
+        })
+      },
+      resolveId(id) {
+        if (id === 'virtual:vaults') return '\0vaults'
+      },
+      load(id) {
+        if (id === '\0vaults')
+          return (
+            'export default ' +
+            JSON.stringify('data:image/svg+xml,' + encodeURIComponent(art))
+          )
+      },
+    },
+  ],
+})

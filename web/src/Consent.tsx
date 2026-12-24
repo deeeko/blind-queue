@@ -1,0 +1,115 @@
+import { useState } from 'react'
+import { Button, Icon } from './ui'
+import { example } from './pool'
+import { formatAmount } from './amount'
+import './protocol.css'
+
+const row = example.rows.find((r) => r.name === 'Amara')!
+export function Consent({
+  accept,
+  decline,
+  network = false,
+}: {
+  accept: () => void
+  decline: () => void
+  network?: boolean
+}) {
+  const [agreed, setAgreed] = useState(false)
+  return (
+    <div className="consent">
+      <p>
+        {network
+          ? 'BNB Smart Chain Testnet (97). Test tokens only. Wallet actions can cost test gas.'
+          : 'Example with sample numbers. No real wallet or money. Sample data is masked on screen, not encrypted.'}{' '}
+        Not audited.
+      </p>
+      <div className="conditions">
+        <h3>
+          <Icon name="time" />
+          When you can withdraw
+        </h3>
+        <p>
+          Requests lock funds and can’t be cancelled. Wait for the round to
+          close, calculation and checking time. There’s no fixed payout date.
+        </p>
+        <h3>
+          <Icon name="round" />
+          What you may receive
+        </h3>
+        <p>
+          Your share may be full, partial or zero. The pool keeps about 0.39% of
+          the gross payout. Choose Collect to receive the payout after fees.
+        </p>
+        <h3>
+          <Icon name="wallet" />
+          What happens to the rest
+        </h3>
+        <p>
+          Settlement returns the unallocated amount to your pool balance, or the
+          whole request if voided. Ask again in a later round. Full payout isn’t
+          guaranteed.
+        </p>
+        <details>
+          <summary>
+            See a sample withdrawal
+            <Icon name="down" />
+          </summary>
+          <dl>
+            {[
+              ['Requested', row.request],
+              ['Ready to collect', row.net],
+              ['Back in the pool', row.left],
+              ['Exit fee', row.fee],
+            ].map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{formatAmount(BigInt(value), true)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+        <h3>
+          <Icon name="lock" />
+          Privacy and risk
+        </h3>
+        <p>
+          Direct calls reveal the wallet and block time. Public conversions
+          reveal amounts. A freeze can delay collection. Unsent payouts stay
+          owed. Loans or software failures can cause losses. This is not a bank
+          account.
+        </p>
+      </div>
+      <div className="policy-links">
+        <a target="_blank" rel="noreferrer" href="/terms.html">
+          Terms
+        </a>
+        <a target="_blank" rel="noreferrer" href="/risks.html">
+          Risks
+        </a>
+        <a target="_blank" rel="noreferrer" href="/privacy.html">
+          Privacy
+        </a>
+      </div>
+      <label>
+        <input
+          type="checkbox"
+          checked={agreed}
+          onChange={(e) => setAgreed(e.currentTarget.checked)}
+        />
+        I understand the withdrawal limits and risks and agree to the terms.
+      </label>
+      <div className="decide">
+        <Button onClick={decline}>Decline</Button>
+        <Button
+          disabled={!agreed}
+          primary
+          onClick={() => {
+            if (agreed) accept()
+          }}
+        >
+          Agree and continue
+        </Button>
+      </div>
+    </div>
+  )
+}

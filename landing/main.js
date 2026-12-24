@@ -10,8 +10,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // The legal pages share this file but have none of the parts below.
   if (!document.getElementById("compare")) return;
   setupMenu();
-  setupWallet();
   setupSample();
+  setupSavings();
   setupRush();
   setupJourney();
   setupHero();
@@ -38,16 +38,6 @@ function setupSignature() {
   whenSeen(document.querySelectorAll(".signature"), .4, element => element.classList.add("seen"));
 }
 
-function setupWallet() {
-  const dialog = document.getElementById("wallet");
-  document.querySelectorAll("[data-wallet]").forEach(button => button.addEventListener("click", () => dialog.showModal()));
-  dialog.addEventListener("click", event => {
-    // The padding also counts as the dialog itself, so compare positions.
-    const box = dialog.getBoundingClientRect();
-    const outside = event.target === dialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
-    if (outside || event.target.closest("[data-close], [data-start]")) dialog.close();
-  });
-}
 
 // The queue leans a little towards the pointer, and rests when out of view.
 function setupHero() {
@@ -288,10 +278,35 @@ function setupJourney() {
   wake();
 }
 
+function setupSavings() {
+  const buttons = document.querySelectorAll(".saving-switch button");
+  const screens = [
+    ["140.000000", "Chen has saved 140 test dollars. Follow a request for 40 to see what happens to the other 100.", [["Untouched savings", "100.000000"], ["Planned request", "40.000000"]]],
+    ["100.000000", "Only the requested 40 is set aside. The rest stays available in the pool while the round runs.", [["Untouched savings", "100.000000"], ["Waiting for settlement", "40.000000"]]],
+    ["122.968750", "The pool is short of cash. The unused part of the request rejoins the untouched 100. Chen can request it again.", [["Returned to savings", "22.968750"], ["Ready to collect", "16.964722"], ["Exit fee", "0.066528"]]]
+  ];
+  buttons.forEach((button, index) => button.addEventListener("click", () => {
+    const [total, explanation, rows] = screens[index];
+    buttons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    document.getElementById("saved-total").textContent = total;
+    document.getElementById("saved-explain").textContent = explanation;
+    document.querySelector(".saving-track div").style.width = Number(total) / 140 * 100 + "%";
+    document.getElementById("saved-split").replaceChildren(...rows.map(([title, amount]) => {
+      const row = document.createElement("div");
+      const term = document.createElement("dt");
+      const value = document.createElement("dd");
+      term.textContent = title;
+      value.textContent = amount;
+      row.append(term, value);
+      return row;
+    }));
+  }));
+}
+
 function setupMenu() {
   const menu = document.querySelector(".menu");
   const navigation = document.getElementById("navigation");
-  const start = document.querySelector("header [data-wallet]");
+  const start = document.querySelector("header [data-dashboard]");
   const smallScreen = matchMedia("(max-width: 940px)");
 
   function closeMenu() {
