@@ -17,6 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupHero();
   setupGlass();
   setupCipher();
+  setupSealing();
 });
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -91,6 +92,95 @@ function setupCipher() {
       line.textContent = text.join("");
     }
   }, 160);
+}
+
+// One sample amount is locked, used while locked, and opened again.
+// Everything is already on the page, so stopping early only shows the end.
+function setupSealing() {
+  const panel = document.getElementById("sealing");
+  const find = selector => panel.querySelector(selector);
+  const [ask, sent, times, answer, paid] = ["#ask", "#sent", "#times", "#answer", "#paid"].map(find);
+  const wall = find(".public-side"), rule = find(".rule"), traveller = find(".traveller");
+  const parts = [...panel.querySelectorAll(".amount > *, .row"), rule];
+  const codes = Array.from(panel.querySelectorAll(".zones .code"), element => [element, element.textContent]);
+  let run = 0, played = false;
+
+  const show = (...elements) => elements.forEach(element => element.classList.remove("waiting"));
+  const pause = ms => new Promise(done => setTimeout(done, ms));
+  // On a phone the steps are stacked, so each one waits until it is on screen,
+  // but never for so long that an amount stays hidden.
+  const reached = element => Promise.race([new Promise(done => whenSeen([element], .6, done)), pause(12000)]);
+
+  // Characters settle from left to right until the real code is showing.
+  async function settle(element, ms, mine) {
+    const final = codes.find(([one]) => one === element)[1];
+    const start = performance.now();
+    for (let part = 0; part < 1 && mine === run;) {
+      part = Math.min(1, (performance.now() - start) / ms);
+      const fixed = 2 + Math.floor(part * (final.length - 2));
+      element.textContent = Array.from(final, (c, i) => i < fixed || c === "…" ? c : hex()).join("");
+      await pause(45);
+    }
+    if (mine === run) element.textContent = final;
+  }
+
+  async function travel(from, to, side) {
+    const origin = panel.getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const at = box => `translate(${box.left - origin.left - 15}px, ${box.top - origin.top - 9}px)`;
+    traveller.textContent = from.textContent;
+    const trip = traveller.animate([{ transform: at(a), visibility: "visible" }, { transform: at(b), visibility: "visible" }], { duration: 1100, easing: "cubic-bezier(.5,0,.2,1)" });
+    setTimeout(() => wall.classList.add(side), 430);
+    setTimeout(() => wall.classList.remove(side), 640);
+    await trip.finished.catch(() => {});
+  }
+
+  function finish() {
+    run++;
+    traveller.getAnimations().forEach(trip => trip.cancel());
+    codes.forEach(([element, text]) => { element.textContent = text; });
+    show(...parts);
+    panel.classList.remove("playing");
+  }
+
+  async function play() {
+    finish();
+    const mine = run;
+    const steps = [
+      () => { show(find("#ask .plain")); return pause(900); },
+      () => { show(find("#ask .code"), find("#ask .icon")); return settle(find("#ask .code"), 850, mine); },
+      () => Promise.all([pause(350), reached(sent)]),
+      () => travel(find("#ask .code"), find("#sent .code"), "crossing-in"),
+      () => { show(sent); return pause(450); },
+      () => { show(times); return pause(650); },
+      () => { show(rule); return pause(450); },
+      () => reached(answer),
+      () => { show(answer); return settle(find("#answer .code"), 1300, mine); },
+      () => Promise.all([pause(400), reached(find("#paid .code"))]),
+      () => travel(find("#answer .code"), find("#paid .code"), "crossing-out"),
+      () => { show(find("#paid .code")); return pause(600); },
+      () => { show(find("#paid .plain"), find("#paid .icon")); return pause(400); }
+    ];
+    panel.classList.add("playing");
+    parts.forEach(part => part.classList.add("waiting"));
+    for (const step of steps) {
+      await step();
+      if (mine !== run) return;
+    }
+    finish();
+  }
+
+  whenSeen([ask], .9, () => { if (!played && !still.matches) { played = true; play(); } });
+  whenSeen([panel], 0, () => {}, finish);
+  find("#replay").addEventListener("click", async () => {
+    played = true;
+    // The button can be far below the first step, so go back there first.
+    const box = ask.getBoundingClientRect(), header = document.querySelector("header").offsetHeight;
+    if (box.top < header || box.bottom > innerHeight) ask.scrollIntoView({ block: "center" });
+    await reached(ask);
+    play();
+  });
+  still.addEventListener("change", () => { if (still.matches) finish(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) finish(); });
 }
 
 // One round travels from block to block as the visitor scrolls. The arrows are

@@ -348,6 +348,63 @@ html:not(.enhanced) .step:not(:last-child)::after {
 
 .privacy h2 { text-align: center; font-size: clamp(40px, 5.28vw, 84px); }
 .privacy { padding-bottom: clamp(60px, 7vw, 112px); }
+/* One amount goes out locked, is used locked, and comes back locked. */
+.sealing { margin-top: clamp(40px, 5vw, 80px); }
+.sealing + .collection { margin-top: 20px; }
+.zones { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1.3fr 1fr; }
+.zone { display: flex; flex-direction: column; min-width: 0; padding: clamp(24px, 2.5vw, 40px); }
+.zone h3 { font-size: clamp(23px, 1.9vw, 30px); line-height: 1.12; }
+.zone p { margin: 12px 0 32px; max-width: 27em; }
+.public-side { position: relative; background: color-mix(in srgb, var(--bg) 62%, transparent); }
+/* The two sheets of glass an amount has to pass through. */
+.public-side::before, .public-side::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 7px;
+  border-inline: 1px solid var(--edge);
+  background: linear-gradient(color-mix(in srgb, var(--text) 16%, transparent), var(--sheen) 45%, color-mix(in srgb, var(--text) 12%, transparent));
+}
+.public-side::before { left: -4px; }
+.public-side::after { right: -4px; }
+.spot { margin-top: auto; min-height: 232px; display: flex; flex-direction: column; }
+.where { color: var(--quiet); font-size: 15px; }
+.amount { display: grid; grid-template-columns: max-content auto; justify-content: start; align-items: center; gap: 8px 12px; margin-block: auto; }
+.amount b { grid-column: 1 / -1; font-size: clamp(44px, 4.3vw, 68px); line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.code { color: var(--quiet); font-size: 18px; letter-spacing: .045em; white-space: nowrap; }
+.amount .code { min-width: 7.1em; }
+.amount .icon { width: 22px; height: 22px; color: var(--quiet); }
+.sum { margin-block: auto; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 20px; padding-block: 12px; }
+.row .code { color: var(--text); font-size: clamp(18px, 1.6vw, 24px); min-width: 7.6em; }
+.rule { display: block; height: 2px; background: var(--quiet); transform-origin: left; }
+.traveller { position: absolute; left: 0; top: 0; padding: 8px 14px; border-radius: 10px; color: var(--text); background: var(--panel); border: 1px solid var(--quiet); pointer-events: none; visibility: hidden; }
+.sealing-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px clamp(24px, 2.5vw, 40px); border-top: 1px solid var(--hairline); }
+#replay { min-height: 44px; font-size: 15px; padding: 0 15px; gap: 8px; }
+.enhanced .playing .waiting { opacity: 0; }
+.playing .rule.waiting { transform: scaleX(0); }
+@media (prefers-reduced-motion: no-preference) {
+  .plain, .sum .row, .amount .code, .amount .icon { transition: opacity .3s; }
+  .rule { transition: transform .45s cubic-bezier(.2,.75,.25,1), opacity .1s; }
+  .public-side::before, .public-side::after { transition: background-color .5s; }
+  .crossing-in::before, .crossing-out::after { background-color: var(--text); transition-duration: .08s; }
+}
+@media (prefers-reduced-motion: reduce) { .enhanced #replay { display: none; } }
+@media (max-width: 1120px) {
+  .zones { grid-template-columns: 1fr; }
+  .zone { padding: 28px; }
+  .zone p { margin-bottom: 24px; }
+  .spot { min-height: 0; gap: 18px; }
+  .public-side::before, .public-side::after { inset: auto 0; width: auto; height: 7px; border: 0; border-block: 1px solid var(--edge); background: linear-gradient(90deg, color-mix(in srgb, var(--text) 16%, transparent), var(--sheen) 45%, color-mix(in srgb, var(--text) 12%, transparent)); }
+  .public-side::before { top: -4px; }
+  .public-side::after { bottom: -4px; }
+}
+@media (max-width: 720px) {
+  .sealing { border-radius: 20px; }
+  .zone { padding: 24px 22px; }
+  .sealing-foot { padding-inline: 22px; }
+}
+
 .collection {
   display: grid;
   grid-template-columns: repeat(12, minmax(0,1fr));
