@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { setup, usd, T } from './helpers.js';
+import { resultPath, setup, usd, T } from './helpers.js';
 
 test('worked example: five savers, 1,000 in the pool, 300 in cash', async () => {
   const s = await setup();
@@ -46,7 +46,7 @@ test('worked example: five savers, 1,000 in the pool, 300 in cash', async () => 
   const end = await s.ledgers();
   const out = { j: String(j), before: plain(before), after: plain(after), end: plain(end), rows, cost };
   console.log(JSON.stringify(out, null, 1));
-  writeFileSync('results/worked-example.json', JSON.stringify(out, null, 1));
+  writeFileSync(resultPath('worked-example.json'), JSON.stringify(out, null, 1));
 });
 
 test('enough cash: everyone is paid in full, less the fee', async () => {

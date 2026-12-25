@@ -14,7 +14,7 @@ const J = 256n
 export function calculate(available: bigint, requests: bigint[]) {
   const total = requests.reduce((a, b) => a + b, 0n)
   const share =
-    total === 0n ? 0n : available >= total ? J : (available * J) / total
+    requests.length === 0 ? 0n : available >= total ? J : (available * J) / total
   const results = requests.map((request) => {
     const gross = (request * share) / J
     const fee = gross / 256n
@@ -23,7 +23,14 @@ export function calculate(available: bigint, requests: bigint[]) {
   return { share, results }
 }
 export type Result = ReturnType<typeof calculate>['results'][number]
-export type Entry = { title: string; amount: bigint; round: number }
+export type Entry = {
+  title: string
+  amount: bigint
+  round?: number
+  termDays?: number
+  elapsedSeconds?: number
+}
+export const secondsPerDay = 86400
 type Phase = 'Open' | 'Closed' | 'Checking time' | 'Ready' | 'Cancelled'
 export type Round = {
   id: number
@@ -35,6 +42,13 @@ export type Round = {
   settled?: Result
 }
 export type PoolSource = {
+  openingWallet: bigint
+  term?: {
+    kind: 'Lock' | 'Earn'
+    amount: bigint
+    days: number
+    mature: boolean
+  }
   wallet: bigint
   balance: bigint
   owed: bigint
@@ -44,6 +58,7 @@ export type PoolSource = {
 }
 export function initial(returning = false): PoolSource {
   return {
+    openingWallet: start,
     wallet: start,
     balance: returning ? start : 0n,
     owed: 0n,
@@ -63,6 +78,23 @@ export type Action =
   | 'wait'
   | 'settle'
   | 'collect'
+
+// Only credit the pool when the corresponding funding source is debited.
+function creditPool(source: PoolSource, amount: bigint, round: number, title: string): PoolSource {
+  return {
+    ...source,
+    balance: source.balance + amount,
+    liquidity: source.liquidity + (round > 1 ? amount : 0n),
+    entries: [{title, amount, round}, ...source.entries],
+  }
+}
+
+export function depositTerm(source: PoolSource): PoolSource {
+  const {term, ...rest} = source
+  if (!term?.mature || term.amount <= 0n || !historyTotals(source).balanced) return source
+  const next = creditPool(rest, term.amount, source.rounds.at(-1)!.id, 'Term to pool')
+  return historyTotals(next).balanced ? next : source
+}
 export function change(
   source: PoolSource,
   action: Action,
@@ -88,10 +120,7 @@ export function change(
     case 'deposit':
       if (amount <= 0n || amount > pool.wallet) return source
       pool.wallet -= amount
-      pool.balance += amount
-      if (id > 1) pool.liquidity += amount
-      log('Wallet to pool', amount)
-      break
+      return creditPool(pool, amount, id, 'Wallet to pool')
     case 'ask': {
       if (r.phase !== 'Open' || pool.balance === 0n || amount <= 0n)
         return source
@@ -113,16 +142,21 @@ export function change(
         ...(id === 1 ? otherRequests : []),
       ])
       r.sampleShare = allocation.share
-      // Other sample savers settle automatically. Only the active saver waits for an explicit result.
-      pool.liquidity -= allocation.results.reduce(
-        (s, x, index) => s + (index === 0 ? x.gross : x.net),
-        0n,
-      )
+      // The contract reserves the aggregate before rounding individual payouts.
+      const total = allocation.results.reduce((sum, x) => sum + x.request, 0n)
+      pool.liquidity -= (total * allocation.share) / J
       r.phase = 'Checking time'
       pool.rounds.push({ id: id + 1, phase: 'Open', asked: 0n })
       break
     case 'wait':
-      if (r.phase !== 'Checking time') return source
+      if (r.phase !== 'Checking time' || r.reserved === undefined) return source
+      // Other sample savers settle as cooling ends. Their fees become cash here.
+      if (id === 1) {
+        const round = calculate(r.reserved, [r.asked, ...otherRequests])
+        pool.liquidity += round.results
+          .slice(1)
+          .reduce((sum, x) => sum + x.fee, 0n)
+      }
       r.phase = 'Ready'
       break
     case 'settle': {
@@ -132,7 +166,7 @@ export function change(
         !(r.phase === 'Ready' || r.phase === 'Cancelled')
       )
         return source
-      // Use the cash snapshot from closing, even if another round has opened.
+      // Use the computation snapshot even if another round has opened.
       const { results } = calculate(r.reserved ?? 0n, [
         r.asked,
         ...(id === 1 ? otherRequests : []),
@@ -193,6 +227,37 @@ export function previewWithdrawal(
   }
 }
 
+// Replay the separate sample terms in order. An equal grand total alone could
+// hide a missing debit, premature deposit or mismatched credit between terms.
+function termsMatch(pool: PoolSource) {
+  let held = 0n
+  let days = 0
+  let mature = false
+  for (let i = pool.entries.length - 1; i >= 0; i--) {
+    const { title, amount, termDays, elapsedSeconds } = pool.entries[i]
+    if (title === 'Wallet to term') {
+      if (held || amount <= 0n) return false
+      if (!termDays || !Number.isInteger(termDays) || termDays < 1 || termDays > 365)
+        return false
+      days = termDays
+      held = amount
+    } else if (title === 'Term ended') {
+      if (!held || mature || amount !== held) return false
+      if (!elapsedSeconds || !Number.isSafeInteger(elapsedSeconds) ||
+          elapsedSeconds < days * secondsPerDay) return false
+      mature = true
+    } else if (title === 'Term to pool') {
+      if (!mature || amount !== held) return false
+      held = 0n
+      mature = false
+    }
+  }
+  return pool.term
+    ? held > 0n && held === pool.term.amount && days === pool.term.days &&
+      mature === pool.term.mature
+    : held === 0n
+}
+
 export function historyTotals(pool: PoolSource) {
   const pending = pool.rounds.reduce(
     (sum, round) => sum + (round.settled ? 0n : round.asked),
@@ -204,21 +269,27 @@ export function historyTotals(pool: PoolSource) {
       (sum, e) => sum + (titles.includes(e.title) ? e.amount : 0n),
       0n,
     )
-  const saved = sumEntries('In the pool at the start', 'Wallet to pool')
+  const saved = sumEntries('In the pool at the start', 'Wallet to pool', 'Term to pool')
   const collected = sumEntries('Collected in wallet')
+  const funded = pool.openingWallet + sumEntries('Test dollars added to wallet') + collected
+  const spent = sumEntries('Wallet to pool', 'Wallet to term')
   return {
     saved,
     fees,
     collected,
     pending,
-    balanced: saved === pool.balance + pending + pool.owed + collected + fees,
+    balanced:
+      pool.wallet >= 0n &&
+      funded === pool.wallet + spent &&
+      termsMatch(pool) &&
+      saved === pool.balance + pending + pool.owed + collected + fees,
   }
 }
 
 export function scenario(name: string | null, returning: boolean) {
   const pool = initial(returning)
   if (name === 'empty') return initial()
-  if (name === 'no-funds') return { ...initial(), wallet: 0n }
+  if (name === 'no-funds') return { ...initial(), openingWallet: 0n, wallet: 0n }
   if (name === 'nothing-paid') pool.liquidity = 0n
   const steps: Record<string, number> = {
     'already-asked': 1,

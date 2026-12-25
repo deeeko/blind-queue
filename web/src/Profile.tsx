@@ -121,7 +121,7 @@ export function SavingsMap({
   return (
     <Panel className="savings-map">
       <div className="map-top">
-        <h2>Where your savings went</h2>
+        <h2>Where your pool deposits went</h2>
         <button onClick={history}>
           Savings history
           <Icon name="arrow" />

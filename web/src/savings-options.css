@@ -1,0 +1,336 @@
+.planner {
+  padding: var(--pad);
+  overflow-wrap: anywhere;
+}
+.plan-help {
+  padding: var(--pad);
+  margin-bottom: 20px;
+}
+.plan-help p {
+  margin-top: 12px;
+}
+.planner-head,
+.plan-links,
+.plan-foot,
+.savings-link,
+.plan-result dl div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.planner-head,
+.plan-result dl div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.planner-head .unlock {
+  margin: 0;
+}
+.planner-goal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.planner-goal button, .goal-fill {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 14px;
+  text-align: left;
+}
+.planner-goal button:hover, .goal-fill:hover { text-decoration: underline; }
+.planner-progress { flex: 1 1 230px; min-width: 0; font-size: 14px; }
+.planner-progress > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.planner-progress span { flex: none; color: var(--quiet); }
+.planner-progress .goal-meter { height: 6px; margin: 6px 0; }
+.goal-fill { color: var(--text); align-self: start; }
+.planner-head [aria-pressed='false'] {
+  background: var(--accent);
+  color: var(--bg);
+  padding: 0 18px;
+  border-radius: 12px;
+}
+.plan-intro {
+  margin-top: 18px;
+}
+.plan-intro ul {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-result {
+  padding: clamp(18px, 2vw, 28px);
+  border-radius: 20px;
+  background: var(--bg);
+}
+.plan-intro strong {
+  font-size: 17px;
+}
+.plan-intro li {
+  display: grid;
+  grid-template-columns: 4em 1fr;
+  gap: 8px;
+  align-items: start;
+  padding: 14px 0;
+  border-top: 1px solid var(--edge);
+  color: var(--text);
+  text-align: left;
+  font-size: 16px;
+}
+.plan-intro li::after {
+  display: none;
+}
+.plan-switch {
+  display: flex;
+  margin-top: 18px;
+  border-radius: 20px;
+  padding: 5px;
+  background: var(--bg);
+}
+.plan-switch button {
+  flex: 1;
+  color: var(--quiet);
+  border-radius: 16px;
+}
+.plan-switch button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--line);
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--pad);
+  margin-top: 24px;
+}
+.plan-step,
+.plan-result {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.planner > .plan-step {
+  margin-top: 24px;
+  max-width: 40em;
+}
+.planner > .plan-step > button {
+  align-self: start;
+}
+.plan-step > strong:first-child {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.term-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+}
+.plan-step label {
+  font-weight: 650;
+}
+.plan-step input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  margin-top: 6px;
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 0 12px;
+  font-size: 19px;
+}
+.plan-step input::placeholder {
+  color: var(--quiet);
+}
+.planner [role='alert'] {
+  color: var(--text);
+}
+.plan-step .risk-check {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+}
+.plan-result {
+  background:
+    radial-gradient(
+      ellipse at top right,
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+}
+.plan-result > div:first-child {
+  flex: 1;
+}
+.plan-result p,
+.plan-foot p {
+  font-size: 15px;
+}
+.plan-result span + p {
+  margin-top: 14px;
+}
+.projection {
+  display: block;
+  font-size: clamp(30px, 3.4vw, 52px);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  margin: 10px 0 6px;
+}
+.projection-line {
+  margin: 18px 0;
+  height: 10px;
+  border-radius: 12px;
+  background: var(--quiet);
+  overflow: hidden;
+}
+.projection-line span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.plan-result dl {
+  display: block;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.plan-result dd {
+  margin: 0;
+}
+.price-check {
+  border-block: 1px solid var(--edge);
+  padding-block: 4px;
+}
+.price-check summary {
+  min-height: 44px;
+  font-weight: 650;
+}
+.price-check label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px;
+}
+.price-check select {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 8px;
+  font: inherit;
+  min-height: 44px;
+}
+.price-check div {
+  padding-bottom: 10px;
+}
+.currency-note {
+  font-size: 15px;
+}
+.currency-note a {
+  display: flex;
+  color: var(--text);
+  width: fit-content;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.plan-result dl div {
+  padding: 6px 0;
+  gap: 4px;
+}
+.plan-result dd {
+  font-weight: 700;
+  color: var(--text);
+}
+.plan-result dt {
+  color: var(--quiet);
+}
+.plan-foot {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--edge);
+  align-items: start;
+  color: var(--quiet);
+}
+.plan-links {
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 14px;
+}
+.pool-breakdown {
+  margin-top: 16px;
+}
+.pool-breakdown summary {
+  font-weight: 700;
+}
+.savings-link {
+  width: 100%;
+  justify-content: start;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  padding-block: 18px;
+  text-align: left;
+}
+.savings-link span span {
+  display: block;
+  color: var(--quiet);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.savings-link svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 970px) {
+  .plan-grid {
+    grid-template-columns: 100%;
+  }
+}
+.last-action {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  text-align: left;
+  justify-content: start;
+  gap: 6px;
+  font-size: 15px;
+}
+.last-action span:first-of-type { margin-right: auto; color: var(--quiet); font-weight: 500; }
+@media (max-width: 470px) {
+  .plan-intro li { grid-template-columns: 3em 1fr; font-size: 15px; padding-block: 10px; }
+  .plan-intro strong { font-size: 16px; }
+  .planner-head { gap: 4px; }
+  .plan-step, .plan-result { gap: 10px; }
+  .plan-step > strong:first-child { font-size: 18px; }
+  .plan-step input:not([type=checkbox]) { font-size: 16px; height: 46px; }
+  .plan-switch, .plan-grid { margin-top: 12px; }
+  .projection { font-size: 26px; }
+  .plan-foot p, .plan-result p, .currency-note { font-size: 14px; }
+  .plan-foot { margin-top: 16px; padding-top: 14px; }
+  .plan-links { gap: 0 16px; }
+  .term-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; font-size: 14px; }
+  .term-fields input::placeholder { font-size: 14px; }
+  .plan-step .risk-check { min-height: 44px; }
+  .planner {
+    padding: 18px;
+  }
+  .plan-grid {
+    gap: 16px;
+  }
+  .plan-result button {
+    white-space: normal;
+    padding-inline: 10px;
+  }
+  .plan-switch button {
+    font-size: 15px;
+  }
+}

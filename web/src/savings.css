@@ -61,6 +61,9 @@
   white-space: normal;
   font-size: 16px;
 }
+.goal-card > strong {
+  display: block;
+}
 .goal-card .secondary {
   width: 100%;
   margin-top: 14px;

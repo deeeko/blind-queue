@@ -1,5 +1,14 @@
 import { network } from 'hardhat';
 import { zeroAddress } from 'viem';
+import { join } from 'node:path';
+
+// CI writes fresh measurements outside the reviewed fixtures consumed by the web app.
+export function resultPath(name: string) {
+  const run = process.env.BLIND_QUEUE_RUN;
+  if (run === undefined) return join('results', name);
+  if (!/^verify-[a-zA-Z0-9]+$/.test(run)) throw Error('Invalid verification directory');
+  return join('cache', run, name);
+}
 
 export const J = 256n;
 export const T = { round: 3600, cooling: 1800, stuck: 7200, ttl: 14400, lend: 1200 };
@@ -11,12 +20,16 @@ export async function setup(cls = 'QueueHarness') {
   const wallets = await viem.getWalletClients();
   const [admin, guardian, operator, ...users] = wallets;
   const pub = await viem.getPublicClient();
+  if (await pub.getChainId() !== 31337) throw Error('Local simulation only');
   const clock = await viem.getTestClient();
   const token = await viem.deployContract('TestToken');
   const adapter = await viem.deployContract('MockAdapter');
-  const q = await viem.deployContract(cls, [
+  const times = [T.round, T.cooling, T.stuck, T.ttl, T.lend];
+  const q = await viem.deployContract(cls, (cls === 'SavingsVault' || cls === 'ReserveHarness') ? [
+    token.address, users.slice(2, 11).map((w: { account: { address: string } }) => w.account.address), times, T.round, T.cooling,
+  ] : [
     token.address, adapter.address, admin.account.address, guardian.account.address, operator.account.address,
-    [T.round, T.cooling, T.stuck, T.ttl, T.lend],
+    times,
   ]);
   const db = fhevm.cleartextDb;
   const zero = '0x' + '0'.repeat(64);

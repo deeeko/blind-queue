@@ -7,7 +7,7 @@ import './savings.css'
 
 type Props = { plan: Plan | null; balance: bigint; visible: boolean }
 const units = (n: bigint) => formatAmount(n, n % 10000n !== 0n)
-function Meter({ percent }: { percent: number }) {
+export function Meter({ percent }: { percent: number }) {
   return (
     <div
       className="goal-meter"
@@ -184,6 +184,7 @@ function periods(count: bigint, cadence: Plan['cadence']) {
 }
 export function Savings({
   plan,
+  planner,
   visible,
   balance,
   toggle,
@@ -196,6 +197,7 @@ export function Savings({
 }: Props & {
   toggle: ReactNode
   update: (p: Plan | null) => void
+  planner: () => void
   back: () => void
   deposit: () => void
   request: () => void
@@ -348,7 +350,10 @@ export function Savings({
         <p>
           Withdrawals can be delayed or pay zero. Test money only. Not audited.
         </p>
-        <Button onClick={back}>Back to dashboard</Button>
+        <div className="choices">
+          <Button onClick={planner}>Back to savings</Button>
+          <button onClick={back}>Back to dashboard</button>
+        </div>
       </Panel>
     </div>
   )

@@ -73,8 +73,8 @@ nav button[aria-current] {
   font-weight: 700;
   border: 1px solid var(--edge);
 }
-.rail nav button:nth-child(8),
-.drawer nav button:nth-child(8) {
+.rail nav button:last-child,
+.drawer nav button:last-child {
   margin-top: 28px;
 }
 .rail-foot {
@@ -553,6 +553,7 @@ dialog::backdrop {
 }
 @media (max-width: 640px) {
   .workspace {
+    font-size: 15px;
     --side: 16px;
     --pad: 18px;
   }
@@ -583,17 +584,30 @@ dialog::backdrop {
     width: 17px;
   }
   .workspace h1 {
-    font-size: 36px;
+    font-size: clamp(28px, 8.3vw, 32px);
   }
+  .workspace h2 { font-size: 20px; line-height: 1.16; }
+  .workspace .balance h2 { font-size: 17px; }
+  .workspace .intro h2 { font-size: 24px; }
+  .workspace .demo-head h2 { font-size: 22px; }
+  .workspace .goal-detail .goal-amount { font-size:26px; overflow-wrap:anywhere; }
+  .workspace .estimate-net { font-size:22px; overflow-wrap:anywhere; }
+  .workspace .savings h3, .workspace .estimate h3 { font-size:18px; }
+  .workspace .picker select, .workspace .price-check select { font-size:16px; }
+  .workspace .intro p, .workspace .next p { font-size: 15px; }
+  .workspace .form input:not([type=checkbox]) { font-size: 18px; }
+  .workspace .drawer nav button { font-size: 14px; min-height:44px; }
+  .workspace .mast { height: 62px; }
+  .workspace .drawer { max-height: 94dvh; overflow-y: auto; }
   .workspace .title {
     gap: 6px;
     margin: 18px 0;
   }
   .workspace .sample {
-    font-size: 14px;
+    font-size: 13px;
   }
   .workspace .amount {
-    font-size: 32px;
+    font-size: 28px;
   }
   .workspace .totals {
     grid-template-columns: 1fr 1fr;
@@ -612,7 +626,7 @@ dialog::backdrop {
     border: 0;
   }
   .workspace .totals > div > span {
-    font-size: 20px;
+    font-size: 18px;
   }
   .workspace .totals > div > span.exact {
     font-size: 16px;
@@ -633,23 +647,30 @@ dialog::backdrop {
     display: none;
   }
   .intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(72px, 26vw, 112px);
+    align-items: center;
+    gap: 16px 12px;
     padding: 2px 0;
   }
-  .intro h2 {
-    font-size: clamp(27px, 6vw, 33px);
-    max-width: 65%;
-    text-wrap: initial;
+  .workspace .intro h2 {
+    max-width: none;
+    overflow-wrap: anywhere;
+    font-size: clamp(20px, 6.1vw, 24px);
   }
   .workspace .intro .vaults {
-    top: 31%;
-    width: 46%;
-    right: -7%;
-    max-height: 50%;
+    grid-area: 1 / 2;
+    position: static;
+    transform: none;
+    z-index: auto;
+    width: 100%;
+    height: auto;
+    max-height: none;
   }
   .intro p {
+    grid-column: 1 / -1;
     max-width: none;
-    margin-top: 20px;
-    font-size: 16px;
+    margin-top: 0;
   }
   .choices {
     gap: 8px;
@@ -684,6 +705,55 @@ dialog::backdrop {
     gap: 8px;
     font-size: 14px;
   }
+}
+@media (max-width: 350px) {
+  .mast .secondary svg { display:none; }
+  .mast .brand { font-size:18px; }
+  .workspace .choices { flex-wrap:wrap; }
+  .workspace .totals > div > span.exact { overflow-wrap:anywhere; }
+  .workspace .round li { font-size:13px; }
+}
+@media (max-width: 640px) {
+  .workspace :is(main, .wallet-dialog) button:is(.primary, .secondary, .unlock) {
+    font-size: 14px;
+    line-height: 1.25;
+    min-height: 44px;
+    min-width: 44px;
+    height: auto;
+    width: fit-content;
+    max-width: 100%;
+    padding: 6px 13px;
+    flex: 0 1 auto;
+    gap: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    align-self: start;
+  }
+  .workspace :is(main, .wallet-dialog) button.primary,
+  .workspace main .highlight button.unlock,
+  .workspace .planner-head button.unlock[aria-pressed=false] {
+    border-block: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  .workspace main button.unlock { padding-inline: 0; }
+  .workspace main .highlight button.unlock,
+  .workspace .planner-head button.unlock[aria-pressed=false] { padding-inline: 12px; }
+  .workspace .choices, .workspace .actions { justify-content: flex-start; gap: 8px; }
+  .workspace .welcome .choices button { padding-inline: 8px; font-size: 13px; }
+  .workspace .wallet-dialog > button { margin-inline: auto; display: flex; }
+  .workspace button .icon { width: 17px; height: 17px; }
+  .workspace .nav-mobile .icon, .workspace .drawer .icon { width: 20px; height: 20px; }
+  .workspace .plan-switch { padding: 2px; border-radius: 14px; }
+  .workspace .plan-switch button { font-size: 14px; border-radius: 12px; }
+  .workspace .plan-switch button[aria-pressed=true] {
+    border-block: 4px solid transparent;
+    background-clip: padding-box;
+  }
+  .workspace .savings-link { padding: 12px 14px; gap: 9px; font-size: 14px; }
+  .workspace .plan-links, .workspace summary { font-size: 14px; }
+  .workspace summary { min-height: 48px; }
+  .workspace .plan-result > button { align-self: start; font-size: 14px; }
+  .workspace .goal-editor input { height: 46px; font-size: 16px; padding: 10px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .meter div {

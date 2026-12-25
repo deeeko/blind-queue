@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { setup, T } from './helpers.js';
+import { resultPath, setup, T } from './helpers.js';
 
 // Runs random actions on the contract and on a separate plain-number model, and compares every ledger.
 const SEEDS = (process.env.SEEDS ?? '1,2').split(',').map(Number);
@@ -10,7 +10,8 @@ for (const seed of SEEDS)
     let x = BigInt(seed) * 7919n + 17n;
     const rnd = (n: number) => { x = (x * 6364136223846793005n + 1442695040888963407n) % 2n ** 64n; return Number((x >> 20n) % BigInt(n)); };
     const s = await setup(); const U = s.users.slice(0, 5);
-    const m = { cash: 0n, escrow: 0n, lent: 0n, fees: 0n, b: U.map(() => 0n), o: U.map(() => 0n), w: U.map(() => 0n) };
+    const emptyLedger = (): bigint[] => U.map(() => 0n);
+    const m = { cash: 0n, escrow: 0n, lent: 0n, fees: 0n, b: emptyLedger(), o: emptyLedger(), w: emptyLedger() };
     let id = 1n, R = 0n; let req: Record<number, bigint> = {};
     const past: { id: bigint; j: bigint; req: Record<number, bigint> }[] = [];
     let steps = 0;
@@ -58,5 +59,5 @@ for (const seed of SEEDS)
       await s.skip(T.round); await s.close(); await s.compute(); id++;
     }
     assert.deepEqual(await s.health(), [true, true]);
-    writeFileSync(`results/random-${seed}.json`, JSON.stringify({ seed, checks: steps, transactions: Object.values(s.log).reduce((a, v) => a + v.length, 0) }));
+    writeFileSync(resultPath(`random-${seed}.json`), JSON.stringify({ seed, checks: steps, transactions: Object.values(s.log).reduce((a, v) => a + v.length, 0) }));
   });

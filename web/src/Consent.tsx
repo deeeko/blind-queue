@@ -73,6 +73,11 @@ export function Consent({
           Privacy and risk
         </h3>
         <p>
+          Test dollars model a stablecoin with no cash value here. A real
+          stablecoin can lose its dollar value. Encryption cannot prevent
+          losses. Earn is an illustration only. No interest is paid.
+        </p>
+        <p>
           Direct calls reveal the wallet and block time. Public conversions
           reveal amounts. A freeze can delay collection. Unsent payouts stay
           owed. Loans or software failures can cause losses. This is not a bank

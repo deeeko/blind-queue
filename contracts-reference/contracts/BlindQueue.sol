@@ -156,6 +156,7 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
         Round storage rd = rounds[id];
         if (rd.phase != Phase.Open || block.timestamp >= rd.closesAt) revert WrongPhase();
 
+        _checkRequestInput(encryptedAmount, inputProof);
         euint64 asked = FHE.fromExternal(encryptedAmount, inputProof);
         euint64 r = FHE.min(asked, _balances[msg.sender]);
         _balances[msg.sender] = _share(FHE.sub(_balances[msg.sender], r), msg.sender);
@@ -241,11 +242,17 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
         emit Settled(id, user);
     }
 
+    function _checkRequestInput(externalEuint64, bytes calldata) internal virtual {}
+
+    function _fundedPayout(euint64 owed) internal virtual returns (euint64) {
+        return owed;
+    }
+
     /// @notice Collect everything owed. A frozen saver gets an encrypted zero and the debt stays recorded.
     function withdraw() external nonReentrant {
         euint64 owed = _owed[msg.sender];
         if (!FHE.isInitialized(owed)) revert NothingToDo();
-        euint64 pay = FHE.select(_isFrozen(msg.sender), FHE.asEuint64(0), owed);
+        euint64 pay = FHE.select(_isFrozen(msg.sender), FHE.asEuint64(0), _fundedPayout(owed));
         FHE.allowTransient(pay, address(token));
         euint64 sent = token.confidentialTransfer(msg.sender, pay); // what really moved, maybe zero
         _owed[msg.sender] = _share(FHE.sub(owed, sent), msg.sender);

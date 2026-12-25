@@ -6,18 +6,18 @@ import { Button, Icon } from './ui'
 
 const menu = {
   Dashboard: 'dashboard',
-  'Savings goal': 'goal',
+  Savings: 'goal',
   Deposit: 'deposit',
   'Ask to withdraw': 'request',
   'Round & result': 'round',
   Collect: 'wallet',
   Activity: 'activity',
-  'Watch the demo': 'play',
   'Privacy & help': 'help',
-  'On-chain checks': 'eye',
 } as const
-export type View = keyof typeof menu
+export type View = keyof typeof menu | 'Savings goal' | 'Watch the demo' | 'On-chain checks'
 export function Shell({
+  cover,
+  canCollect,
   account,
   view,
   go,
@@ -25,6 +25,8 @@ export function Shell({
   connected,
   children,
 }: {
+  cover: () => void
+  canCollect: boolean
   view: View
   go: (next: View) => void
   wallet: () => void
@@ -39,14 +41,18 @@ export function Shell({
     setExpanded(false)
     drawer.current?.close()
   }
+  const section = view === 'Savings goal' ? 'Savings' :
+    view === 'Watch the demo' || view === 'On-chain checks' ? 'Privacy & help' : view
   const links = (
     <nav aria-label="Dashboard navigation">
-      {(Object.keys(menu) as View[]).map((name) => (
+      {(Object.keys(menu) as (keyof typeof menu)[]).filter(name =>
+        name !== 'Collect' || canCollect || view === name
+      ).map((name) => (
         <button
           key={name}
           title={name}
           aria-label={name}
-          aria-current={view === name ? 'page' : undefined}
+          aria-current={section === name ? 'page' : undefined}
           onClick={() => {
             closeDrawer()
             go(name)
@@ -79,6 +85,7 @@ export function Shell({
             aria-label="Menu"
             aria-expanded={expanded}
             onClick={() => {
+              cover()
               setExpanded(true)
               drawer.current?.showModal()
             }}

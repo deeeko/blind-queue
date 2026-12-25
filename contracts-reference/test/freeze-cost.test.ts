@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { setup, usd, T } from './helpers.js';
+import { resultPath, setup, usd, T } from './helpers.js';
 
 test('cost of the freeze list, a withdrawal under an active list, and deployment', async () => {
   const s = await setup(); const [a] = s.users;
@@ -12,5 +12,5 @@ test('cost of the freeze list, a withdrawal under an active list, and deployment
     args: [s.token.address, s.adapter.address, a.account.address, a.account.address, a.account.address, [3600, 1800, 7200, 14400, 1200]] });
   const rc = await s.pub.waitForTransactionReceipt({ hash });
   const out = { setFreezeList: s.log.setFreezeList[0], withdrawWithList: s.log.withdraw[0], deployGas: Number(rc.gasUsed) };
-  console.log(JSON.stringify(out)); writeFileSync('results/freeze-cost.json', JSON.stringify(out, null, 1));
+  console.log(JSON.stringify(out)); writeFileSync(resultPath('freeze-cost.json'), JSON.stringify(out, null, 1));
 });

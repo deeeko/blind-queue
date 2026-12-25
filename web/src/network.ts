@@ -52,6 +52,7 @@ type Snapshot = { wallet: bigint; owed: bigint; balance: bigint; asked: bigint }
 export type Observation = {
   before: Snapshot
   after: Snapshot
+  requested?: bigint
   confirmed: boolean
   isolated: boolean
 }
@@ -59,13 +60,15 @@ export function reconcile(
   step: 'deposit' | 'ask' | 'collect',
   evidence: Observation,
 ) {
-  const { before: b, after: a, confirmed, isolated } = evidence
+  const { before: b, after: a, confirmed, isolated, requested } = evidence
+  const valid = (v: bigint) => typeof v === 'bigint' && v >= 0n && v < 2n ** 64n
+  const complete = (s: Snapshot) =>
+    s && [s.wallet, s.balance, s.owed, s.asked].every(valid)
   if (
-    !confirmed ||
-    !isolated ||
-    [...Object.values(b), ...Object.values(a)].some(
-      (v) => typeof v !== 'bigint' || v < 0n || v >= 2n ** 64n,
-    )
+    confirmed !== true || isolated !== true ||
+    !['deposit', 'ask', 'collect'].includes(step) ||
+    !complete(b) || !complete(a) ||
+    (requested !== undefined && (!valid(requested) || requested === 0n))
   )
     return 'unresolved'
   const debit =
@@ -88,6 +91,11 @@ export function reconcile(
         : a.balance === b.balance && a.asked === b.asked
   if (!unchanged || credit !== debit || credit < 0n) return 'unresolved'
   if (credit === 0n) return 'unchanged'
+  if (requested !== undefined) {
+    const expected = step === 'ask' && requested > b.balance ? b.balance : requested
+    if (step === 'collect' ? expected !== b.owed : expected !== credit)
+      return 'unresolved'
+  }
   if (step === 'collect' && a.owed > 0n) return 'partial'
   return 'moved'
 }

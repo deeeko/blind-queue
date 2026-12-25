@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Profile, SavingsMap } from './Profile'
+import { SavingsBoard } from './SavingsBoard'
 import { createRoot } from 'react-dom/client'
 import vaults from 'virtual:vaults'
 import {
@@ -14,7 +15,7 @@ import {
 } from './ui'
 import { Shell, Wallet, type View } from './Shell'
 import { Demo, Comparison } from './Demo'
-import { initial, scenario, change, otherRequests, type Action } from './pool'
+import { initial, scenario, change, historyTotals, otherRequests, type Action } from './pool'
 import { formatAmount } from './amount'
 import { Evidence, Support } from './Evidence'
 import { PrivacyReview, ReceiptCheck } from './PrivacyReview'
@@ -37,7 +38,7 @@ const pathViews: Record<string, View> = {
   '/round/1': 'Round & result',
   '/withdraw': 'Collect',
   '/activity': 'Activity',
-  '/savings': 'Savings goal',
+  '/savings': 'Savings',
 }
 const initialView = pathViews[location.pathname] ?? 'Dashboard'
 const guide = [
@@ -118,7 +119,7 @@ function App() {
   const other = useRef<{ pool: typeof pool; alias: string; plan: Plan | null } | null>(null)
   const [view, setView] = useState<View>(
     connected ||
-      ['Watch the demo', 'Privacy & help', 'On-chain checks'].includes(
+      ['Savings', 'Watch the demo', 'Privacy & help', 'On-chain checks'].includes(
         initialView,
       )
       ? initialView
@@ -135,6 +136,13 @@ function App() {
   )
   const [selected, select] = useState<number | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  function interruptSample() {
+    if (timer.current === undefined) return
+    window.clearTimeout(timer.current)
+    timer.current = undefined
+    wait('')
+    setNote('Sample action cancelled. Nothing moved. Check Activity before trying again.')
+  }
   const latest = pool.rounds.at(-1)!
   const unfinished = pool.rounds.find((r) => r.asked && !r.settled)
   const round =
@@ -147,7 +155,11 @@ function App() {
     0n,
   )
   const collected = pool.entries.find((e) => e.title === 'Collected in wallet')
-  const currentStep = pool.owed ? 3 : unfinished ? 2 : pool.balance ? 1 : 0
+  const totals = historyTotals(pool)
+  function cover() {
+    show(false)
+    details(false)
+  }
   const money = (amount: bigint) =>
     formatAmount(amount, exact || (amount > 0n && amount < 10000n))
   const number = (amount: bigint) =>
@@ -171,14 +183,17 @@ function App() {
   useEffect(() => {
     function lock() {
       if (document.hidden) {
+        interruptSample()
         show(false)
         details(false)
       }
     }
     document.addEventListener('visibilitychange', lock)
+    window.addEventListener('pagehide', cover)
     return () => {
       window.clearTimeout(timer.current)
       document.removeEventListener('visibilitychange', lock)
+      window.removeEventListener('pagehide', cover)
     }
   }, [])
   useLayoutEffect(() => {
@@ -192,6 +207,7 @@ function App() {
         typeof page === 'string' &&
         [
           'Dashboard',
+          'Savings',
           'Savings goal',
           'Activity',
           'Deposit',
@@ -215,6 +231,7 @@ function App() {
       details(false)
       setView(
         connected ||
+          next === 'Savings' ||
           next === 'Watch the demo' ||
           next === 'Privacy & help' ||
           next === 'On-chain checks'
@@ -226,6 +243,7 @@ function App() {
     return () => window.removeEventListener('popstate', back)
   }, [connected])
   function go(next: View, access = connected) {
+    if (view === 'Savings' || next === 'Savings') cover()
     clearTimeout(timer.current)
     timer.current = undefined
     wait('')
@@ -236,6 +254,7 @@ function App() {
       !access &&
       ![
         'Dashboard',
+        'Savings',
         'Watch the demo',
         'Privacy & help',
         'On-chain checks',
@@ -286,6 +305,7 @@ function App() {
       const observation = reconcile(action, {
         before: snapshot(pool),
         after: snapshot(next),
+        requested: action === 'collect' ? pool.owed : amount,
         confirmed: true,
         isolated: true,
       })
@@ -354,7 +374,7 @@ function App() {
         <Icon name={visible ? 'lock' : 'eye'} />
         {visible ? 'Hide my numbers' : 'Show my numbers'}
       </button>
-      {visible && view !== 'Savings goal' && (
+      {visible && view !== 'Savings goal' && view !== 'Savings' && (
         <button
           aria-pressed={exact}
           className="unlock"
@@ -366,9 +386,11 @@ function App() {
     </div>
   )
   const wallet = () => {
+    interruptSample()
     show(false)
     details(false)
     intent.current =
+      view === 'Savings' ? 'Savings' :
       !connected && !['Watch the demo', 'Privacy & help', 'On-chain checks'].includes(initialView)
         ? initialView
         : 'Dashboard'
@@ -381,7 +403,9 @@ function App() {
       ? 'Round & result'
       : pool.balance
         ? 'Ask to withdraw'
-        : 'Deposit'
+        : pool.term && visible
+          ? 'Savings'
+          : 'Deposit'
   const nextText = pool.owed
     ? 'Your payout is ready. Collect it into your wallet.'
     : unfinished
@@ -396,56 +420,43 @@ function App() {
         }[unfinished.phase]
       : pool.balance
         ? 'You can keep saving or request a withdrawal. A payout may take more than one round.'
-        : 'You have no money in the pool yet. Deposit or set a goal. Show your numbers to personalize your profile.'
+        : pool.term && visible
+          ? 'Open Savings to manage your sample term. Only pool deposits can be requested.'
+          : 'You have no money in the pool yet. Deposit or set a goal. Show your numbers to personalize your profile.'
   const nextLabel =
     nextView === 'Round & result' ? 'Track my request' : nextView
   const count = (r: typeof round) =>
     (r.id === 1 ? otherRequests.length : 0) + (r.asked ? 1 : 0)
+  const activity = visible ? pool.entries : pool.entries.filter(item => item.round !== undefined)
   const ledger = (
     <section className="ledger">
-      <h2>{view === 'Activity' ? 'Your transactions' : 'Recent activity'}</h2>
+      <h2>Your transactions</h2>
       <p>Sample wallet activity clears on refresh.</p>
-      {view === 'Activity' && toggle}
-      {!pool.entries.length ? (
+      {toggle}
+      {visible && pool.term && (
+        <p>Separate sample term · {formatAmount(pool.term.amount, true)} test dollars outside the pool. Open Savings to manage it.</p>
+      )}
+      {!activity.length ? (
         <p className="blank">
           Your deposits, requests and payouts will appear here.
         </p>
       ) : (
-        pool.entries
-          .slice(0, view === 'Activity' ? undefined : 3)
-          .map((item, i) => (
+        activity.map((item, i) => (
             <div className="entry" key={i}>
               <Icon name="activity" />
               <div>
-                {item.title}
-                <small>Round {item.round}</small>
+                {!visible && item.title === 'Term to pool' ? 'Pool deposit' : item.title}
+                <small>{item.round === undefined ? 'Outside the pool' : 'Round ' + item.round}</small>
               </div>
               {number(item.amount)}
             </div>
           ))
-      )}
-      {view !== 'Activity' && pool.entries.length > 0 && (
-        <button onClick={() => go('Activity')}>
-          View all activity
-          <Icon name="arrow" />
-        </button>
       )}
     </section>
   )
 
   const dashboard = (
     <>
-      <div className="journey" aria-label="Withdrawal progress">
-        {guide.map(([title], i) => (
-          <span
-            key={title}
-            aria-current={currentStep === i ? 'step' : undefined}
-          >
-            <b>{currentStep > i ? <Icon name="check" /> : i + 1}</b>
-            {title}
-          </span>
-        ))}
-      </div>
       <div className="grid">
         <div>
           <Panel className="account">
@@ -516,12 +527,26 @@ function App() {
           />
         </div>
       </div>
-      <SavingsMap
-        pool={pool}
-        visible={visible}
-        history={() => go('Activity')}
-      />
-      {ledger}
+      {visible && pool.entries.length > 0 && (
+        <button className="last-action" onClick={() => go('Activity')}>
+          <Icon name="activity" />
+          <span>Latest · {pool.entries[0].title}</span>
+          {number(pool.entries[0].amount)}
+          <Icon name="arrow" />
+        </button>
+      )}
+      <button className="savings-map savings-link" aria-label="Plan my savings" onClick={() => go('Savings')}>
+        <Icon name="goal" />
+        <span>
+          <strong>Plan my savings</strong>
+          {visible && pool.term && <span>Separate term · {formatAmount(pool.term.amount, true)} test dollars</span>}
+          <span>{!visible ? 'Compare Save, Lock and Earn'
+            : !totals.balanced ? 'Check your activity'
+            : !totals.saved ? 'Your first deposit will start your savings breakdown.'
+            : 'Total deposited into the pool · ' + formatAmount(totals.saved, true)}</span>
+        </span>
+        <Icon name="arrow" />
+      </button>
       <Privacy />
     </>
   )
@@ -534,9 +559,10 @@ function App() {
         <h2>{deposit ? 'Wallet to pool' : 'Pool to withdrawal request'}</h2>
         <p>
           {deposit
-            ? 'Move test dollars into the pool. Your balance is hidden from the public by design.'
+            ? 'Test dollars model a stablecoin. They have no cash value. Stablecoins can lose value even when amounts are encrypted.'
             : 'Your request sets savings aside until settlement. Collect your payout separately.'}
         </p>
+        {deposit && <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks <Icon name="arrow" /></a>}
         <details className="privacy">
           <summary>
             <Icon name="lock" />
@@ -983,6 +1009,16 @@ function App() {
     if (view === 'Privacy & help')
       return (
         <>
+          <Panel className="plan-help">
+            <h2>Protect your savings</h2>
+            <p>Stop if someone pressures you to move money to a safe wallet, promises a guaranteed return or asks for a code. Keep your wallet secrets private. This sample never asks you to send money.</p>
+            <p>Check Activity before repeating an interrupted action. A pending request needs settlement. Only Collect moves an owed payout back to your wallet.</p>
+            <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks <Icon name="arrow" /></a>
+            <div className="plan-links">
+              <button onClick={() => go('Watch the demo')}>Watch the demo</button>
+              <button onClick={() => go('On-chain checks')}>On-chain checks</button>
+            </div>
+          </Panel>
           <PrivacyReview />
           <Panel className="form narrow">
             <h2>What does each check tell me?</h2>
@@ -1033,8 +1069,30 @@ function App() {
               The sample runs in this tab. Hiding a sample number only covers it
               on screen. No encryption or real wallet is involved.
             </p>
-            <Button onClick={() => go('Watch the demo')}>Watch the demo</Button>
           </Panel>
+        </>
+      )
+    if (view === 'Savings')
+      return (
+        <>
+          <SavingsBoard
+            key={account + String(visible) + String(connected)}
+            pool={connected ? pool : null}
+            plan={connected && visible ? plan : null}
+            visible={visible}
+            toggle={toggle}
+            connect={wallet}
+            deposit={(amount) => send('deposit', amount)}
+            update={update}
+            go={go}
+          />
+          {connected && visible && (
+            <details className="pool-breakdown">
+              <summary>Pool deposits, payouts and fees <Icon name="down" /></summary>
+              <SavingsMap pool={pool} visible={visible} history={() => go('Activity')} />
+            </details>
+          )}
+          <Privacy />
         </>
       )
     if (!connected)
@@ -1053,6 +1111,7 @@ function App() {
             owed={pool.owed}
             deposit={() => go('Deposit')}
             request={() => go('Ask to withdraw')}
+            planner={() => go('Savings')}
             back={() => go('Dashboard')}
           />
         )
@@ -1075,7 +1134,8 @@ function App() {
     }
   }
   return (
-    <Shell key={account} account={account} view={view} go={go} connected={connected} wallet={wallet}>
+    <Shell key={account} account={account} view={view} go={go} connected={connected} wallet={wallet}
+      cover={cover} canCollect={connected && pool.owed > 0n}>
       {dialog && (
         <Wallet
           account={account}
@@ -1089,7 +1149,7 @@ function App() {
       <div aria-live="polite">
         {note && (
           <p className="note">
-            <Icon name="check" />
+            <Icon name={note.startsWith('Sample action cancelled') ? 'cancel' : 'check'} />
             {note}
           </p>
         )}

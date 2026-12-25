@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { setup, usd } from './helpers.js';
+import { resultPath, setup, usd } from './helpers.js';
 
 test('cost of finding the share: straight scan against binary search', async () => {
   const s = await setup();
@@ -17,7 +17,7 @@ test('cost of finding the share: straight scan against binary search', async () 
   await s.done('b', await b.write.bitwise());
   out.bitwise256 = { ...s.log.b[0], j: String(await s.db.readUint16({ euint16: await b.read.jBit() })) };
   console.log(JSON.stringify(out, null, 1));
-  writeFileSync('results/share-cost.json', JSON.stringify(out, null, 1));
+  writeFileSync(resultPath('share-cost.json'), JSON.stringify(out, null, 1));
   assert.equal(out.bitwise256.j, String(Math.floor(0.613 * 256)));
   assert.ok(out.bitwise256.hcu < 20e6 && out.bitwise256.depth < 5e6);
 });

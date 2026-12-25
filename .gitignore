@@ -15,16 +15,14 @@ playwright-report/
 !.env.example
 
 # private working notes, never in the public repo
-/TODO.md
-/.vercel/
+/*.md
+!/README.md
+!/Blind-Queue-Agent-Guide.md
+/.*/
+!/.github/
 /docs/
 /design/
 /experiments/
 /web/check-encryption.mjs
-AGENTS.md
-CLAUDE.md
-.claude/
-HACKATHON_STATE.md
-.codex-jobs/
 research/
 source/main.log

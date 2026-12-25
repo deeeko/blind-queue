@@ -1,0 +1,580 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { formatAmount, parseAmount } from './amount'
+import { historyTotals, depositTerm, type PoolSource } from './pool'
+import { limit, progress, type Plan } from './savings'
+import { Meter } from './Savings.tsx'
+import {
+  annualRate,
+  forecast,
+  startTerm,
+  advanceTerm,
+  prices,
+  priceScenario,
+  type Option,
+} from './savings-options'
+import type { View } from './Shell'
+import { Button, Icon, Panel } from './ui'
+import './savings-options.css'
+
+const options = {
+  Save: [
+    'Private Savings',
+    'Deposit into the pool. Ask to withdraw in any open round. No interest.',
+  ],
+  Lock: [
+    'Lock only',
+    'Keep a fixed amount separate until the term ends. No interest or early access.',
+  ],
+  Earn: [
+    'Private Earn',
+    'Explore a locked investment. Rates can change, access can be delayed and you could lose your entire amount.',
+  ],
+} as const
+const units = (n: bigint) => formatAmount(n, n % 10000n !== 0n)
+const duration = (days: number) => days + (days === 1 ? ' day' : ' days')
+
+function PriceCheck({ start, total }: { start: bigint; total: bigint }) {
+  const [cents, changePrice] = useState(95)
+  const scenario = priceScenario(start, total, cents)
+  return (
+    <details className="price-check">
+      <summary>
+        What if the price changes? <Icon name="down" />
+      </summary>
+      <p>
+        Assume each token starts at $1.00. Try a sample price before fees or
+        local exchange costs.
+      </p>
+      <label>
+        Final price per token
+        <select
+          value={cents}
+          onChange={(e) => changePrice(Number(e.target.value))}
+        >
+          {prices.map((price) => (
+            <option key={price} value={price}>
+              ${(price / 100).toFixed(2)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {scenario && (
+        <div role="status">
+          Sample value · ${units(scenario.value)} USD
+          <p>
+            {scenario.difference === 0n
+              ? 'The same as'
+              : '$' +
+                units(
+                  scenario.difference < 0n
+                    ? -scenario.difference
+                    : scenario.difference,
+                ) +
+                (scenario.difference < 0n ? ' less than' : ' more than')}{' '}
+            the starting value of ${units(start)}.
+          </p>
+        </div>
+      )}
+    </details>
+  )
+}
+
+export function SavingsBoard({
+  pool,
+  plan,
+  visible,
+  toggle,
+  connect,
+  update,
+  deposit,
+  go,
+}: {
+  pool: PoolSource | null
+  plan: Plan | null
+  visible: boolean
+  toggle: ReactNode
+  connect: () => void
+  update: (next: PoolSource) => void
+  deposit: (amount: bigint) => void
+  go: (view: View) => void
+}) {
+  const [kind, choose] = useState<Option>('Save')
+  const [raw, type] = useState('')
+  const [period, setPeriod] = useState('90')
+  const [percent, rate] = useState('')
+  const [review, check] = useState(false)
+  const [accepted, accept] = useState(false)
+  const [allConfirmed, confirmAll] = useState(false)
+  const [released, finish] = useState(false)
+  const [error, fail] = useState(false)
+  const step = useRef<HTMLHeadingElement>(null)
+  const term = visible && pool?.term
+  const goal = pool && visible && plan ? progress(pool.balance, plan) : null
+  const heading = released
+    ? 'Added to available savings'
+    : term
+      ? term.mature
+        ? 'Your sample term has ended'
+        : 'Your sample term'
+      : review
+        ? 'Review your choice'
+        : 'Plan your savings'
+  useLayoutEffect(() => {
+    if (review || term || released) step.current?.focus()
+  }, [heading])
+  const amount = parseAmount(raw)
+  const days =
+    kind === 'Save' ? 0 : /^\d{1,3}$/.test(period) ? Number(period) : 0
+  const points = kind === 'Earn' ? annualRate(percent) : 0n
+  const validDays = kind === 'Save' || (days >= 1 && days <= 365)
+  const result =
+    amount && validDays && points !== null
+      ? forecast(amount, days || 1, points)
+      : null
+  const over = !!(pool && amount && amount > pool.wallet)
+  const lockingAll = kind !== 'Save' && amount === pool?.wallet
+  const approved =
+    (!lockingAll || allConfirmed) && (kind !== 'Earn' || accepted)
+  const ready = !!(result && pool && !over && historyTotals(pool).balanced)
+  function confirm() {
+    if (!pool || !amount || !ready || !review || !approved) return
+    if (kind === 'Save') return deposit(amount)
+    const next = startTerm(pool, kind, amount, days, accepted)
+    if (next === pool) return fail(true)
+    update(next)
+    check(false)
+    accept(false)
+    confirmAll(false)
+    type('')
+    rate('')
+    setPeriod('90')
+    choose('Save')
+  }
+  return (
+    <>
+      <Panel className="planner">
+        <div className="planner-head">
+          <h2 ref={step} tabIndex={-1}>
+            {heading}
+          </h2>
+          {toggle}
+        </div>
+        {!review && (
+          <div className="planner-goal">
+            <button onClick={() => go('Savings goal')}>
+              <Icon name="goal" />
+              {goal ? 'View savings goal' : !visible && pool ? 'Savings goal' : 'Set a savings goal'}
+              <Icon name="arrow" />
+            </button>
+            {goal && plan && (
+              <div className="planner-progress">
+                <div>
+                  <strong>{plan.label}</strong>
+                  <span>{goal.remaining ? goal.percent + '%' : 'Goal reached'}</span>
+                </div>
+                <Meter percent={goal.percent} />
+              </div>
+            )}
+          </div>
+        )}
+        {!visible ? (
+          <div className="plan-intro">
+            <p>
+              Show your numbers to try the calculator or check a term. Use test
+              dollars only.
+            </p>
+            <ul>
+              {(Object.keys(options) as Option[]).map((key) => (
+                <li key={key}>
+                  <strong>{key}</strong>
+                  <p>{options[key][1]}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : released && pool ? (
+          <div className="plan-step">
+            <p role="status">
+              Your pool now holds {units(pool.balance)} available test dollars.
+              No interest was credited. Your wallet has {units(pool.wallet)}.
+            </p>
+            <p>
+              Ask in an open round. A payout can be delayed, partial or zero.
+            </p>
+            <div className="choices">
+              <Button primary onClick={() => go('Ask to withdraw')}>
+                Ask to withdraw
+              </Button>
+              <button onClick={() => finish(false)}>Plan again</button>
+            </div>
+          </div>
+        ) : term && pool ? (
+          <div className="plan-step">
+            <span>
+              {options[term.kind][0]} · {duration(term.days)}
+            </span>
+            <strong className="projection">
+              {units(term.amount)} test dollars
+            </strong>
+            <p>
+              Held outside the pool. Your wallet has {units(pool.wallet)} and{' '}
+              {units(pool.balance)} is available in the pool.
+            </p>
+            {term.kind === 'Earn' && (
+              <p>
+                This example assumes no gain or loss. A real investment could
+                lose money.
+              </p>
+            )}
+            {term.mature ? (
+              <>
+                <p>
+                  Move the original amount to savings. You still need to request
+                  a withdrawal and collect separately.
+                </p>
+                <Button
+                  primary
+                  onClick={() => {
+                    const next = depositTerm(pool)
+                    if (next === pool) return fail(true)
+                    update(next)
+                    finish(true)
+                  }}
+                >
+                  Move to savings
+                </Button>
+              </>
+            ) : (
+              <>
+                <p>
+                  One term at a time. Skip {duration(term.days)} to see what
+                  happens at the end. This only advances the sample term.
+                </p>
+                <Button primary onClick={() => update(advanceTerm(pool))}>
+                  Skip to end of term
+                </Button>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            {!review && (
+              <div
+                className="plan-switch"
+                role="group"
+                aria-label="Savings options"
+              >
+                {(Object.keys(options) as Option[]).map((key) => (
+                  <button
+                    key={key}
+                    aria-pressed={key === kind}
+                    onClick={() => {
+                      choose(key)
+                      accept(false)
+                      if (key !== 'Earn') rate('')
+                    }}
+                  >
+                    {key}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="plan-grid">
+              <div className="plan-step">
+                <strong>{options[kind][0]}</strong>
+                <p>{options[kind][1]}</p>
+                {!review ? (
+                  <>
+                    <label>
+                      Amount in test dollars
+                      <input
+                        autoComplete="off"
+                        inputMode="decimal"
+                        value={raw}
+                        placeholder="0.00"
+                        aria-invalid={!!raw && (!amount || amount > limit)}
+                        onChange={(e) => type(e.target.value)}
+                      />
+                    </label>
+                    {raw && (!amount || amount > limit) && (
+                      <p role="alert">
+                        Use a positive amount up to {units(limit)} with at most
+                        six decimal places.
+                      </p>
+                    )}
+                    {kind === 'Save' && goal && pool && goal.next > 0n && (
+                      goal.next <= pool.wallet ? (
+                        <button className="goal-fill" onClick={() => type(units(goal.next))}>
+                          Use planned deposit · {units(goal.next)}
+                        </button>
+                      ) : (
+                        <p>Next planned deposit · {units(goal.next)}. You can save a smaller amount.</p>
+                      )
+                    )}
+                    {kind !== 'Save' && (
+                      <div className="term-fields">
+                        <label>
+                          Days to lock
+                          <input
+                            autoComplete="off"
+                            inputMode="numeric"
+                            value={period}
+                            aria-invalid={!validDays}
+                            onChange={(e) => setPeriod(e.target.value)}
+                          />
+                        </label>
+                        {kind === 'Earn' && (
+                          <label>
+                            Annual rate (%)
+                            <input
+                              autoComplete="off"
+                              inputMode="text"
+                              value={percent}
+                              placeholder="Try 5 or -5"
+                              aria-invalid={!!percent && points === null}
+                              onChange={(e) => rate(e.target.value)}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    )}
+                    {!validDays && (
+                      <p role="alert">Choose 1 to 365 whole days.</p>
+                    )}
+                    {kind === 'Earn' && (
+                      <p
+                        role={percent && points === null ? 'alert' : undefined}
+                      >
+                        Try −100 to 100 with up to two decimals. No rate is
+                        offered.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  pool &&
+                  amount && (
+                    <>
+                      <p>
+                        From your sample wallet · {units(amount)} test dollars
+                      </p>
+                      <p>Wallet after · {units(pool.wallet - amount)}</p>
+                      <p>
+                        Available savings after ·{' '}
+                        {units(pool.balance + (kind === 'Save' ? amount : 0n))}
+                      </p>
+                      {kind !== 'Save' && (
+                        <p>
+                          Separate term · {duration(days)}. No early access or
+                          automatic renewal. Keep emergency money outside the
+                          lock.
+                        </p>
+                      )}
+                      {lockingAll && (
+                        <label className="risk-check">
+                          <input
+                            type="checkbox"
+                            checked={allConfirmed}
+                            onChange={(e) => confirmAll(e.target.checked)}
+                          />
+                          I want to lock my entire sample wallet and leave
+                          nothing available in it.
+                        </label>
+                      )}
+                      {kind === 'Earn' && (
+                        <label className="risk-check">
+                          <input
+                            type="checkbox"
+                            checked={accepted}
+                            onChange={(e) => accept(e.target.checked)}
+                          />
+                          I understand I could lose money. This sample invests
+                          nothing and pays no interest.
+                        </label>
+                      )}
+                    </>
+                  )
+                )}
+                <p className="currency-note">
+                  Test dollars model a stablecoin. A real token can fall below
+                  $1. Encryption cannot prevent losses.{' '}
+                  <a
+                    href="/risks.html#currency"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Read savings risks
+                  </a>
+                </p>
+              </div>
+              <div className="plan-result">
+                <div aria-live="polite" aria-atomic="true">
+                  <span>
+                    {kind === 'Save'
+                      ? 'New deposit'
+                      : validDays
+                        ? 'After ' + duration(days)
+                        : 'At the end'}{' '}
+                    · Sample
+                  </span>
+                  {result && amount ? (
+                    <>
+                      <strong className="projection">
+                        {units(result.total)}
+                      </strong>
+                      <p>Test dollars before withdrawal fees</p>
+                      {kind === 'Earn' && (
+                        <>
+                          <div className="projection-line" aria-hidden="true">
+                            <span
+                              style={{
+                                width:
+                                  String(
+                                    Number(
+                                      ((amount < result.total
+                                        ? amount
+                                        : result.total) *
+                                        10000n) /
+                                        (amount > result.total
+                                          ? amount
+                                          : result.total),
+                                    ) / 100,
+                                  ) + '%',
+                              }}
+                            />
+                          </div>
+                          <dl>
+                            <div>
+                              <dt>Starting amount</dt>
+                              <dd>{units(amount)}</dd>
+                            </div>
+                            <div>
+                              <dt>
+                                {result.difference < 0n
+                                  ? 'Possible loss'
+                                  : 'Possible interest'}{' '}
+                                at {percent}%
+                              </dt>
+                              <dd>
+                                {result.difference < 0n
+                                  ? '−' + units(-result.difference)
+                                  : units(result.difference)}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>At 0% instead</dt>
+                              <dd>{units(amount)}</dd>
+                            </div>
+                          </dl>
+                          <p>
+                            Simple interest over a 365-day year. No earnings
+                            credited.
+                          </p>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <p>
+                      Enter an amount
+                      {kind === 'Earn' && ', days and an annual rate'} to see
+                      your estimate.
+                    </p>
+                  )}
+                </div>
+                {result && amount && (
+                  <PriceCheck start={amount} total={result.total} />
+                )}
+                <p>
+                  {kind === 'Save'
+                    ? 'The payout depends on cash in the round.'
+                    : 'Only the starting amount can move to savings. Withdrawals can be partial or zero.'}
+                </p>
+                {!pool ? (
+                  <>
+                    <p>Starting a sample wallet clears these inputs.</p>
+                    <Button primary onClick={connect}>
+                      Try sample wallet
+                    </Button>
+                  </>
+                ) : review ? (
+                  <>
+                    <p>
+                      Stop if someone asks you to move money for safety or pay
+                      to unlock it. This sample never asks for a transfer or a
+                      code.
+                    </p>
+                    <Button
+                      primary
+                      disabled={!ready || !approved}
+                      onClick={confirm}
+                    >
+                      {kind === 'Save'
+                        ? 'Confirm sample deposit'
+                        : 'Start sample term'}
+                    </Button>
+                    <button
+                      onClick={() => {
+                        check(false)
+                        accept(false)
+                        confirmAll(false)
+                      }}
+                    >
+                      Edit choice
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      Sample wallet · {units(pool.wallet)} available
+                      {amount && !over
+                        ? ' · ' + units(pool.wallet - amount) + ' left after'
+                        : ''}
+                    </p>
+                    {over && (
+                      <p role="status">
+                        This amount is for planning only. Choose an amount
+                        within your wallet to continue.
+                      </p>
+                    )}
+                    {!pool.wallet ? (
+                      <Button onClick={() => go('Deposit')}>
+                        Get test dollars
+                      </Button>
+                    ) : (
+                      <Button
+                        primary
+                        disabled={!ready}
+                        onClick={() => check(true)}
+                      >
+                        Review choice <Icon name="arrow" />
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+        {(error || (visible && pool && !historyTotals(pool).balanced)) && (
+          <p role="alert">
+            Could not match the sample balances. Check Activity before
+            continuing.
+          </p>
+        )}
+        <div className="plan-foot">
+          <Icon name="lock" />
+          <p>
+            The Zama design calculates shares on encrypted amounts. This sample
+            uses unencrypted test dollars with no cash value. Hiding clears
+            drafts. Refresh clears the sample.
+          </p>
+        </div>
+      </Panel>
+      {pool && (
+        <div className="plan-links">
+          <button onClick={() => go('Deposit')}>Deposit</button>
+          <button onClick={() => go('Dashboard')}>Back to dashboard</button>
+        </div>
+      )}
+    </>
+  )
+}
