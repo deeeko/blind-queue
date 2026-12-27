@@ -500,6 +500,7 @@ input {
 }
 .field button {
   flex: none;
+  min-width: 44px;
 }
 #hint {
   color: var(--text);

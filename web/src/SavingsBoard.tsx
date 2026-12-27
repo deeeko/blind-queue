@@ -80,6 +80,7 @@ function PriceCheck({ start, total }: { start: bigint; total: bigint }) {
 }
 
 export function SavingsBoard({
+  calculator = false,
   pool,
   plan,
   visible,
@@ -89,6 +90,7 @@ export function SavingsBoard({
   deposit,
   go,
 }: {
+  calculator?: boolean
   pool: PoolSource | null
   plan: Plan | null
   visible: boolean
@@ -98,7 +100,7 @@ export function SavingsBoard({
   deposit: (amount: bigint) => void
   go: (view: View) => void
 }) {
-  const [kind, choose] = useState<Option>('Save')
+  const [kind, choose] = useState<Option>(calculator ? 'Earn' : 'Save')
   const [raw, type] = useState('')
   const [period, setPeriod] = useState('90')
   const [percent, rate] = useState('')
@@ -155,11 +157,11 @@ export function SavingsBoard({
       <Panel className="planner">
         <div className="planner-head">
           <h2 ref={step} tabIndex={-1}>
-            {heading}
+            {calculator ? 'Earn calculator' : heading}
           </h2>
           {toggle}
         </div>
-        {!review && (
+        {!calculator && !review && (
           <div className="planner-goal">
             <button onClick={() => go('Savings goal')}>
               <Icon name="goal" />
@@ -258,7 +260,7 @@ export function SavingsBoard({
           </div>
         ) : (
           <>
-            {!review && (
+            {!calculator && !review && (
               <div
                 className="plan-switch"
                 role="group"
@@ -330,9 +332,10 @@ export function SavingsBoard({
                               autoComplete="off"
                               inputMode="text"
                               value={percent}
-                              placeholder="Try 5 or -5"
+                              placeholder="e.g. 7.25"
+                              aria-describedby="rate-range"
                               aria-invalid={!!percent && points === null}
-                              onChange={(e) => rate(e.target.value)}
+                              onChange={(e) => rate(e.target.value.replace(/%$/, ''))}
                             />
                           </label>
                         )}
@@ -342,12 +345,20 @@ export function SavingsBoard({
                       <p role="alert">Choose 1 to 365 whole days.</p>
                     )}
                     {kind === 'Earn' && (
-                      <p
-                        role={percent && points === null ? 'alert' : undefined}
-                      >
-                        Try −100 to 100 with up to two decimals. No rate is
-                        offered.
-                      </p>
+                      <>
+                        <div className="rate-examples" role="group" aria-label="Example annual rates">
+                          {['-5', '0', '5'].map(value => (
+                            <button type="button" key={value}
+                              aria-pressed={points === annualRate(value)}
+                              onClick={() => rate(value)}>
+                              {value === '-5' ? '−5%' : value === '5' ? '+5%' : '0%'}
+                            </button>
+                          ))}
+                        </div>
+                        <p id="rate-range" role={percent && points === null ? 'alert' : undefined}>
+                          Enter −100% to 100% with up to two decimals. This is your assumption for one year. No return is guaranteed.
+                        </p>
+                      </>
                     )}
                   </>
                 ) : (
@@ -387,8 +398,8 @@ export function SavingsBoard({
                             checked={accepted}
                             onChange={(e) => accept(e.target.checked)}
                           />
-                          I understand I could lose money. This sample invests
-                          nothing and pays no interest.
+                          I understand the rate is hypothetical. I could lose
+                          money. This sample invests nothing and pays no interest.
                         </label>
                       )}
                     </>
@@ -421,9 +432,10 @@ export function SavingsBoard({
                       <strong className="projection">
                         {units(result.total)}
                       </strong>
-                      <p>Test dollars before withdrawal fees</p>
+                      <p>{kind === 'Earn' ? 'Estimated test dollars before fees' : 'Test dollars before withdrawal fees'}</p>
                       {kind === 'Earn' && (
                         <>
+                          <p><strong>No guaranteed return.</strong> This sample pays no interest. Only your original {units(amount)} test dollars can move to savings at maturity.</p>
                           <div className="projection-line" aria-hidden="true">
                             <span
                               style={{
@@ -466,8 +478,7 @@ export function SavingsBoard({
                             </div>
                           </dl>
                           <p>
-                            Simple interest over a 365-day year. No earnings
-                            credited.
+                            Starting amount × annual rate × days ÷ 365. No compounding.
                           </p>
                         </>
                       )}
@@ -488,7 +499,9 @@ export function SavingsBoard({
                     ? 'The payout depends on cash in the round.'
                     : 'Only the starting amount can move to savings. Withdrawals can be partial or zero.'}
                 </p>
-                {!pool ? (
+                {calculator ? (
+                  <Button onClick={() => go('Dashboard')}>Back to dashboard</Button>
+                ) : !pool ? (
                   <>
                     <p>Starting a sample wallet clears these inputs.</p>
                     <Button primary onClick={connect}>

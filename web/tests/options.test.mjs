@@ -134,6 +134,29 @@ test('a simulated 90-day lock requires the full agreed duration before one depos
   }
 })
 
+test('every supported sample term stays separate until the final second', () => {
+  for (const kind of ['Lock', 'Earn']) {
+    for (let days = 1; days <= 365; days++) {
+      const held = startTerm(initial(), kind, start, days, true)
+      const seconds = days * 86400
+      const label = kind + ' for ' + days + ' days'
+      assert.equal(held.wallet, 0n, label)
+      assert.equal(checkSampleTerm(held, seconds - 1), held, label)
+      assert.equal(depositTerm(held), held, label)
+      assert.equal(previewWithdrawal(held, start), null, label)
+      const ended = checkSampleTerm(held, seconds)
+      assert.equal(ended.term.mature, true, label)
+      assert.equal(ended.wallet + ended.balance + ended.owed, 0n, label)
+      assert.equal(previewWithdrawal(ended, start), null, label)
+      const saved = depositTerm(ended)
+      assert.equal(saved.balance, start, label)
+      assert.equal(saved.wallet, 0n, label)
+      assert.equal(depositTerm(saved), saved, label)
+      assert.equal(historyTotals(saved).balanced, true, label)
+    }
+  }
+})
+
 test('wallet, term and maturity records must agree before a deposit', () => {
   const locked = startTerm(initial(), 'Lock', 80000000n, 30, false)
   const ended = advanceTerm(locked)
@@ -282,6 +305,21 @@ test('optional planning from landing to withdrawal stays in the tab', async (t) 
         elements.every(e => parseFloat(getComputedStyle(e).fontSize) >= 16 && e.offsetHeight >= 44)))
       await amount.fill('100')
       await days.fill('365')
+      for (const [example, total] of [['−5%', '95.00'], ['0%', '100.00'], ['+5%', '105.00']]) {
+        await press(example)
+        assert.equal(await p.locator('.projection').innerText(), total)
+      }
+      await rate.fill('7.25')
+      assert.equal(await p.locator('.projection').innerText(), '107.25')
+      await rate.fill('-12.75')
+      assert.equal(await p.locator('.projection').innerText(), '87.25')
+      assert.equal(await p.locator('.rate-examples [aria-pressed=true]').count(), 0)
+      await rate.fill('20%')
+      assert.equal(await p.locator('.projection').innerText(), '120.00')
+      await days.fill('90')
+      assert.equal(await p.locator('.projection').innerText(), '104.931506')
+      assert.match(await p.locator('.plan-result').innerText(), /No guaranteed return.*pays no interest/)
+      await days.fill('365')
       await rate.fill('5')
       assert.equal(await p.locator('.projection').innerText(), '105.00')
       await p.locator('.price-check summary').press('Enter')
@@ -320,6 +358,7 @@ test('optional planning from landing to withdrawal stays in the tab', async (t) 
       await press('Earn')
       await rate.fill('5')
       await press('Review choice')
+      assert.match(await text(), /the rate is hypothetical/)
       assert.equal(await p.getByRole('checkbox').count(), 2)
       await p.getByRole('checkbox').first().check()
       assert.ok(await button('Start sample term').isDisabled())

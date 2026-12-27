@@ -28,8 +28,14 @@ for (const directory of [contracts, web]) {
   assert.equal(json(join(directory, 'node_modules/viem/package.json')).version, '2.58.15')
 }
 run('site guard tests', root, '--test', 'scripts/verify.test.mjs')
+run('offline testnet readiness checks', root, '--test', 'scripts/readiness.test.mjs')
 run('contract types', contracts, 'node_modules/typescript/bin/tsc', '--noEmit')
 run('local contract suite', contracts, 'node_modules/hardhat/dist/src/cli.js', 'test')
+const rehearsal = json(join(output, 'share-rehearsal.json'))
+assert.equal(rehearsal.mode, 'simulation')
+assert.equal(rehearsal.chainId, 31337)
+assert.equal(rehearsal.liveDecryptionMs, null)
+assert.equal(rehearsal.rows.length, 10)
 const example = json(join(output, 'worked-example.json'))
 const expected = json(join(contracts, 'results/worked-example.json'))
 // Execution gas varies. Compare every financial field independently of the cost report.

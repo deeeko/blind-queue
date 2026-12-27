@@ -14,8 +14,8 @@ import {
   Round,
 } from './ui'
 import { Shell, Wallet, type View } from './Shell'
-import { Demo, Comparison } from './Demo'
-import { initial, scenario, change, historyTotals, otherRequests, type Action } from './pool'
+import { Demo } from './Demo'
+import { advanceRounds, countdown, initial, scenario, change, historyTotals, otherRequests, type Action, type SamplePool } from './pool'
 import { formatAmount } from './amount'
 import { Evidence, Support } from './Evidence'
 import { PrivacyReview, ReceiptCheck } from './PrivacyReview'
@@ -51,55 +51,41 @@ const guide = [
   ['Collect', 'Move the payout to your wallet.'],
 ]
 
-function Welcome({ wallet, demo }: { wallet: () => void; demo: () => void }) {
+function EarnShortcut({ open }: { open: () => void }) {
+  return (
+    <button className="earn-shortcut" onClick={open}>
+      Earn calculator <Icon name="arrow" />
+    </button>
+  )
+}
+
+function Welcome({ wallet, demo, earn }: { wallet: () => void; demo: () => void; earn: () => void }) {
   return (
     <>
       <div className="welcome-grid">
         <Panel className="account welcome">
           <div className="intro">
             <h2>
-              A privacy-first <span>savings platform.</span>
+              Start <span>saving.</span>
             </h2>
             <p>
-              Set a goal and save at your own pace. When cash runs short,
-              everyone gets the same share of their request. The unpaid part
-              returns to your savings.
+              Try a deposit or withdrawal with test dollars.
             </p>
             <img className="vaults" src={vaults} alt="" />
           </div>
           <div className="choices">
-            <Button onClick={demo}>
-              <Icon name="play" />
-              Watch the demo
-            </Button>
             <Button primary onClick={wallet}>
               Try sample wallet
               <Icon name="arrow" />
             </Button>
+            <Button onClick={demo}>
+              <Icon name="play" />
+              Watch the demo
+            </Button>
           </div>
-        </Panel>
-        <Panel className="guide">
-          <h2>From saving to collecting</h2>
-          {guide.map(([title, body], index) => (
-            <div key={title}>
-              <b>{index + 1}</b>
-              <div>
-                <strong>{title}</strong>
-                <p>{body}</p>
-              </div>
-            </div>
-          ))}
+          <EarnShortcut open={earn} />
         </Panel>
       </div>
-      <div className="block">
-        <h2>Same requests. Same 300 in cash.</h2>
-        <p>
-          Compare the gap between the highest and lowest shares paid before
-          fees. These sample amounts are visible only for the demonstration.
-        </p>
-        <Comparison step={3} />
-      </div>
-      <Privacy />
     </>
   )
 }
@@ -126,8 +112,15 @@ function App() {
       : 'Dashboard',
   )
   const [visible, show] = useState(false)
+  const [calculator, setCalculator] = useState(false)
+  function openCalculator() {
+    go('Savings')
+    setCalculator(true)
+    show(true)
+  }
   const [exact, details] = useState(false)
   const [dialog, open] = useState(false)
+  const [suggestedPool, suggest] = useState<SamplePool>('loan')
   const intent = useRef<View>(initialView)
   const [busy, wait] = useState(state === 'loading' ? 'Loading' : '')
   const [fault, setFault] = useState(state)
@@ -153,6 +146,43 @@ function App() {
   const pendingAmount = pool.rounds.reduce(
     (a, r) => (r.settled ? a : a + r.asked),
     0n,
+  )
+  const [now, tick] = useState(() => performance.now())
+  useEffect(() => {
+    if (!connected || busy || dialog || !unfinished) return
+    function progress() {
+      const time = performance.now()
+      tick(time)
+      if (timer.current !== undefined) return
+      const next = advanceRounds(pool, time)
+      if (next === pool) return
+      if (next.owed !== pool.owed || next.wallet !== pool.wallet) cover()
+      update(next)
+      const finished = next.rounds.find(r => r.settled && !pool.rounds.find(old => old.id === r.id)?.settled)
+      if (finished) {
+        setNote('Round ' + finished.id + ' · ' + (finished.collected
+          ? 'Collected in your sample wallet. See Activity for the credit.'
+          : finished.settled?.net ? 'Ready to collect. Confirm collection to credit your wallet.'
+          : 'No payout. Your request is back in savings.'))
+      } else setNote('Requests closed. Checking has started.')
+    }
+    progress()
+    const clock = window.setInterval(progress, 1000)
+    return () => window.clearInterval(clock)
+  }, [pool, busy, connected, dialog, unfinished])
+  const lastResult = [...pool.rounds].reverse().find(r => r.settled)
+  const autoChoice = (item: typeof round) => (
+    <div className="auto-choice">
+      <label>
+        <input type="checkbox" checked={!!item.autoCollect} onChange={e => {
+          const autoCollect = e.currentTarget.checked
+          update(s => ({ ...s, rounds: s.rounds.map(r =>
+            r.id === item.id && !r.settled ? { ...r, autoCollect } : r) }))
+        }} />
+        Auto-collect round {item.id} in my sample wallet
+      </label>
+      {item.autoCollect && <p>After checks, your payout goes to this wallet. Keep this tab open. If another payout is waiting, collect both manually.</p>}
+    </div>
   )
   const collected = pool.entries.find((e) => e.title === 'Collected in wallet')
   const totals = historyTotals(pool)
@@ -227,6 +257,7 @@ function App() {
       setFault(null)
       select(null)
       open(false)
+      setCalculator(false)
       show(false)
       details(false)
       setView(
@@ -243,6 +274,7 @@ function App() {
     return () => window.removeEventListener('popstate', back)
   }, [connected])
   function go(next: View, access = connected) {
+    setCalculator(false)
     if (view === 'Savings' || next === 'Savings') cover()
     clearTimeout(timer.current)
     timer.current = undefined
@@ -267,12 +299,13 @@ function App() {
     if (next !== view) history.pushState({ page: next }, '')
     setView(next)
   }
-  function reset(enter: boolean) {
+  function reset(enter: boolean, mode: SamplePool = 'loan') {
     other.current = null
     setAccount('A')
     open(false)
     connect(enter)
-    update(initial())
+    update(initial(false, mode))
+    suggest('loan')
     setPlan(null)
     setAlias('')
     show(false)
@@ -282,7 +315,7 @@ function App() {
   function switchSample() {
     const next = other.current
     other.current = { pool, alias, plan }
-    update(next?.pool ?? initial())
+    update(next?.pool ?? initial(false, pool.mode))
     setAlias(next?.alias ?? '')
     setPlan(next?.plan ?? null)
     setAccount(account === 'A' ? 'B' : 'A')
@@ -293,8 +326,24 @@ function App() {
   }
   function send(action: Action, amount = 0n, id = latest.id) {
     if (timer.current !== undefined) return
-    const next = change(pool, action, amount, id)
-    if (next === pool) return
+    const time = performance.now()
+    const refreshed = advanceRounds(pool, time)
+    if (refreshed !== pool) {
+      update(refreshed)
+      cover()
+      wait('')
+      setNote('The round changed. Review your balances and confirm again. Your new action was not sent.')
+      return
+    }
+    const next = change(pool, action, amount, id, time)
+    if (next === pool) {
+      if (action === 'ask') setNote('Request not added. Check the current round and your available savings.')
+      return
+    }
+    if (!historyTotals(next).balanced) {
+      setNote('Balances do not match. Nothing moved. Review Activity.')
+      return
+    }
     if (action === 'deposit' || action === 'ask' || action === 'collect') {
       const snapshot = (s: typeof pool) => ({
         wallet: s.wallet,
@@ -331,6 +380,7 @@ function App() {
     details(false)
     wait(labels[action])
     timer.current = window.setTimeout(() => {
+      tick(performance.now())
       const result = action === 'settle'
       update(next)
       go(
@@ -389,6 +439,7 @@ function App() {
     interruptSample()
     show(false)
     details(false)
+    suggest('loan')
     intent.current =
       view === 'Savings' ? 'Savings' :
       !connected && !['Watch the demo', 'Privacy & help', 'On-chain checks'].includes(initialView)
@@ -407,10 +458,10 @@ function App() {
           ? 'Savings'
           : 'Deposit'
   const nextText = pool.owed
-    ? 'Your payout is ready. Collect it into your wallet.'
+    ? 'Ready to collect. Confirm on the next screen to credit your wallet.'
     : unfinished
       ? {
-          Open: 'Your request is in. Follow the round to see when you can collect.',
+          Open: 'Request saved. Other requests in this round add to it.',
           Closed: 'Requests have closed. Calculate the share for this round.',
           'Checking time':
             'Your request is being checked. Your result is still hidden.',
@@ -419,10 +470,10 @@ function App() {
           Cancelled: 'Return your request to your pool balance.',
         }[unfinished.phase]
       : pool.balance
-        ? 'You can keep saving or request a withdrawal. A payout may take more than one round.'
+        ? 'Choose how much to withdraw or add to your savings.'
         : pool.term && visible
           ? 'Open Savings to manage your sample term. Only pool deposits can be requested.'
-          : 'You have no money in the pool yet. Deposit or set a goal. Show your numbers to personalize your profile.'
+          : 'You have no money in the pool yet. Deposit or set a goal.'
   const nextLabel =
     nextView === 'Round & result' ? 'Track my request' : nextView
   const count = (r: typeof round) =>
@@ -492,6 +543,18 @@ function App() {
             <div className="next">
               <strong>Your next step</strong>
               <p>{nextText}</p>
+              {unfinished && ['Open', 'Checking time'].includes(unfinished.phase) && autoChoice(unfinished)}
+              {pool.rounds.filter(r => !r.settled && r.asked && r !== unfinished).map(r => (
+                <button key={r.id} className="last-result" onClick={() => { roundLink(); select(r.id) }}>
+                  Round {r.id} · {countdown(r, now) || r.phase} <Icon name="arrow" />
+                </button>
+              ))}
+              {lastResult?.settled && (
+                <button className="last-result" onClick={() => { roundLink(); select(lastResult.id) }}>
+                  Round {lastResult.id} · {lastResult.collected ? 'Credited to wallet'
+                    : lastResult.settled.net ? 'Awaiting collection' : 'Returned to savings'} <Icon name="arrow" />
+                </button>
+              )}
             </div>
             <div className="actions">
               <Button primary onClick={() => go(nextView)}>
@@ -520,7 +583,10 @@ function App() {
             visible={visible}
             open={() => go('Savings goal')}
           />
+          <EarnShortcut open={openCalculator} />
           <Round
+            compact
+            timing={countdown(unfinished ?? latest, now)}
             id={(unfinished ?? latest).id}
             phase={(unfinished ?? latest).phase}
             people={count(unfinished ?? latest)}
@@ -540,14 +606,12 @@ function App() {
         <span>
           <strong>Plan my savings</strong>
           {visible && pool.term && <span>Separate term · {formatAmount(pool.term.amount, true)} test dollars</span>}
-          <span>{!visible ? 'Compare Save, Lock and Earn'
-            : !totals.balanced ? 'Check your activity'
+          {visible && <span>{!totals.balanced ? 'Check your activity'
             : !totals.saved ? 'Your first deposit will start your savings breakdown.'
-            : 'Total deposited into the pool · ' + formatAmount(totals.saved, true)}</span>
+            : 'Total deposited into the pool · ' + formatAmount(totals.saved, true)}</span>}
         </span>
         <Icon name="arrow" />
       </button>
-      <Privacy />
     </>
   )
 
@@ -662,7 +726,7 @@ function App() {
           Back to dashboard
         </button>
       </Panel>
-      <Round phase={latest.phase} id={latest.id} people={count(latest)} />
+      <Round timing={countdown(latest, now)} phase={latest.phase} id={latest.id} people={count(latest)} />
     </div>
   )
 
@@ -693,11 +757,16 @@ function App() {
                   ? 'Your result is ready'
                   : 'Payout collected'}
           </h2>
+          {settled.net > 0n && !round.collected && <p>{round.autoCollect
+            ? 'Another payout was waiting. Review the combined amount and collect manually.'
+            : 'Still in the pool. Choose Collect, then confirm the transfer to your wallet.'}</p>}
           {!settled.net && (
             <p>
               {phase === 'Cancelled'
                 ? 'Your full request is back in your balance.'
-                : 'Nothing was allocated to you. Your full request is back in your pool balance. You can ask again in an open round.'}
+                : round.reserved === 0n
+                  ? 'No cash was available at close. Your full request returned to savings without a fee. A new round alone won’t add cash.'
+                  : 'Available cash could not cover the smallest share. Your full request returned to savings without a fee.'}
             </p>
           )}
           {visible ? (
@@ -712,6 +781,9 @@ function App() {
                 )}
                 {money(settled.returned)} returned to your pool balance.
               </p>
+              {phase !== 'Cancelled' && round.reserved !== undefined && (
+                <p>Sample cash at close · {formatAmount(round.reserved, true)} for {formatAmount(asked + (id === 1 ? otherRequests.reduce((a,b) => a+b,0n) : 0n), true)} requested. {settled.returned > 0n && 'Your savings balance can exceed the cash available this round.'}</p>
+              )}
               <div className="receipt">
                 {(
                   [
@@ -734,21 +806,23 @@ function App() {
                   ? 'Full amounts in test dollars.'
                   : 'Values are cut to two decimals. Select Details for the full amounts.'}
               </p>
+              {asked === settled.net + settled.returned + settled.fee ? (
+                <p className="receipt-sum">Sample amounts add up. {round.collected
+                  ? 'Collected in your sample wallet.'
+                  : settled.net ? 'Your wallet changes only when you collect.' : 'No wallet payment is due.'}</p>
+              ) : <p role="alert">Amounts don’t match. Check Activity.</p>}
               <ReceiptCheck key={id} round={round} />
             </>
           ) : (
-            <p>
-              Your sample numbers are covered. In a live wallet this would
-              require a free signature.
-            </p>
+            <p>Show your numbers to review this round.</p>
           )}
           {toggle}
           {visible && (
             <Button
               primary
-              onClick={() => go(pool.owed ? 'Collect' : 'Dashboard')}
+              onClick={() => go(settled.net && !round.collected ? 'Collect' : 'Dashboard')}
             >
-              {pool.owed ? 'Collect' : 'Back to dashboard'}
+              {settled.net && !round.collected ? 'Collect' : 'Back to dashboard'}
             </Button>
           )}
         </>
@@ -765,13 +839,10 @@ function App() {
           <>
             <h2>Your request is in</h2>
             <p>
-              Requests are still coming in.{' '}
-              {id === 1 ? 'This round closes at 14:05.' : ''} Being early gives
-              no advantage.
+              All requests share one deadline. You can leave this screen. Keep the sample tab open.
             </p>
-            <p>
-              In this sample you can move time forward. This does not close a
-              live round.
+            {autoChoice(round)}
+            <p>Demo only · Fast-forward the timer to see each step.
             </p>
             {action('close', 'Skip to round close')}
           </>
@@ -792,12 +863,10 @@ function App() {
           <>
             <h2>Waiting for checking time</h2>
             <p>
-              The share is set. {id === 1 ? 'Results open at 14:12.' : ''} This
-              pause gives time to stop a theft. Your result cannot be read yet.
+              Round {latest.id} is open. This payout is still being checked.
             </p>
-            <p>
-              Round {latest.id} is open for new requests. You can skip the wait
-              in this sample.
+            {autoChoice(round)}
+            <p>Demo only · Fast-forward the checks.
             </p>
             {action('wait', 'Skip sample wait')}
           </>
@@ -846,7 +915,7 @@ function App() {
         )}
         {resultBody()}
       </Panel>
-      <Round phase={round.phase} id={round.id} people={count(round)} />
+      <Round timing={countdown(round, now)} phase={round.phase} id={round.id} people={count(round)} />
     </div>
   )
   const withdraw = (
@@ -868,6 +937,9 @@ function App() {
             stays there.
           </p>
           {visible && <h2>{money(pool.owed)} is ready.</h2>}
+          {visible && pool.rounds.filter(r => r.settled?.net && !r.collected).length > 1 &&
+            pool.rounds.map(r => r.settled?.net && !r.collected
+              ? <p key={r.id}>Round {r.id} · {formatAmount(r.settled.net, true)}</p> : null)}
           {toggle}
           {visible && (
             <Button
@@ -885,7 +957,7 @@ function App() {
             </Button>
           )}
         </>
-      ) : collected ? (
+      ) : collected && !unfinished && lastResult?.collected ? (
         <>
           <h2>In your wallet</h2>
           <p>
@@ -922,7 +994,7 @@ function App() {
           <p>
             {unfinished
               ? 'Finish your request before collecting.'
-              : 'Ask to withdraw from your pool balance first.'}
+              : lastResult?.settled ? 'No wallet credit was due. Your request returned to savings. Review the round for details.' : 'Ask to withdraw from your pool balance first.'}
           </p>
           <Button primary onClick={() => go(nextView)}>
             {nextLabel}
@@ -985,6 +1057,7 @@ function App() {
       return (
         <Panel className="notice">
           <h2 role="status">{busy}</h2>
+          {timer.current !== undefined && <p>One action at a time. Wait for confirmation before submitting another.</p>}
           <div className="skeleton" />
           <div className="skeleton short" />
           <Button onClick={() => go('Dashboard')}>Cancel</Button>
@@ -1005,14 +1078,18 @@ function App() {
       )
     if (view === 'On-chain checks') return <Evidence />
     if (view === 'Watch the demo')
-      return <Demo connect={connected ? () => go('Dashboard') : wallet} />
+      return <Demo connect={mode => {
+          suggest(mode)
+          go(connected ? 'Dashboard' : 'Deposit')
+        }}
+        network={() => go('On-chain checks')} />
     if (view === 'Privacy & help')
       return (
         <>
           <Panel className="plan-help">
             <h2>Protect your savings</h2>
             <p>Stop if someone pressures you to move money to a safe wallet, promises a guaranteed return or asks for a code. Keep your wallet secrets private. This sample never asks you to send money.</p>
-            <p>Check Activity before repeating an interrupted action. A pending request needs settlement. Only Collect moves an owed payout back to your wallet.</p>
+            <p>Check Activity before repeating an interrupted action. A pending request needs settlement. Collection credits your wallet, either manually or through sample auto-collection.</p>
             <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks <Icon name="arrow" /></a>
             <div className="plan-links">
               <button onClick={() => go('Watch the demo')}>Watch the demo</button>
@@ -1037,6 +1114,11 @@ function App() {
               triggered a rush and hurt when a crowd triggered it. Who
               participates is still visible.
             </p>
+            <h2>What if I make several requests?</h2>
+            <p>Wait for each confirmation. Deposits increase available savings. Requests in the same round add up and reserve that amount once. Later rounds can only use what’s still available. Manual collection includes all ready rounds.</p>
+            <h2>How long is a sample round?</h2>
+            <p>The first sample request starts five minutes for requests, then seven minutes for checks. A new round opens when the share is calculated. Arriving early cannot change your share. Skips work only in the demo.</p>
+            <p>Auto-collect applies to one round on this wallet. Keep the tab open. If the browser pauses, the sample catches up on return. Refreshing clears the sample. A real wallet would need separate authorization.</p>
             <h2>What happens to my money?</h2>
             <p>
               Wallet balance is what you can deposit. Available in the pool is
@@ -1060,7 +1142,9 @@ function App() {
               payout. Avoid converting the exact amount.
             </p>
             <p>
-              Round 1 uses a fixed shortage with 300 test dollars available.
+              The loan example fixes first-round cash at 300 because 700 is on loan.
+              No cash models a delayed repayment. In the savings vault every deposit
+              is available to cover requests. A rush alone creates no shortage.
               Your request joins three other sample requests. Later sample
               rounds use the remaining cash and new deposits, with no other
               savers requesting.
@@ -1076,9 +1160,10 @@ function App() {
       return (
         <>
           <SavingsBoard
-            key={account + String(visible) + String(connected)}
-            pool={connected ? pool : null}
-            plan={connected && visible ? plan : null}
+            key={account + String(visible) + String(connected) + String(calculator)}
+            calculator={calculator}
+            pool={connected && !calculator ? pool : null}
+            plan={connected && visible && !calculator ? plan : null}
             visible={visible}
             toggle={toggle}
             connect={wallet}
@@ -1086,7 +1171,7 @@ function App() {
             update={update}
             go={go}
           />
-          {connected && visible && (
+          {connected && visible && !calculator && (
             <details className="pool-breakdown">
               <summary>Pool deposits, payouts and fees <Icon name="down" /></summary>
               <SavingsMap pool={pool} visible={visible} history={() => go('Activity')} />
@@ -1096,7 +1181,7 @@ function App() {
         </>
       )
     if (!connected)
-      return <Welcome wallet={wallet} demo={() => go('Watch the demo')} />
+      return <Welcome wallet={wallet} demo={() => go('Watch the demo')} earn={openCalculator} />
     switch (view) {
       case 'Savings goal':
         return (
@@ -1134,7 +1219,7 @@ function App() {
     }
   }
   return (
-    <Shell key={account} account={account} view={view} go={go} connected={connected} wallet={wallet}
+    <Shell mode={pool.mode} key={account} account={account} view={view} go={go} connected={connected} wallet={wallet}
       cover={cover} canCollect={connected && pool.owed > 0n}>
       {dialog && (
         <Wallet
@@ -1142,7 +1227,8 @@ function App() {
           switchSample={switchSample}
           connected={connected}
           close={() => open(false)}
-          connect={() => reset(true)}
+          suggestedPool={suggestedPool}
+          connect={mode => reset(true, mode)}
           disconnect={() => reset(false)}
         />
       )}

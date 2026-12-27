@@ -1,0 +1,63 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from 'vite'
+import { chromium } from 'playwright-core'
+import { resolve } from 'node:path'
+
+test('offline browser starts the encryption runtime but cannot submit without verified key settings', async t => {
+  // Keep the diagnostic bundle in memory, entirely outside the production site.
+  const entry = resolve(import.meta.dirname, 'browser-probe.js')
+  const bundle = await build({
+    root: resolve(import.meta.dirname, '..'),
+    configFile: false, envFile: false, publicDir: false, logLevel: 'error',
+    build: { write: false, minify: false, target: 'esnext', rollupOptions: { input: entry } },
+    plugins: [{
+      name: 'offline-runtime-probe',
+      resolveId(id) { if (id === entry) return entry },
+      load(id) {
+        if (id !== entry) return
+        return `
+          import { bscTestnet } from '@fhevm/sdk/chains'
+          import { createFhevmEncryptClient, initFhevmEncryptRuntime, setFhevmRuntimeConfig } from '@fhevm/sdk/viem'
+          import { createPublicClient, custom } from 'viem'
+          window.check = async () => {
+            setFhevmRuntimeConfig({ singleThread: true })
+            await initFhevmEncryptRuntime()
+            const publicClient = createPublicClient({ transport: custom({
+              request: async () => { throw Error('Offline test') }
+            }) })
+            try { createFhevmEncryptClient({ publicClient, chain: bscTestnet }) }
+            catch (error) { return { chain: bscTestnet.id, reason: error.message } }
+            throw Error('Unexpected client creation')
+          }`
+      },
+    }],
+  })
+  const files = new Map(bundle.output.map(file => ['/' + file.fileName, file]))
+  const main = bundle.output.find(file => file.isEntry)
+  const browser = await chromium.launch({ channel: 'chrome' })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ serviceWorkers: 'block' })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin === 'http://localhost' && route.request().method() === 'GET') {
+      if (url.pathname === '/') return route.fulfill({ contentType: 'text/html',
+        body: '<script type="module" src="/' + main.fileName + '"></script>' })
+      const file = files.get(url.pathname)
+      if (file) return route.fulfill({
+        contentType: url.pathname.endsWith('.wasm') ? 'application/wasm' : 'text/javascript',
+        body: file.type === 'chunk' ? file.code : Buffer.from(file.source),
+      })
+    }
+    errors.push('Unexpected request ' + url.pathname)
+    return route.abort()
+  })
+  await page.goto('http://localhost/')
+  assert.deepEqual(errors, [])
+  const result = await page.evaluate(() => window.check())
+  assert.equal(result.chain, 97)
+  assert.match(result.reason, /KMSGeneration/)
+  assert.deepEqual(errors, [])
+})

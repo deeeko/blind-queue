@@ -1,0 +1,89 @@
+.rush {
+  width: min(100%, 920px);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.rush-stage {
+  padding: clamp(18px, 3vw, 36px);
+  background: radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%), var(--panel);
+}
+.rush-head, .visibility dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.rush-head p, .rush-checks > p { margin-top: 7px; }
+.rush p { line-height: 1.45; }
+.rush-result {
+  margin: 22px 0 16px;
+  border-block: 1px solid var(--edge);
+  padding-block: 18px;
+  color: var(--quiet);
+}
+.rush-result strong { color: var(--text); }
+.rush-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  margin-top: 16px;
+  gap: 12%;
+}
+.rush-pair b {
+  display: block;
+  font-size: clamp(30px,5vw,60px);
+  line-height: 1.16;
+  letter-spacing: -.045em;
+  color: var(--text);
+}
+.rush-pair > div:last-child b, .rush-list > div > span:last-child { color: var(--accent); }
+.rush .meter { display: block; margin: 10px 0 7px; }
+.rush-pair > div:last-child .meter div, .rush-list span:last-child .meter span { background: var(--accent); }
+.rush-message { color: var(--text); }
+.rush-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+.rush-controls button {
+  font-size: 15px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.rush-controls button:hover { border-color: var(--quiet); }
+.rush-controls button[aria-pressed=true] { background: var(--text); color: var(--bg); }
+.rush-note, .rush-sections p, .rush-checks p { font-size: 15px; margin: 14px 0; }
+.rush-sections details { border-top: 1px solid var(--edge); }
+.rush-sections summary { font-weight: 700; }
+.rush-sections .rush-controls { margin-top: 0; }
+.rush-list { margin: 18px 0; }
+.rush-list > div {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr 1fr;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--edge);
+  font-weight: 700;
+}
+.rush-list small { display: block; font-weight: 500; color: var(--quiet); }
+.rush-list .meter span { display: block; height: 100%; background: var(--quiet); }
+.visibility dl { display: block; padding: 0; }
+.visibility dl > div { border-bottom: 1px solid var(--edge); padding-block: 10px; gap: 6px; }
+.visibility dd { color: var(--text); font-weight: 700; }
+.rush-checks { padding-top: 22px; border-top: 1px solid var(--edge); }
+@media (max-width: 640px) {
+  .rush, .rush p, .rush-list { font-size: 14px; }
+  .rush h2 { font-size: 21px; }
+  .rush-pair { gap: 16px; margin-top: 12px; }
+  .rush-result { margin: 12px 0; padding: 12px 0; }
+  .rush-controls { gap: 8px; }
+  .rush-controls button { font-size: 13px; padding-inline: 9px; }
+  .rush-list > div { font-size: 13px; gap: 6px; }
+  .rush-head { gap: 10px; }
+  .rush-stage .rush-controls button { flex: 1; padding-inline: 5px; }
+  .rush-pair small { font-size: 13px; }
+}

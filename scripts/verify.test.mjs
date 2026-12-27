@@ -22,7 +22,7 @@ test('private documents, debug maps and accidental build inputs cannot enter the
     'styles.css','main.js','fonts/OFL.txt','fonts/rethink-sans.woff2','img/mark.svg','img/rail.svg',
     'img/share.png','img/touch-icon.png','assets/index-example.js']
   checkFiles(files)
-  for (const extra of ['internal.md', 'config.json', 'assets/index-example.js.map', 'test/test.js']) {
+  for (const extra of ['internal.md', 'docs/AUDIT.md', '.git/config', 'config.json', 'assets/index-example.js.map', 'test/test.js']) {
     assert.throws(() => checkFiles([...files, extra]), /Unexpected public file/)
   }
 })

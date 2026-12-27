@@ -36,12 +36,24 @@ export type Round = {
   id: number
   asked: bigint
   phase: Phase
+  deadline?: number
+  autoCollect?: boolean
   collected?: boolean
   reserved?: bigint
   sampleShare?: bigint
   settled?: Result
 }
+// The loan fixture fixes the first round's cash. The separate vault
+// includes every deposit in liquidity and never lends out its principal.
+export const fullCash = cash + BigInt(example.before.lent)
+export type SamplePool = 'loan' | 'vault' | 'delayed'
+export const poolNames = {
+  loan: 'Loan example',
+  vault: 'Savings vault',
+  delayed: 'No cash',
+}
 export type PoolSource = {
+  mode: SamplePool
   openingWallet: bigint
   term?: {
     kind: 'Lock' | 'Earn'
@@ -56,8 +68,9 @@ export type PoolSource = {
   entries: Entry[]
   liquidity: bigint
 }
-export function initial(returning = false): PoolSource {
+export function initial(returning = false, mode: SamplePool = 'loan'): PoolSource {
   return {
+    mode,
     openingWallet: start,
     wallet: start,
     balance: returning ? start : 0n,
@@ -66,7 +79,8 @@ export function initial(returning = false): PoolSource {
     entries: returning
       ? [{ title: 'In the pool at the start', amount: start, round: 1 }]
       : [],
-    liquidity: cash,
+    liquidity: mode === 'vault' ? fullCash - (returning ? 0n : start)
+      : mode === 'delayed' ? 0n : cash,
   }
 }
 export type Action =
@@ -84,7 +98,7 @@ function creditPool(source: PoolSource, amount: bigint, round: number, title: st
   return {
     ...source,
     balance: source.balance + amount,
-    liquidity: source.liquidity + (round > 1 ? amount : 0n),
+    liquidity: source.liquidity + (round > 1 || source.mode === 'vault' ? amount : 0n),
     entries: [{title, amount, round}, ...source.entries],
   }
 }
@@ -100,6 +114,7 @@ export function change(
   action: Action,
   amount = 0n,
   id = source.rounds.at(-1)!.id,
+  now = performance.now(),
 ) {
   const pool = {
     ...source,
@@ -124,6 +139,8 @@ export function change(
     case 'ask': {
       if (r.phase !== 'Open' || pool.balance === 0n || amount <= 0n)
         return source
+      if (r.deadline !== undefined && now >= r.deadline) return source
+      r.deadline ??= now + requestMs
       const used = amount > pool.balance ? pool.balance : amount
       pool.balance -= used
       r.asked += used
@@ -132,6 +149,7 @@ export function change(
     }
     case 'close':
       if (r.phase !== 'Open' || !r.asked) return source
+      delete r.deadline
       r.phase = 'Closed'
       break
     case 'compute':
@@ -145,6 +163,7 @@ export function change(
       // The contract reserves the aggregate before rounding individual payouts.
       const total = allocation.results.reduce((sum, x) => sum + x.request, 0n)
       pool.liquidity -= (total * allocation.share) / J
+      r.deadline = now + checkingMs
       r.phase = 'Checking time'
       pool.rounds.push({ id: id + 1, phase: 'Open', asked: 0n })
       break
@@ -157,6 +176,7 @@ export function change(
           .slice(1)
           .reduce((sum, x) => sum + x.fee, 0n)
       }
+      delete r.deadline
       r.phase = 'Ready'
       break
     case 'settle': {
@@ -190,6 +210,60 @@ export function change(
         if (item.settled?.net) item.collected = true
       pool.wallet += pool.owed
       pool.owed = 0n
+  }
+  return pool
+}
+
+// Elapsed sample time only. The live protocol uses chain timestamps.
+export const requestMs = 5 * 60_000
+export const checkingMs = 7 * 60_000
+
+export function countdown(r: Round, now: number) {
+  if (r.deadline === undefined) return r.phase === 'Open' ? '5 min from the first sample request' : ''
+  const left = Math.max(0, Math.ceil((r.deadline - now) / 1000))
+  return (r.phase === 'Open' ? 'Next round in ' : 'Checking ends in ') +
+    Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+}
+
+// Use the same settlement and collection path as the buttons. Collect sweeps
+// all outstanding payouts, so a single-round instruction cannot cover old debt.
+export function advanceRounds(source: PoolSource, now: number): PoolSource {
+  let pool = source
+  // If a tab slept through several deadlines, replay in time order.
+  // A later fee must never fund an earlier close.
+  const events: { at: number; id: number; close: boolean }[] = []
+  for (const r of source.rounds) {
+    if (r.settled || !r.asked) continue
+    const id = r.id
+    if (r.phase === 'Ready' && r.autoCollect)
+      events.push({ at: now, id, close: false })
+    if (r.deadline === undefined || r.deadline > now) continue
+    if (r.phase === 'Open') {
+      events.push({ at: r.deadline, id, close: true })
+      if (r.deadline + checkingMs <= now)
+        events.push({ at: r.deadline + checkingMs, id, close: false })
+    } else if (r.phase === 'Checking time') {
+      events.push({ at: r.deadline, id, close: false })
+    }
+  }
+  for (const { id, at, close } of events.sort((a,b) => a.at - b.at || a.id - b.id)) {
+    const current = () => pool.rounds.find(r => r.id === id)!
+    const r = current()
+    if (close) {
+      pool = change(pool, 'close', 0n, id)
+      pool = change(pool, 'compute', 0n, id, at)
+      continue
+    }
+    if (r.phase === 'Checking time') pool = change(pool, 'wait', 0n, id)
+    if (current().phase !== 'Ready') continue
+    const earlier = pool.owed
+    pool = change(pool, 'settle', 0n, id)
+    const due = current().settled?.net
+    if (r.autoCollect && due && !earlier && pool.owed === due) {
+      const paid = change(pool, 'collect', 0n, id)
+      if (!paid.owed && paid.wallet - pool.wallet === due &&
+          paid.balance === pool.balance && historyTotals(paid).balanced) pool = paid
+    }
   }
   return pool
 }
@@ -279,7 +353,9 @@ export function historyTotals(pool: PoolSource) {
     collected,
     pending,
     balanced:
-      pool.wallet >= 0n &&
+      pool.wallet >= 0n && pool.balance >= 0n && pool.liquidity >= 0n &&
+      pool.owed === pool.rounds.reduce((sum, r) =>
+        sum + (r.collected ? 0n : r.settled?.net ?? 0n), 0n) &&
       funded === pool.wallet + spent &&
       termsMatch(pool) &&
       saved === pool.balance + pending + pool.owed + collected + fees,

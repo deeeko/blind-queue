@@ -127,6 +127,22 @@
   font-size: 22px;
   letter-spacing: -0.02em;
 }
+.rate-examples {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.rate-examples button {
+  flex: 1;
+  min-width: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font-size: 15px;
+}
+.rate-examples button[aria-pressed="true"] {
+  background: var(--line);
+  border-color: var(--accent);
+}
 .term-fields {
   display: grid;
   gap: 12px;

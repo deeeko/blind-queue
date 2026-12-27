@@ -128,6 +128,7 @@ h1 {
 .glint { position: absolute; inset: 0; pointer-events: none; }
 .sweep { fill: var(--text); fill-opacity: .16; transform: translateX(-400px); }
 .vaults {
+  touch-action: pan-y pinch-zoom;
   width: min(63vw, 1010px);
   flex-shrink: 0;
   position: absolute;

@@ -258,14 +258,31 @@ export function AmountField({
 }
 
 export function Round({
+  compact = false,
+  timing = '',
   phase,
   people,
   id = 1,
 }: {
   phase: Phase
+  compact?: boolean
+  timing?: string
   people: number
   id?: number
 }) {
+  if (compact)
+    return (
+      <aside id="round" tabIndex={-1}>
+        <Panel className="round compact-round">
+          <div className="row"><h2>Round {id}</h2><Status phase={phase} /></div>
+          {timing && <p role="timer">{timing}</p>}
+          <details>
+            <summary>{people === 1 ? '1 person has asked' : people + ' people have asked'}<Icon name="down" /></summary>
+            <p>Counted by wallet. One person can use several. Request times are public.</p>
+          </details>
+        </Panel>
+      </aside>
+    )
   const steps =
     phase === 'Cancelled' ? [labels[0], labels[1], phase] : labels.slice(0, 4)
   return (
@@ -277,15 +294,7 @@ export function Round({
         </div>
         <div className="timing">
           <Icon name="time" />
-          {phase === 'Open'
-            ? id === 1
-              ? 'Closes at 14:05'
-              : 'Open for requests'
-            : phase === 'Checking time'
-              ? id === 1
-                ? 'Results open at 14:12'
-                : 'Checking time'
-              : phase === 'Ready'
+          {timing ? <span role="timer">{timing}</span> : phase === 'Ready'
                 ? 'Checking time has ended'
                 : phase === 'Closed'
                   ? 'No more requests'

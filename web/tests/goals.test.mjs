@@ -54,6 +54,65 @@ test('phone welcome keeps artwork clear of the headline and paragraph', async t 
   }
 })
 
+test('welcome actions stay aligned and follow keyboard order across breakpoints', async t => {
+  const page = await offlinePage(t, 390)
+  await page.goto('http://localhost/app')
+  await page.locator('.welcome .choices').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 350, 360, 375, 390, 430, 640, 641, 768, 830, 831, 834, 912, 1000, 1001, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    if (width <= 1000) {
+      const expected = width <= 830 ? Math.min(width, 720) : width
+      assert.equal(await page.locator('main').evaluate(el => el.clientWidth), expected)
+    }
+    const [a, b] = await page.locator('.welcome .choices button').evaluateAll(buttons =>
+      buttons.map(button => {
+        const {x,y,width,height} = button.getBoundingClientRect()
+        return {x,y,width,height,clipped:button.scrollWidth > button.clientWidth + 1}
+      }))
+    assert.ok(a.height >= 44 && b.height >= 44)
+    assert.ok(!a.clipped && !b.clipped)
+    assert.ok(Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1, String(width))
+    assert.equal(a.y, b.y, 'One row at ' + width)
+    assert.ok(b.x - a.x - a.width >= 10, 'Button gap at ' + width)
+  }
+  await page.getByRole('button', {name:'Try sample wallet'}).focus()
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(() => document.activeElement.innerText.trim()), 'Watch the demo')
+})
+
+test('dashboard calculator opens directly without wallet data or an investment action', async t => {
+  const page = await offlinePage(t, 390)
+  await page.goto('http://localhost/app')
+  const press = name => page.getByRole('button', { name, exact: true }).press('Enter')
+  for (const connected of [false, true]) {
+    if (connected) {
+      await press('Try sample wallet')
+      await page.getByRole('checkbox').check()
+      await press('Agree and continue')
+      await press('Use sample wallet')
+    }
+    await press('Earn calculator')
+    const amount = page.getByLabel('Amount in test dollars')
+    assert.equal(await amount.inputValue(), '')
+    await amount.fill('100')
+    await page.getByLabel('Annual rate (%)').fill('20')
+    assert.equal(await page.locator('.projection').innerText(), '104.931506')
+    assert.match(await page.locator('main').innerText(), /No guaranteed return/)
+    assert.deepEqual(await page.evaluate(() => [
+      location.search, location.hash, localStorage.length, sessionStorage.length
+    ]), ['', '', 0, 0])
+    assert.equal(await page.locator('dialog[open], .planner-progress, .pool-breakdown').count(), 0)
+    assert.equal(await page.getByRole('button', { name: /Review choice|Start sample term/ }).count(), 0)
+    await press('Back to dashboard')
+    if (connected) {
+      assert.doesNotMatch(await page.locator('main').innerText(), /100\.00|104\.93/)
+      await press('Show my numbers')
+      assert.match(await page.locator('.totals').innerText(), /100\.00/)
+    }
+  }
+})
+
 test('a goal is discoverable before consent and a planned contribution is always manual', async t => {
   const page = await offlinePage(t, 390)
   await page.goto('http://localhost/savings')

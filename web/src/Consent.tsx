@@ -37,8 +37,10 @@ export function Consent({
           What you may receive
         </h3>
         <p>
+          The savings vault doesn’t lend. The separate loan examples show
+          how waiting for repayment can limit withdrawals.
           Your share may be full, partial or zero. The pool keeps about 0.39% of
-          the gross payout. Choose Collect to receive the payout after fees.
+          the gross payout. Collect after checks, manually or with optional sample auto-collection.
         </p>
         <h3>
           <Icon name="wallet" />
@@ -54,6 +56,7 @@ export function Consent({
             See a sample withdrawal
             <Icon name="down" />
           </summary>
+          <p>Loan example · 700 requested, 300 available.</p>
           <dl>
             {[
               ['Requested', row.request],

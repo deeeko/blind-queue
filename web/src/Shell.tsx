@@ -1,3 +1,4 @@
+import { poolNames, type SamplePool } from './pool'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Consent } from './Consent'
 import mark from '../../landing/img/mark.svg'
@@ -16,6 +17,7 @@ const menu = {
 } as const
 export type View = keyof typeof menu | 'Savings goal' | 'Watch the demo' | 'On-chain checks'
 export function Shell({
+  mode,
   cover,
   canCollect,
   account,
@@ -27,6 +29,7 @@ export function Shell({
 }: {
   cover: () => void
   canCollect: boolean
+  mode: SamplePool
   view: View
   go: (next: View) => void
   wallet: () => void
@@ -143,7 +146,9 @@ export function Shell({
             <h1 tabIndex={-1}>{view}</h1>
             <span className="sample">
               <Icon name="round" />
-              Example with sample numbers{connected && ' · Wallet ' + account}
+              {connected && view !== 'Watch the demo'
+                ? 'Example with sample numbers · Wallet ' + account + ' · ' + poolNames[mode]
+                : 'Example with sample numbers'}
             </span>
           </div>
           {children}
@@ -161,6 +166,7 @@ export function Shell({
 }
 
 export function Wallet({
+  suggestedPool,
   account,
   switchSample,
   connected,
@@ -170,11 +176,13 @@ export function Wallet({
 }: {
   connected: boolean
   close: () => void
-  connect: () => void
+  suggestedPool: SamplePool
+  connect: (mode: SamplePool) => void
   disconnect: () => void
   account: 'A' | 'B'
   switchSample: () => void
 }) {
+  const [mode, selectPool] = useState(suggestedPool)
   const [switching, setSwitching] = useState(false)
   const target = account === 'A' ? 'B' : 'A'
   const [agreed, agree] = useState(false)
@@ -229,15 +237,22 @@ export function Wallet({
         </>
       ) : (
         <>
-          <p>
-            Try Blind Queue with 100.00 test dollars. You’ll deposit them, ask
-            to withdraw and see what comes back.
-          </p>
-          <p>
-            Start with wallet A. Open Sample wallet to try wallet B.
-            Refreshing clears both wallets.
-          </p>
-          <Button primary onClick={connect}>
+          <p>Start with 100.00 test dollars. Refreshing resets both wallets.</p>
+          <h3>What do you want to try?</h3>
+          <p>Pick a withdrawal example. Both sample wallets use it.</p>
+          <div className="rush-controls" role="group" aria-label="Sample pool">
+            {(['vault', 'loan', 'delayed'] as const).map(value => (
+              <button key={value} className="pool-choice" aria-label={poolNames[value]} aria-describedby={'payout-' + value} aria-pressed={mode === value} onClick={() => selectPool(value)}>
+                <strong id={'payout-' + value}>{value === 'vault' ? 'Full payout' : value === 'loan' ? 'Partial payout' : 'Zero payout'}</strong>
+                {poolNames[value]}
+              </button>
+            ))}
+          </div>
+          <p aria-live="polite">{mode === 'vault'
+            ? 'Deposits stay available. You get your request minus the fee.'
+            : mode === 'loan' ? 'While a loan is outstanding, savers share 300. The unpaid part stays saved.'
+            : 'Repayment is delayed. Your entire request returns to savings.'}</p>
+          <Button primary onClick={() => connect(mode)}>
             Use sample wallet
             <Icon name="arrow" />
           </Button>

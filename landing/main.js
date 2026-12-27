@@ -44,6 +44,33 @@ function setupHero() {
   const hero = document.querySelector(".hero");
   const vaults = hero.querySelector(".vaults");
   whenSeen([hero], .1, () => hero.classList.add("live"), () => hero.classList.remove("live"));
+  // A small tilt follows one finger. Leave vertical scrolling and pinch zoom to the browser.
+  let finger = null;
+  const loadedAt = performance.now() + 1800;
+  function rest() {
+    finger = null;
+    vaults.style.setProperty("--lean-x", 0);
+    vaults.style.setProperty("--lean-y", 0);
+  }
+  vaults.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "touch" || still.matches || performance.now() < loadedAt) return;
+    if (!e.isPrimary) return rest();
+    finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    vaults.setPointerCapture(e.pointerId);
+  });
+  vaults.addEventListener("pointermove", e => {
+    if (finger?.id !== e.pointerId || still.matches) return;
+    const dx = e.clientX - finger.x;
+    const dy = e.clientY - finger.y;
+    if (Math.abs(dy) > Math.abs(dx) || Math.abs(dx) < 4) return;
+    const tilt = Math.max(-.7, Math.min(.7, dx / 100));
+    vaults.style.setProperty("--lean-x", tilt);
+    vaults.style.setProperty("--lean-y", tilt * .35);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    vaults.addEventListener(type, e => { if (e.pointerId === finger?.id) rest(); });
+  }
+  still.addEventListener("change", rest);
   hero.addEventListener("pointermove", event => {
     if (event.pointerType === "touch" || still.matches) return;
     vaults.style.setProperty("--lean-x", (event.clientX / innerWidth * 2 - 1).toFixed(3));
