@@ -29,6 +29,8 @@ for (const directory of [contracts, web]) {
 }
 run('site guard tests', root, '--test', 'scripts/verify.test.mjs')
 run('offline testnet readiness checks', root, '--test', 'scripts/readiness.test.mjs')
+// The freeze-cost test imports the compiled BlindQueue JSON during type checking.
+run('compile contracts', contracts, 'node_modules/hardhat/dist/src/cli.js', 'compile')
 run('contract types', contracts, 'node_modules/typescript/bin/tsc', '--noEmit')
 run('local contract suite', contracts, 'node_modules/hardhat/dist/src/cli.js', 'test')
 const rehearsal = json(join(output, 'share-rehearsal.json'))
