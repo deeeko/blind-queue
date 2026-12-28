@@ -1,6 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { configuration, inspect, versions } from '../web/readiness.mjs'
+import { keySource, verificationOptions } from '../web/key-source.mjs'
+
+test('key authority is separate and configuration alone cannot certify records', () => {
+  const source = configuration().externalKeySource
+  assert.equal(source.chainId, 11155111)
+  assert.equal(source.recordsVerified, false)
+  for (const client of [null, {}, { chain: { id: 97 } }, { chain: { id: 1 } }])
+    assert.throws(() => verificationOptions(client), /verification network/)
+  const { chain } = verificationOptions({ chain: { id: source.chainId } }).keyVerification
+  for (const change of [{ gateway: { id: 97 } }, { relayerUrl: '' }, { contracts: {} }])
+    assert.throws(() => keySource(undefined, { ...chain, fhevm: { ...chain.fhevm, ...change } }), /key source/)
+})
 
 const block = { number: '0x2a', hash: '0x' + 'ab'.repeat(32) }
 function fixture(change = () => {}) {

@@ -20,6 +20,8 @@ test('offline browser starts the encryption runtime but cannot submit without ve
           import { bscTestnet } from '@fhevm/sdk/chains'
           import { createFhevmEncryptClient, initFhevmEncryptRuntime, setFhevmRuntimeConfig } from '@fhevm/sdk/viem'
           import { createPublicClient, custom } from 'viem'
+          import { sepolia } from 'viem/chains'
+          import { verificationOptions } from '../key-source.mjs'
           window.check = async () => {
             setFhevmRuntimeConfig({ singleThread: true })
             await initFhevmEncryptRuntime()
@@ -27,7 +29,16 @@ test('offline browser starts the encryption runtime but cannot submit without ve
               request: async () => { throw Error('Offline test') }
             }) })
             try { createFhevmEncryptClient({ publicClient, chain: bscTestnet }) }
-            catch (error) { return { chain: bscTestnet.id, reason: error.message } }
+            catch (error) {
+              let requests = 0
+              const verifier = createPublicClient({ chain: sepolia, transport: custom({
+                request: async () => { requests++; throw Error('Offline test') }
+              }) })
+              const options = verificationOptions(verifier)
+              const configured = createFhevmEncryptClient({ publicClient, chain: bscTestnet, options })
+              return { chain: bscTestnet.id, reason: error.message, configured: !!configured,
+                authority: options.keyVerification.chain.id, requests }
+            }
             throw Error('Unexpected client creation')
           }`
       },
@@ -59,5 +70,8 @@ test('offline browser starts the encryption runtime but cannot submit without ve
   const result = await page.evaluate(() => window.check())
   assert.equal(result.chain, 97)
   assert.match(result.reason, /KMSGeneration/)
+  assert.equal(result.configured, true)
+  assert.equal(result.authority, 11155111)
+  assert.equal(result.requests, 0)
   assert.deepEqual(errors, [])
 })

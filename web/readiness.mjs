@@ -3,6 +3,7 @@ import { bscTestnet } from '@fhevm/sdk/chains'
 import { keccak256, toFunctionSelector } from 'viem'
 import { readFileSync } from 'node:fs'
 import { network, deployment } from './src/network.ts'
+import { keySource } from './key-source.mjs'
 
 const pins = { '@fhevm/sdk': '0.14.10', viem: '2.58.15' }
 const address = /^0x[0-9a-f]{40}$/i
@@ -28,6 +29,7 @@ export function configuration(host = bscTestnet) {
     throw Error('Invalid or duplicate infrastructure address')
   return {
     chainId: 97, targets, queueConfigured: !!deployment,
+    externalKeySource: keySource(host),
     keyRecord: contracts.kmsGeneration?.address ? 'configured, unverified' : 'missing on host',
     encryptedSubmission: 'disabled',
   }
