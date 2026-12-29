@@ -20,7 +20,7 @@ export function checkPolicy(config) {
   assert.equal(headers.get('x-frame-options'), 'DENY')
   assert.equal(headers.get('x-content-type-options'), 'nosniff')
   const csp = headers.get('content-security-policy').split(';').map(s => s.trim())
-  for (const directive of ["default-src 'self'", "script-src 'self'", "object-src 'none'",
+  for (const directive of ["frame-src 'none'", "default-src 'self'", "script-src 'self'", "object-src 'none'",
     "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
     "connect-src 'self' https://data-seed-prebsc-1-s1.bnbchain.org:8545"]) {
     assert.ok(csp.includes(directive), 'Missing ' + directive)
@@ -33,7 +33,7 @@ export function checkFiles(names) {
   for (const file of [...pages, 'dashboard.html']) assert.ok(files.has(file), 'Missing ' + file)
   for (const name of names) {
     assert.ok(pages.includes(name) || name === 'dashboard.html' ||
-      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:ccip|Testnet)-[\w-]+\.js|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
+      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1)-[\w-]+\.js|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
     'Unexpected public file')
   }
 }

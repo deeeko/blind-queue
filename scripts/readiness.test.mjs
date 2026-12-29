@@ -24,8 +24,13 @@ function fixture(change = () => {}) {
     const request = JSON.parse(options.body)
     requests.push(request)
     const { id, method } = request
-    const result = { eth_chainId: '0x61', eth_getBlockByNumber: { ...block },
+    let result = { eth_chainId: '0x61', eth_getBlockByNumber: { ...block },
       eth_getCode: '0x6001', eth_call: '0x' + '2a'.padStart(64, '0') }[method]
+    if (method === 'eth_call') {
+      const value = { '0x6f307dc3': configuration().targets.underlying.slice(2),
+        '0x313ce567': '6', '0x2c4e722e': '1' }[request.params[0].data]
+      if (value) result = '0x' + value.padStart(64, '0')
+    }
     assert.ok(result, 'Only public reads permitted')
     const reply = { id, jsonrpc: '2.0', result }
     change(reply, request)
@@ -52,10 +57,27 @@ test('only read configured contracts at one finalized block and check identity t
     Object.values(configuration().targets).map(a => [a, block.number]))
   assert.equal(requests.filter(r => r.method === 'eth_chainId').length, 2)
   assert.equal(Object.keys(report.codeHashes).length, 7)
-  const calls = requests.filter(r => r.method === 'eth_call')
+  const reads = requests.filter(r => r.method === 'eth_call')
+  assert.equal(reads.length, 7)
+  assert.ok(reads.every(r => r.params[1] === block.number))
+  const { token, underlying } = configuration().targets
+  assert.deepEqual(reads.slice(3).map(r => r.params[0].to), [token, token, underlying, token])
+  assert.deepEqual(report.tokenUnits, { decimals: 6, underlyingDecimals: 6, underlyingUnitsPerWrappedUnit: '1' })
+  const calls = reads.slice(0, 3)
   assert.equal(new Set(calls.map(r => r.params[0].data)).size, 3)
   assert.ok(calls.every(r => r.params[0].to === configuration().targets.hcuLimit && r.params[1] === block.number))
   assert.deepEqual(report.limits, { hcu: 42, depth: 42, blockHcu: 42 })
+})
+
+test('reject mismatched underlying, incorrect decimals, bad rates and malformed token data', async () => {
+  for (const selector of ['0x6f307dc3', '0x313ce567', '0x2c4e722e']) {
+    for (const value of ['0x', '0x' + 'f'.repeat(64)]) {
+      const { call } = fixture((r, q) => {
+        if (q.params[0]?.data === selector) r.result = value
+      })
+      await assert.rejects(inspect(call), /token/)
+    }
+  }
 })
 
 test('invalid computation limits cannot authorize a benchmark', async () => {

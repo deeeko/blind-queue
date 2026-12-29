@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import {
   createPublicClient, http, isAddress, isAddressEqual, keccak256, parseAbi,
-  zeroAddress, zeroHash, type Address, type Hex, type PublicClient,
+  zeroAddress, zeroHash, stringToHex, type Address, type Hex, type PublicClient,
 } from 'viem';
 import { bscTestnet } from 'viem/chains';
 
 type Pin = { address: Address; runtimeHash: Hex };
 export type Review = {
   chainId: 97 | 31337;
+  deployer: Address;
   vault: Pin;
   council: Pin;
   token: Pin;
@@ -52,7 +53,7 @@ export async function verifyVault(client: PublicClient, review: Review) {
   const { chainId, vault, council, token, members, times, rotationDelay, window } = review;
   requireMatch(chainId === 31337 || chainId === 97, 'chain');
   const pins = [vault, council, token];
-  const addresses = [...pins.map(p => p.address), ...members];
+  const addresses = [...pins.map(p => p.address), ...members, review.deployer];
   requireMatch(members.length === 9 && addresses.every(a => isAddress(a) && a !== zeroAddress)
     && new Set(addresses.map(a => a.toLowerCase())).size === addresses.length, 'address separation');
   requireMatch(pins.every(p => /^0x[0-9a-f]{64}$/.test(p.runtimeHash) && p.runtimeHash !== zeroHash), 'code pins');
@@ -61,7 +62,9 @@ export async function verifyVault(client: PublicClient, review: Review) {
   requireMatch(await client.getChainId() === chainId, 'RPC chain');
   const block = await client.getBlock({ blockTag: chainId === 97 ? 'finalized' : 'latest' });
   const blockNumber = block.number;
-  requireMatch(typeof blockNumber === 'bigint' && !!block.hash, 'block');
+  requireMatch(typeof blockNumber === 'bigint' && blockNumber >= 0n &&
+    /^0x[0-9a-f]{64}$/i.test(block.hash) && block.hash !== zeroHash &&
+    typeof block.timestamp === 'bigint' && block.timestamp > 0n, 'block');
   for (const pin of pins) {
     const code = await client.getCode({ address: pin.address, blockNumber });
     requireMatch(!!code && code !== '0x' && keccak256(code) === pin.runtimeHash, 'runtime hash');
@@ -84,10 +87,15 @@ export async function verifyVault(client: PublicClient, review: Review) {
   }
   for (const role of ['OPERATOR_ROLE', 'GUARDIAN_ROLE'] as const) {
     const id = await client.readContract({ ...v, functionName: role });
-    requireMatch(await client.readContract({ ...v, functionName: 'hasRole', args: [id, council.address] }), role);
+    requireMatch(id === keccak256(stringToHex(role)), 'role identifier');
+    requireMatch(await client.readContract({ ...v, functionName: 'hasRole', args: [id, council.address] }) === true, role);
+    for (const actor of [vault.address, token.address, review.deployer, ...members]) {
+      requireMatch(await client.readContract({ ...v, functionName: 'hasRole', args: [id, actor] }) === false,
+        'unexpected ' + role);
+    }
   }
   for (const a of addresses) {
-    requireMatch(!await client.readContract({ ...v, functionName: 'hasRole', args: [zeroHash, a] }), 'admin');
+    requireMatch(await client.readContract({ ...v, functionName: 'hasRole', args: [zeroHash, a] }) === false, 'admin');
   }
   for (const [i, address] of members.entries()) {
     const current = await client.readContract({ ...c, functionName: 'members', args: [BigInt(i)] });
@@ -99,7 +107,8 @@ export async function verifyVault(client: PublicClient, review: Review) {
   const round = await client.readContract({ ...v, functionName: 'currentRound' });
   const [phase, closesAt] = await client.readContract({ ...v, functionName: 'rounds', args: [round] });
   requireMatch(round > 0n && (phase === 1 || phase === 2), 'round');
-  requireMatch((await client.getBlock({ blockNumber })).hash === block.hash
+  const confirmed = await client.getBlock({ blockNumber });
+  requireMatch(confirmed.number === blockNumber && confirmed.timestamp === block.timestamp && confirmed.hash === block.hash
     && await client.getChainId() === chainId, 'block or chain changed');
   return { chainId, blockNumber: String(blockNumber), blockHash: block.hash,
     depositsPaused: paused, round: String(round), requestsOpen: phase === 1 && block.timestamp < BigInt(closesAt) };

@@ -22,10 +22,13 @@ export async function setup(cls = 'QueueHarness') {
   const pub = await viem.getPublicClient();
   if (await pub.getChainId() !== 31337) throw Error('Local simulation only');
   const clock = await viem.getTestClient();
+  // Fresh local chains may inherit the runner start time. Align before creating any deadlines.
+  const now = BigInt(Math.ceil(Date.now() / 1000));
+  if ((await pub.getBlock()).timestamp < now) await clock.setNextBlockTimestamp({ timestamp: now });
   const token = await viem.deployContract('TestToken');
   const adapter = await viem.deployContract('MockAdapter');
   const times = [T.round, T.cooling, T.stuck, T.ttl, T.lend];
-  const q = await viem.deployContract(cls, (cls === 'SavingsVault' || cls === 'ReserveHarness') ? [
+  const q = await viem.deployContract(cls, (cls === 'GoalHarness' || cls === 'GoalVault' || cls === 'SavingsVault' || cls === 'ReserveHarness') ? [
     token.address, users.slice(2, 11).map((w: { account: { address: string } }) => w.account.address), times, T.round, T.cooling,
   ] : [
     token.address, adapter.address, admin.account.address, guardian.account.address, operator.account.address,

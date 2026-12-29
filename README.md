@@ -1,12 +1,26 @@
 # Blind Queue
 
-**Can a savings group distribute limited cash fairly without revealing how much each member needs?**
+**Plan private savings around your goals. Check what you can set aside before you withdraw.**
 
-Blind Queue tests one definition of fairness. Every eligible request in a round receives the same percentage before rounding and fees. The reference contract computes that percentage on encrypted amounts. The separate savings vault keeps deposits liquid. The loan scenario illustrates a different pool that is waiting for repayment.
+**Testnet only. Not audited. Do not send funds.** The current app supports read-only BSC Testnet wallet checks. tBNB covers network fees and USDCMock is a public test token. Neither balance proves a private deposit. Goals are temporary plans. The browser Reserve Check uses local arithmetic on your inputs. Hiding numbers only masks the screen.
 
-**[Try the sample site](https://blind-queue.vercel.app) · [Compare withdrawals](https://blind-queue.vercel.app/demo) · [Plan savings](https://blind-queue.vercel.app/savings)**
+| Where | What you can verify |
+| --- | --- |
+| Local app | Review wallet balances, plan goals and compare a proposed withdrawal with upcoming expenses. No deposit, investment or payout is enabled. |
+| Local contracts | Exercise encrypted accounting with the development simulator. No public vault has been verified. |
+| [Hosted preview](https://blind-queue.vercel.app) | May show an earlier sample. Its example balances and receipts have no cash value. |
 
-**Sample data only. Not audited.** No real funds. The website uses temporary sample wallets. Hiding a number on screen does not encrypt it. The separate encryption check ran locally.
+## How separate goals work
+
+In Savings, create your first goal, then choose **+ Add goal**. Use the selector to switch plans. The current browser plans are temporary and hold no funds. Multiple goals can have separate locks in the local contract. A withdrawal round still accepts one source per wallet.
+
+The [goal vault](contracts-reference/contracts/GoalVault.sol) runs only on local chain 31337. Each wallet has unassigned savings and separate flexible goal balances. Moving funds between them changes the allocation once. It cannot increase the wallet’s total claim.
+
+**Example** — Assign 60 of 100 units to rent. Only 40 remain available to the general Reserve Check. Moving the 60 invalidates a previous check against 100. The owner must authorize a fresh check. That result cannot move money.
+
+A wallet may add requests from one source per round. Settlement restores the unallocated amount to that source, including when another round has already begun. A payout goes through the existing collection step. A goal lock releases to that same goal. A standalone term releases to unassigned savings. See the [accounting tests](contracts-reference/test/goal-vault.test.ts).
+
+Goal IDs, addresses, actions and timing can be linked publicly. Never encode names or personal details in an ID. The simulator exercises encrypted operations and access rules. It cannot establish live confidentiality.
 
 ## Security review status
 
@@ -39,7 +53,9 @@ Before any live use, review the exact deployed code and permissions, key configu
 
 ## When does a queue help?
 
-Open the [local comparison](http://127.0.0.1:5180/demo) after starting the site. Choose **Start the rush**, then **Reverse order**. Switch pools without changing the requests. The four fictional savers ask for 700 in total against 1,000 saved.
+The following scenarios describe the historical liquidity simulation. Ordinary savings do not lend deposits. A shortage requires a separate constraint, such as an unsettled loan.
+
+The four fictional savers ask for 700 in total against 1,000 saved.
 
 | Sample pool | Cash now | What happens to Amara’s request for 100? |
 | --- | ---: | --- |
@@ -61,6 +77,20 @@ Operator and saver validation is pending. Ask operators to reconstruct a past sh
 
 ## Milestones ahead
 
+Next, verify receipt reconciliation and recovery before connecting goal funding to the app. The wider roadmap below includes separate reference experiments.
+| 29 Dec 2026 | Personal savings and Reserve Check | Local planning and a separate encrypted snapshot experiment. |
+| 29 Dec 2026 | Flexible goal accounting | Local contract only. Source-specific settlement and isolated balances. |
+| 29 Dec 2026 | Individual goal locks | Simulated chain time, independent maturities, protected principal and exact release. |
+| 29 Dec 2026 | [Goal receipt comparison](web/src/goal-receipt.ts) | Offline checks only. No live transaction reader. |
+| 29 Dec 2026 | [Recovery checks](web/src/goal-recovery.ts) | Offline RPC fixtures cover interrupted and conflicting receipts. No automatic resubmission. |
+| 29 Dec 2026 | Goal discovery and Activity | Local vault position index, snapshot reader and session-only receipt handling. |
+
+Local recovery verification covered 150 passing checks across two runs. The main runner passed 2 site guards, 8 readiness checks and 53 contract tests before timing out during browser verification. Running the complete web stage separately passed 83 simulation and accounting checks and 4 production checks. The read-only build was restored.
+
+Goal locks passed local verification with 52 contract tests, 72 simulation and web checks, 4 read-only release tests, 8 readiness checks and 2 site guards. Three additional offline goal receipt tests and the web type check passed separately. No public deployment or independent audit.
+
+The pre-lock baseline on 29 December 2026 passed 49 contract tests, 72 simulation and web checks, 4 read-only release tests, 8 offline readiness checks and 2 site guards. No public deployment or independent audit.
+
 On 27 December the local suite passed **54 web tests, 32 simulated contract tests and 2 release checks**, plus the production build and site verification. Six new offline infrastructure tests also passed separately and are included in future verification runs. The additional 18 accounting sequences ran separately on 25 December.
 
 | Milestone | Completion evidence |
@@ -76,7 +106,7 @@ On 27 December the local suite passed **54 web tests, 32 simulated contract test
 | 8. Live interface and operations | Repeat the testnet journey on a phone and laptop. Check user comprehension, accessibility, failure recovery, monitoring and rollback. |
 | 9. Submission | Publish reproducible evidence, known limitations and a repeatable demo after owner review. Verify the submission receipt. |
 
-The published sample at `a1c6f2b` passed **31 contract tests, 39 web tests and 2 release checks** locally. The savings walkthrough covers 320, 360 and 1280 pixel layouts. The mobile welcome layout was checked at eight widths from 320 to 640 pixels. The reference simulation and website use sample data. The encrypted calculation on BSC Testnet remains open.
+The published sample at `a1c6f2b` passed **31 contract tests, 39 web tests and 2 release checks** locally. The savings walkthrough covers 320, 360 and 1280 pixel layouts. The mobile welcome layout was checked at eight widths from 320 to 640 pixels. That revision used sample data. The encrypted calculation on BSC Testnet remains open.
 
 ## Check infrastructure without a wallet
 
@@ -100,27 +130,13 @@ Evidence must cover gains, zero return, losses, delayed or partial redemption, p
 
 ### Try the optional planner
 
-Open [Savings locally](http://127.0.0.1:5180/savings) after starting the preview below. Choose **Show my numbers**. Use only made-up values. No wallet is required to compare. Starting a sample wallet discards drafts and requires the existing agreement.
-
-**Try a savings goal.** Choose **Set a savings goal** near the top of Savings. Start a sample wallet, reveal the form and give the goal a sample name. Set a target of 80 test dollars and a monthly amount of 20. Choose **Create goal**, then **Back to savings**. Reveal your numbers and select **Use planned deposit**. This fills the form. Review and confirm the deposit to reach 25%. Three more monthly contributions of 20 would reach the target if nothing else changes.
-
-Each sample wallet has one optional goal. Progress follows available pool savings. Money in a term, amounts requested for withdrawal, payouts waiting for collection and hypothetical earnings do not count. Editing or removing the plan does not transfer money.
-
-| Choice | What happens to sample funds |
-| --- | --- |
-| Save | A manual deposit moves test dollars to available pool savings. A goal is optional. |
-| Lock | A separate term reduces the sample wallet balance. No interest. No early access. |
-| Earn | The same sample lock with a hypothetical investment estimate. No lending or earnings. A real investment could lose principal. |
-
-**Try a price drop.** Enter 100 test dollars, 365 days and an assumed annual rate of 5%. The estimate is 105 units. Open **What if the price changes?** At an illustrative $0.95 per unit, the total is $99.75 before fees, or $0.25 below the starting $100. No quote or promised return. The calculator uses simple interest and six decimal places. Test dollars have no market value. The planned test assets are USDCMock and cUSDCMock. No real stablecoin is supported. Read the [risk disclosure](landing/risks.html).
-
-**Try a term.** Start a sample wallet, show numbers again, choose Lock or Earn, enter an amount and review the remaining wallet balance. Earn requires acknowledgement. Locking the entire wallet needs a separate confirmation. Advance the sample term with **Skip to end of term**, then choose **Move to savings**. Only the starting amount enters the pool. Request, settlement and collection still apply. Each wallet can have one separate term. Refreshing clears both wallets.
+Open [Savings locally](http://127.0.0.1:5180/savings) and use fictional amounts. A target, contribution schedule or calculator estimate cannot credit a vault. An annual rate is a hypothetical change over a year. Savings and locks pay no interest.
 
 ### What happens after 90 days?
 
-The sample records the original term and checks that 7,776,000 simulated seconds have elapsed. The skip button advances that clock. Moving the amount to savings is a separate choice, followed by the normal withdrawal process. Refreshing clears the simulation.
+On local chain 31337, a goal can have one active lock for 1 to 365 days. Review its full flexible balance first. If the encrypted balance handle changes before confirmation, review it again. Later deposits and refunds remain flexible. Other goals can have different dates. No interest accrues.
 
-The reference vault does not enforce a real 90-day savings term. A live lock would need a separate confidential position and a contract rule that checks chain time before releasing it once to its owner’s pool balance. Reaching the deadline should leave the amount confidential. No automatic payout or public decryption is required.
+The local savings contract rejects early release. After 7,776,000 seconds of chain time the owner can release the principal once to the original goal or, for a standalone term, to unassigned savings. Release does not transfer tokens to the wallet or publish a decrypted balance. A browser timer cannot unlock a term.
 
 ### Pool custody
 
@@ -169,7 +185,7 @@ Chen now has **122.968750** in available savings. Collection is a separate step.
 
 The [sample calculator](web/src/pool.ts) uses integer millionths. The gross allocation rounds down. The fee is 1/256 of gross, rounded down again. Splitting requests across wallets cannot increase the gross share. Per-wallet fee rounding can change the net total by a millionth in the [boundary example](contracts-reference/test/parity.test.ts).
 
-The landing comparison rounds its illustrative gross amounts to the nearest cent. The app drops extra decimals. For example, 42.578125 appears as 42.58 on the landing page and 42.57 in the app comparison. Use the six-decimal records for reconciliation.
+The historical landing comparison rounded its illustrative gross amounts to the nearest cent. The app drops extra decimals. For example, 42.578125 appears as 42.58 on the landing page and 42.57 in the app comparison. Use the six-decimal records for reconciliation.
 
 ## What stays private
 
@@ -188,7 +204,9 @@ node scripts/verify.mjs
 npm --prefix web run joined
 ```
 
-Open [the local preview](http://localhost:5180/). Choose **Plan my savings** or **Open dashboard**. Refresh to clear the sample session. Stop the preview with Ctrl+C.
+Open [the local preview](http://127.0.0.1:5180/). Review the agreement before connecting. No signature is needed for the read-only checks.
+
+Stop the preview with Ctrl+C.
 
 The default suite runs seeds 1 and 2 and writes the ten local measurements to `share-rehearsal.json` in the reported cache directory. To repeat the additional 18 accounting sequences after that build, run this in a separate PowerShell session from the project root.
 
@@ -200,6 +218,8 @@ node node_modules/hardhat/dist/src/cli.js test --no-compile test/random.test.ts
 ```
 
 ## Where did my 50 go?
+
+**Historical simulation only.** The remaining examples and manual tests apply to the simulation fixtures. The current wallet app cannot submit these transactions.
 
 Start with 100 test dollars, deposit 50 and request 50. **Available savings** is the amount you may ask for. Cash available at close determines how much the pool can allocate. **Ready to collect** is money still owed to your wallet.
 
@@ -221,7 +241,7 @@ Wait for confirmation between actions. Rapid taps while a transfer is pending ca
 
 ## Try to break the sample
 
-Open [the dashboard](http://127.0.0.1:5180/app). Select **Connect wallet**, check the agreement, choose **Agree and continue**, **Loan example** and **Use sample wallet**. Leave auto-collection off for this manual test.
+These cases run against the isolated simulation build in the verification suite. Use fictional amounts only.
 
 1. Choose **Deposit**, **Show my numbers**, **Use all**, then **Deposit**. Choose **Ask to withdraw** and repeat with **Use all**.
 2. Select **Track my request**, **Skip to round close**, **Calculate the share**, **Skip sample wait**, then **Get my result**.
@@ -240,11 +260,11 @@ Each link below opens a separate local simulation. Loading a new page clears the
 | Open the wallet menu during a pending sample deposit | The action stops without changing the balance | Check the pending timer and activity before retrying. A live transaction would need a separate network check. |
 | Enter a blank amount, zero, a negative amount or seven decimal places | No deposit with an invalid value | Check the amount parser and submit-button validation. |
 | Switch from sample wallet A to B after setting a goal | Numbers are hidden and A's goal stays private | Check the session reset and discard pending actions from the previous account. |
-| [Cancelled round](http://127.0.0.1:5180/round/1?state=cancelled) | Settlement restores the request with no fee | Check the cancelled-round balance credit. |
-| [Declined collection](http://127.0.0.1:5180/withdraw?state=collect-declined) | The amount stays ready | Check that cancellation leaves the amount owed unchanged. |
-| [Nothing moved](http://127.0.0.1:5180/withdraw?state=nothing-moved) | The app reports that the payout is still owed | Check wallet and debt changes together before marking collection complete. |
-| [Wrong network](http://127.0.0.1:5180/deposit?state=wrong-network) | The deposit screen warns about the network | Check the network guard before allowing an action. |
+| Cancelled round | Settlement restores the request with no fee | Check the cancelled-round balance credit. |
+| Declined collection | The amount stays ready | Check that cancellation leaves the amount owed unchanged. |
+| Nothing moved | The app reports that the payout is still owed | Check wallet and debt changes together before marking collection complete. |
+| Wrong network | The deposit screen warns about the network | Check the network guard before allowing an action. |
 
-For a clean restart, open [the dashboard without a scenario](http://127.0.0.1:5180/app). If a check fails, record the screen, sample amount, steps and actual result before resetting. Keep private wallet details out of bug reports.
+If a check fails, record the screen, sample amount, steps and actual result before resetting. Keep private wallet details out of bug reports.
 
 The default contract tests use an in-memory network and simulated encryption. They require no live wallet. The separate public-parameter diagnostic is outside this test suite. The UI uses React and Vite. The reference implementation uses Zama FHEVM, OpenZeppelin confidential contracts, Hardhat and viem. See the [contract dependencies](contracts-reference/package.json), [web dependencies](web/package.json) and [font license](landing/fonts/OFL.txt).

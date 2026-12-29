@@ -23,7 +23,10 @@ const art = vaults.replace(
 </style>`,
 )
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  define: {
+    'import.meta.env.VITE_WALLETCONNECT_PROJECT_ID': JSON.stringify(''),
+  },
   envDir: false,
   server: {
     fs: {
@@ -38,6 +41,10 @@ export default defineConfig({
   plugins: [
     {
       name: 'vault-art',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: html => mode === 'simulation' ? html : html.replace('/src/main.tsx', '/src/TestnetDashboard.tsx'),
+      },
       writeBundle({ dir }) {
         for (const file of [
           'terms.html',
@@ -92,4 +99,4 @@ export default defineConfig({
       },
     },
   ],
-})
+}))

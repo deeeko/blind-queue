@@ -91,10 +91,24 @@ export async function inspect(call = fetch) {
       throw Error('Invalid computation limit for ' + label)
     limits[label] = Number(BigInt(value))
   }
+  async function word(to, getter) {
+    const value = await rpc('eth_call', [{ to, data: toFunctionSelector(getter) }, first.number])
+    if (typeof value !== 'string' || !hash.test(value)) throw Error('Malformed token response')
+    return BigInt(value)
+  }
+  const underlying = await word(targets.token, 'underlying()')
+  if (underlying !== BigInt(targets.underlying)) throw Error('Unexpected underlying token')
+  const decimals = await word(targets.token, 'decimals()')
+  const plainDecimals = await word(targets.underlying, 'decimals()')
+  const rate = await word(targets.token, 'rate()')
+  if (decimals !== 6n || plainDecimals < decimals || plainDecimals > 83n ||
+      rate !== 10n ** (plainDecimals - decimals)) throw Error('Unsupported token units')
+  const tokenUnits = { decimals: Number(decimals), underlyingDecimals: Number(plainDecimals),
+    underlyingUnitsPerWrappedUnit: String(rate) }
   const last = await rpc('eth_getBlockByNumber', [first.number, false])
   if (last.number !== first.number || last.hash !== first.hash) throw Error('Block changed during inspection')
   await chain()
-  return { block: BigInt(first.number).toString(), hash: first.hash, codeHashes, limits }
+  return { block: BigInt(first.number).toString(), hash: first.hash, codeHashes, limits, tokenUnits }
 }
 
 if (import.meta.main) {

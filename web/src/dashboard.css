@@ -762,6 +762,11 @@ dialog::backdrop {
   align-self: start;
 }
 .welcome .earn-shortcut { margin-top: 6px; }
+.savings-overview dl {margin:18px 0}
+.savings-overview dl div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px;border-bottom:1px solid var(--line);padding:16px 0}
+.savings-overview dt {color:var(--quiet)}
+.savings-overview dd {margin:0;font-weight:650;overflow-wrap:anywhere}
+.savings-overview .plan-links {margin-top:20px;flex-wrap:wrap;gap:12px}
 .workspace .welcome .choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

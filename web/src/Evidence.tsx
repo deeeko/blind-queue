@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { Button, Icon, Panel } from './ui'
-import { checkInfrastructure, deployment, explorer, network } from './network'
+import { checkInfrastructure, deployment, explorer, network, receiptState } from './network'
 import { example as fixture } from './pool'
 import type { Round } from './pool'
 
@@ -39,8 +39,33 @@ function Books() {
   )
 }
 
-export function Evidence() {
-  const [status, setStatus] = useState('idle')
+export type Lookup = {hash:string; state:Awaited<ReturnType<typeof receiptState>>|'error'; checked:number}
+type LogProps = {record?:(item:Lookup)=>void}
+function Receipt({hash,record}: {hash:string} & LogProps) {
+  const [lifetime] = useState(()=>new AbortController())
+  useEffect(()=>()=>lifetime.abort(),[lifetime])
+  const messages = {
+    unknown: 'No receipt found. Check the hash and network before retrying. The request may still be pending.',
+    pending: 'Included, awaiting finality. Check again before repeating the action.',
+    success: 'Finalized successfully. The amount received is still unconfirmed.',
+    failed: 'Finalized with a failure. Gas may have been spent. Review the transaction before retrying.',
+    error: 'Could not verify the receipt. Do not assume it failed.',
+    loading: 'Checking receipt…',
+  }
+  const [state, set] = useState<keyof typeof messages>()
+  return <>
+    <Button disabled={state === 'loading'} onClick={async () => {
+      set('loading')
+      const result=await receiptState(hash).catch(()=>'error' as const)
+      if (lifetime.signal.aborted || document.hidden) return
+      set(result)
+      record?.({hash,state:result,checked:Date.now()})
+    }}>{state ? 'Check again' : 'Check receipt'}</Button>
+    {state && <p role="status">{messages[state]}</p>}
+  </>
+}
+
+export function TransactionLookup({record}:LogProps) {
   const [hash, enter] = useState('')
   useEffect(() => {
     const clear = () => {
@@ -50,6 +75,52 @@ export function Evidence() {
     return () => document.removeEventListener('visibilitychange', clear)
   }, [])
   const link = explorer('tx', hash.trim())
+  return (
+      <Panel>
+        <h2>Read a transaction</h2>
+        <p>
+          Use a public BSC testnet transaction hash only. Checking shares the hash with the public RPC.
+          Opening the explorer shares it with BscScan. Switching tabs
+          clears the field. {record && 'Checks appear in Activity for this tab.'}
+        </p>
+        <label>
+          Transaction hash
+          <input
+            autoComplete="off"
+            spellCheck={false}
+            value={hash}
+            maxLength={128}
+            placeholder="0x…"
+            onChange={(e) => enter(e.target.value)}
+          />
+        </label>
+        {link && <Receipt key={hash} hash={hash.trim()} record={record} />}
+        {link ? (
+          <a href={link} target="_blank" rel="noreferrer">
+            Open on BscScan
+            <Icon name="request" />
+          </a>
+        ) : hash ? (
+          <p role="status">Use 0x followed by 64 hexadecimal characters.</p>
+        ) : null}
+        <details>
+          <summary>
+            Did the money arrive?
+            <Icon name="down" />
+          </summary>
+          <p>
+            Confirmation means the call succeeded. A withdrawal could still
+            transfer zero. To confirm collection, compare the fall in your
+            amount owed with the rise in your private wallet balance. If other
+            activity overlaps, leave the outcome unconfirmed.
+          </p>
+        </details>
+      </Panel>
+  )
+}
+
+export function Evidence({record}:LogProps) {
+  const [status, setStatus] = useState('idle')
   async function check() {
     setStatus('pending')
     try {
@@ -82,7 +153,7 @@ export function Evidence() {
         <div className="summary-note">
           {deployment
             ? 'A testnet configuration is present. Check it before using your wallet.'
-            : 'Blind Queue has no verified testnet address configured. Dashboard transactions are samples and have no explorer links.'}
+            : 'Blind Queue has no verified testnet address configured. Deposits and withdrawals are unavailable.'}
         </div>
       </Panel>
       <Panel>
@@ -94,6 +165,7 @@ export function Evidence() {
         {(
           [
             ['Confidential token', network.token],
+            ['Underlying test token', network.plain],
             ['Access permissions', network.acl],
             ['Input verifier', network.verifier],
           ] as const
@@ -113,7 +185,7 @@ export function Evidence() {
           </div>
         ))}
         <p>
-          Check for code at all three addresses. The public RPC provider sees
+          Check all four contracts and the token conversion. The public RPC provider sees
           your network connection. No wallet address or amount is sent.
         </p>
         <Button onClick={check} disabled={status === 'pending'}>
@@ -125,53 +197,15 @@ export function Evidence() {
         </Button>
         <p role="status">
           {status === 'error'
-            ? 'Could not confirm all three contracts. The provider may be unavailable.'
+            ? 'Could not confirm the contracts and token settings. Check the network before retrying.'
             : /^\d+$/.test(status)
-              ? 'Code present at all three addresses at block ' +
+              ? 'Four contracts found. Both tokens use six decimals and convert 1:1 at finalized block ' +
                 status +
-                '. This does not verify their behavior.'
+                '. This checks token units only. No dollar value or vault balance is implied.'
               : ''}
         </p>
       </Panel>
-      <Panel>
-        <h2>Read a transaction</h2>
-        <p>
-          Use a public BSC testnet transaction hash only. This opens BscScan.
-          Opening the link shares this lookup with BscScan. Switching tabs
-          clears the field.
-        </p>
-        <label>
-          Transaction hash
-          <input
-            autoComplete="off"
-            spellCheck={false}
-            value={hash}
-            maxLength={128}
-            placeholder="0x…"
-            onChange={(e) => enter(e.target.value)}
-          />
-        </label>
-        {link ? (
-          <a href={link} target="_blank" rel="noreferrer">
-            Open on BscScan
-            <Icon name="request" />
-          </a>
-        ) : hash ? (
-          <p role="status">Use 0x followed by 64 hexadecimal characters.</p>
-        ) : null}
-        <details>
-          <summary>
-            Did the money arrive?
-            <Icon name="down" />
-          </summary>
-          <p>
-            Confirmation means the call succeeded. A withdrawal could still
-            transfer zero. To confirm collection, compare the fall in your
-            amount owed with the rise in your private wallet balance. If other
-            activity overlaps, leave the outcome unconfirmed.
-          </p>
-        </details>
-      </Panel>
+      <TransactionLookup record={record} />
       <Panel>
         <h2>Pool accounting</h2>
         <p>Token coverage · Unavailable</p>

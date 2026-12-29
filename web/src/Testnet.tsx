@@ -16,10 +16,14 @@ const abi = parseAbi([
 export async function inspect(target: Target) {
   const client = createPublicClient({
     chain: bscTestnet,
-    transport: http(network.rpc, { retryCount: 1, timeout: 12000 }),
+    ccipRead: false,
+    transport: http(network.rpc, { retryCount: 1, timeout: 12000,
+      fetchOptions: { credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' } }),
   })
   if ((await client.getChainId()) !== 97) throw Error('Unexpected chain')
-  const blockNumber = await client.getBlockNumber()
+  const block = await client.getBlock({ blockTag: 'finalized' })
+  const blockNumber = block.number
+  if (!blockNumber || !block.hash || BigInt(block.hash) === 0n) throw Error('Missing finality')
   const address = target.queue
   const code = await client.getCode({ address, blockNumber })
   if (!code || keccak256(code) !== target.runtimeHash)
@@ -46,6 +50,9 @@ export async function inspect(target: Target) {
     args: [id],
   })
   if (phase !== 1 && phase !== 2) throw Error('Unexpected round')
+  const last = await client.getBlock({ blockNumber })
+  if (last.hash !== block.hash || last.number !== blockNumber || await client.getChainId() !== 97)
+    throw Error('Network changed')
   return (
     'Round ' +
     id +

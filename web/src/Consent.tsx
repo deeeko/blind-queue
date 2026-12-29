@@ -19,11 +19,15 @@ export function Consent({
     <div className="consent">
       <p>
         {network
-          ? 'BNB Smart Chain Testnet (97). Test tokens only. Wallet actions can cost test gas.'
-          : 'Example with sample numbers. No real wallet or money. Sample data is masked on screen, not encrypted.'}{' '}
+          ? 'BNB Smart Chain Testnet (97). The wallet check reads your address and test gas. No payment or signature. You can decline and still create a plan.'
+          : 'The example uses sample numbers. Sample data is masked on screen, not encrypted. Checking test gas requires separate wallet permission.'}{' '}
         Not audited.
       </p>
-      <div className="conditions">
+      {network ? <div className="conditions">
+        <h3>What your wallet shares</h3><p>Your address, network and test gas balance are public. You can request a USDCMock balance check. No private balance is decrypted.</p>
+        <h3>What stays local</h3><p>Plans clear on refresh or disconnect. Do not enter identifying details. Saving a plan never locks funds.</p>
+        <h3>Access and risk</h3><p>Deposits and withdrawals are closed. USDCMock has no cash value. No interest is paid. A funded lock would prevent early access. Reference withdrawals use rounds, can be delayed and carry a fee of about 0.39%.</p>
+      </div> : <div className="conditions">
         <h3>
           <Icon name="time" />
           When you can withdraw
@@ -86,7 +90,7 @@ export function Consent({
           owed. Loans or software failures can cause losses. This is not a bank
           account.
         </p>
-      </div>
+      </div>}
       <div className="policy-links">
         <a target="_blank" rel="noreferrer" href="/terms.html">
           Terms

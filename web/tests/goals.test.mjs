@@ -93,7 +93,7 @@ test('dashboard calculator opens directly without wallet data or an investment a
       await press('Use sample wallet')
     }
     await press('Earn calculator')
-    const amount = page.getByLabel('Amount in test dollars')
+    const amount = page.getByLabel('Amount in USDCMock')
     assert.equal(await amount.inputValue(), '')
     await amount.fill('100')
     await page.getByLabel('Annual rate (%)').fill('20')

@@ -76,11 +76,13 @@ export function Status({ phase }: { phase: Phase }) {
 }
 
 export function AmountField({
+  preview=false,
   impact,
   available,
   deposit,
   onSend,
 }: {
+  preview?: boolean
   impact?: (amount: bigint | null, fill: (value: string) => void) => ReactNode
   available: bigint
   deposit: boolean
@@ -102,10 +104,10 @@ export function AmountField({
       onSubmit={(event) => {
         event.preventDefault()
         setEdited(true)
-        if (!invalid) onSend(over ? available : amount, over)
+        if (!preview && !invalid) onSend(over ? available : amount, over)
       }}
     >
-      <label htmlFor="amount">Test dollars</label>
+      <label htmlFor="amount">{preview ? "USDCMock" : "Test dollars"}</label>
       <div className="field">
         <input
           id="amount"
@@ -122,6 +124,7 @@ export function AmountField({
         />
         <button
           type="button"
+          disabled={preview && available===0n}
           onClick={() => {
             setRaw(formatAmount(available - subtotal, true))
             setEdited(true)
@@ -149,7 +152,7 @@ export function AmountField({
                   : ' We will ask for all of it only if you confirm.')
               : (deposit ? 'Wallet balance' : 'In the pool') +
                 ' ' +
-                formatAmount(available, true)}
+                formatAmount(available, true) + (preview ? ' USDCMock' : '')}
       </p>
       {!deposit && (
         <div className="local-plan">
@@ -219,7 +222,7 @@ export function AmountField({
       })}
       {deposit ? (
         <p>
-          Withdrawals may be partial and delayed when the pool is short of cash.
+          {preview ? 'A preview does not fund a goal or start a lock.' : 'Withdrawals may be partial and delayed when the pool is short of cash.'}
         </p>
       ) : (
         <>
@@ -238,13 +241,12 @@ export function AmountField({
         </>
       )}
       <p className="exposure-note">
-        On a public network, a direct transaction shows the wallet and block
-        time. This sample sends nothing to the network.
+        {preview ? 'No tokens will move.' : 'On a public network, a direct transaction shows the wallet and block time. This sample sends nothing to the network.'}
       </p>
       <Button
         primary
         type="submit"
-        disabled={(edited || parts.length > 0) && invalid}
+        disabled={preview || ((edited || parts.length > 0) && invalid)}
       >
         {deposit
           ? 'Deposit'

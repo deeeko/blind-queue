@@ -1,6 +1,7 @@
 import { poolNames, type SamplePool } from './pool'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Consent } from './Consent'
+import { WalletCheck } from './WalletCheck'
 import mark from '../../landing/img/mark.svg'
 import bnb from './bnb.svg'
 import { Button, Icon } from './ui'
@@ -13,10 +14,12 @@ const menu = {
   'Round & result': 'round',
   Collect: 'wallet',
   Activity: 'activity',
+  'On-chain checks': 'round',
   'Privacy & help': 'help',
 } as const
 export type View = keyof typeof menu | 'Savings goal' | 'Watch the demo' | 'On-chain checks'
 export function Shell({
+  testnet = false,
   mode,
   cover,
   canCollect,
@@ -27,6 +30,7 @@ export function Shell({
   connected,
   children,
 }: {
+  testnet?: boolean
   cover: () => void
   canCollect: boolean
   mode: SamplePool
@@ -44,17 +48,19 @@ export function Shell({
     setExpanded(false)
     drawer.current?.close()
   }
+  const title=(name:View)=>testnet && name==='Ask to withdraw'?'Withdrawals':name
   const section = view === 'Savings goal' ? 'Savings' :
     view === 'Watch the demo' || view === 'On-chain checks' ? 'Privacy & help' : view
   const links = (
     <nav aria-label="Dashboard navigation">
       {(Object.keys(menu) as (keyof typeof menu)[]).filter(name =>
-        name !== 'Collect' || canCollect || view === name
+        testnet ? ['Dashboard', 'Savings', 'Deposit', 'Ask to withdraw', 'Activity', 'Privacy & help'].includes(name) :
+          name !== 'On-chain checks' && (name !== 'Collect' || canCollect || view === name)
       ).map((name) => (
         <button
           key={name}
-          title={name}
-          aria-label={name}
+          title={title(name)}
+          aria-label={title(name)}
           aria-current={section === name ? 'page' : undefined}
           onClick={() => {
             closeDrawer()
@@ -62,7 +68,7 @@ export function Shell({
           }}
         >
           <Icon name={menu[name]} />
-          <span>{name}</span>
+          <span>{title(name)}</span>
         </button>
       ))}
     </nav>
@@ -105,7 +111,7 @@ export function Shell({
           </div>
           <Button onClick={wallet}>
             <Icon name="wallet" />
-            {connected ? 'Sample wallet' : 'Connect wallet'}
+            {import.meta.env.MODE === 'simulation' && connected ? 'Sample wallet' : connected ? 'Connected' : 'Connect wallet'}
           </Button>
         </div>
       </header>
@@ -143,10 +149,10 @@ export function Shell({
         </div>
         <main id="main" tabIndex={-1}>
           <div className="title">
-            <h1 tabIndex={-1}>{view}</h1>
+            <h1 tabIndex={-1}>{title(view)}</h1>
             <span className="sample">
               <Icon name="round" />
-              {connected && view !== 'Watch the demo'
+              {testnet ? (view === 'Watch the demo' ? 'Illustration · sample numbers' : 'Testnet · Read only') : connected && view !== 'Watch the demo'
                 ? 'Example with sample numbers · Wallet ' + account + ' · ' + poolNames[mode]
                 : 'Example with sample numbers'}
             </span>
@@ -183,6 +189,12 @@ export function Wallet({
   switchSample: () => void
 }) {
   const [mode, selectPool] = useState(suggestedPool)
+  const [checking, check] = useState(false)
+  function showCheck(next: boolean) {
+    check(next)
+    ref.current?.scrollTo(0, 0)
+    document.getElementById('wallet-title')?.focus()
+  }
   const [switching, setSwitching] = useState(false)
   const target = account === 'A' ? 'B' : 'A'
   const [agreed, agree] = useState(false)
@@ -201,7 +213,7 @@ export function Wallet({
     >
       <div className="row">
         <h2 id="wallet-title" tabIndex={-1}>
-          {switching ? 'Switch to wallet ' + target : connected
+          {checking ? 'Check test gas' : switching ? 'Switch to wallet ' + target : connected
             ? 'Sample wallet ' + account
             : agreed
               ? 'Connect wallet'
@@ -211,7 +223,7 @@ export function Wallet({
           <Icon name="cancel" />
         </button>
       </div>
-      {switching ? (
+      {checking ? <WalletCheck back={() => showCheck(false)} /> : switching ? (
         <Consent decline={close} accept={switchSample} />
       ) : !connected && !agreed ? (
         <Consent
@@ -256,6 +268,7 @@ export function Wallet({
             Use sample wallet
             <Icon name="arrow" />
           </Button>
+          <Button onClick={() => showCheck(true)}>Check test gas</Button>
           <button onClick={close}>Cancel</button>
         </>
       )}

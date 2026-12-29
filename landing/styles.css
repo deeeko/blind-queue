@@ -878,3 +878,23 @@ footer nav a { min-width:44px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+.personal-example .saving-track div {width:16.6667%}
+.personal-steps ol {list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:0;margin:36px 0 24px}
+.personal-steps li {padding:clamp(22px,2.5vw,38px);border:1px solid var(--edge);border-radius:26px;background:var(--panel)}
+.personal-steps li span {color:var(--accent);font-weight:650;font-variant-numeric:tabular-nums}
+.personal-steps h3 {margin:24px 0 10px;font-size:clamp(22px,2vw,30px);letter-spacing:-.03em}
+.personal-steps p,.personal-example p {color:var(--quiet);line-height:1.5}
+.personal-steps li p {font-size:clamp(16px,1.2vw,19px)}
+#compare .saving-example {margin:20px 0;padding:20px;overflow-wrap:anywhere}
+#compare .saving-example strong {font-size:clamp(28px,3vw,42px)}
+#compare .saving-switch button,.personal-example .saving-switch button {padding-inline:4px;min-width:0;white-space:normal}
+#questions a {color:var(--accent);text-decoration:underline}
+@media(max-width:860px){
+  .personal-steps ol {grid-template-columns:1fr;gap:12px;margin-top:22px}
+  .personal-steps li {display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:18px 20px}
+  .personal-steps h3 {margin:0;font-size:20px}
+  .personal-steps p {grid-column:2}
+  .personal-steps li p {font-size:15px}
+  #compare .saving-example {padding:12px}
+  #compare .saving-switch button {font-size:13px;padding:0}
+}

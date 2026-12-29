@@ -1,0 +1,102 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { encodeAbiParameters, parseAbiParameters } from 'viem';
+import { setup, T } from './helpers.js';
+
+test('full local wrapper rejects additional funding without consuming funds or allowance', async () => {
+  const { viem, users, as, read } = await setup('SavingsVault');
+  const [saver, next] = users;
+  const plain = await viem.deployContract('LocalDollar');
+  const wrapper = await viem.deployContract('LocalWrapper', [plain.address]);
+  const capacity = await wrapper.read.maxTotalSupply();
+  assert.equal(capacity, (1n << 64n) - 1n);
+  await plain.write.mint([saver.account.address, capacity]);
+  await plain.write.approve([wrapper.address, capacity], as(saver));
+  await wrapper.write.wrap([saver.account.address, capacity], as(saver));
+  assert.equal(await read(await wrapper.read.confidentialBalanceOf([saver.account.address])), capacity);
+  const owner = next.account.address;
+  await plain.write.mint([owner, 1n]);
+  await plain.write.approve([wrapper.address, 1n], as(next));
+  await assert.rejects(wrapper.write.wrap([owner, 1n], as(next)), /ERC7984TotalSupplyOverflow/);
+  assert.equal(await plain.read.balanceOf([owner]), 1n);
+  assert.equal(await plain.read.allowance([owner, wrapper.address]), 1n);
+  assert.equal(await wrapper.read.inferredTotalSupply(), capacity);
+});
+
+test('funding rehearsal: revocation, interrupted retry and independent exact approvals', async () => {
+  const { viem, users, as, read } = await setup('SavingsVault');
+  const [saver, second] = users;
+  const owner = saver.account.address;
+  const other = second.account.address;
+  const plain = await viem.deployContract('LocalDollar');
+  const wrapper = await viem.deployContract('LocalWrapper', [plain.address]);
+  const amount = 12_000_001n;
+  const approve = (n: bigint) => plain.write.approve([wrapper.address, n], as(saver));
+  const wrap = () => wrapper.write.wrap([owner, amount], as(saver));
+  const balance = async () => read(await wrapper.read.confidentialBalanceOf([owner]));
+  await plain.write.mint([owner, 2n * amount]);
+  await plain.write.mint([other, amount]);
+  await approve(amount);
+  await approve(0n);
+  await assert.rejects(wrap(), /ERC20InsufficientAllowance/);
+  await approve(amount);
+  await assert.rejects(wrapper.write.wrap([other, amount], as(second)), /ERC20InsufficientAllowance/);
+  assert.equal(await plain.read.balanceOf([other]), amount);
+  await wrap();
+  assert.equal(await balance(), amount);
+  assert.equal(await plain.read.allowance([owner, wrapper.address]), 0n);
+  await assert.rejects(wrap(), /ERC20InsufficientAllowance/);
+  assert.equal(await plain.read.balanceOf([owner]), amount);
+  assert.equal(await balance(), amount);
+  await approve(amount);
+  await wrap();
+  assert.equal(await balance(), 2n * amount);
+  assert.equal(await plain.read.balanceOf([wrapper.address]), 2n * amount);
+  assert.equal(await plain.read.allowance([owner, wrapper.address]), 0n);
+});
+
+test('local wrapper: exact approval, confidential term, maturity, request and one collection', async () => {
+  const { viem, users, as, enc, read, skip } = await setup('SavingsVault');
+  const saver = users[0];
+  const owner = saver.account.address;
+  const plain = await viem.deployContract('LocalDollar');
+  const token = await viem.deployContract('LocalWrapper', [plain.address]);
+  const vault = await viem.deployContract('SavingsVault', [
+    token.address, users.slice(2, 11).map((u: typeof saver) => u.account.address),
+    [T.round, T.cooling, T.stuck, T.ttl, T.lend], T.round, T.cooling,
+  ]);
+  const amount = 50_123_456n;
+  const wrapped = async () => read(await token.read.confidentialBalanceOf([owner]));
+  assert.equal(await token.read.rate(), 1n);
+  assert.equal(await token.read.decimals(), 6);
+  await plain.write.mint([owner, amount]);
+  const wrap = () => token.write.wrap([owner, amount], as(saver));
+  await plain.write.approve([token.address, amount - 1n], as(saver));
+  await assert.rejects(wrap(), /ERC20InsufficientAllowance/);
+  assert.equal(await plain.read.balanceOf([owner]), amount);
+  await plain.write.approve([token.address, amount], as(saver));
+  await wrap();
+  assert.equal(await plain.read.allowance([owner, token.address]), 0n);
+  assert.equal(await plain.read.balanceOf([owner]), 0n);
+  assert.equal(await plain.read.balanceOf([token.address]), amount);
+  assert.equal(await wrapped(), amount);
+  const data = encodeAbiParameters(parseAbiParameters('bytes4, uint16'), ['0x4c4f434b', 1]);
+  const deposit = await enc(token.address, saver, amount);
+  await token.write.confidentialTransferAndCall([vault.address, ...deposit, data], as(saver));
+  assert.equal(await wrapped(), 0n);
+  assert.equal(await read((await vault.read.terms([owner]))[0]), amount);
+  await skip(86400);
+  await vault.write.releaseTerm(as(saver));
+  await vault.write.close();
+  await vault.write.compute();
+  await vault.write.request(await enc(vault.address, saver, amount), as(saver));
+  await skip(T.round);
+  await vault.write.close();
+  await vault.write.compute();
+  await skip(T.cooling);
+  await vault.write.settle([2n, owner]);
+  await vault.write.withdraw(as(saver));
+  await vault.write.withdraw(as(saver));
+  assert.equal(await wrapped(), amount - amount / 256n);
+  assert.equal(await read(await vault.read.owedTo([owner])), 0n);
+});

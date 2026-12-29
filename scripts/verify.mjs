@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
-import { verifySite } from './site.mjs'
+
 
 const root = resolve(import.meta.dirname, '..')
 const contracts = join(root, 'contracts-reference')
@@ -43,16 +43,11 @@ const expected = json(join(contracts, 'results/worked-example.json'))
 // Execution gas varies. Compare every financial field independently of the cost report.
 for (const field of ['before', 'after', 'end', 'j', 'rows']) assert.deepEqual(example[field], expected[field])
 for (const seed of [1, 2]) assert.ok(json(join(output, 'random-' + seed + '.json')).checks > 0)
-for (const name of ['SavingsVault', 'VaultCouncil']) {
+for (const name of ['SavingsVault', 'VaultCouncil', 'GoalVault', 'ReserveCheck']) {
   const artifact = json(join(contracts, 'artifacts/contracts', name + '.sol', name + '.json'))
   const bytes = (artifact.deployedBytecode.length - 2) / 2
   assert.ok(bytes > 0 && bytes <= 24576, name + ' runtime size')
   console.log(name, 'runtime bytes', bytes)
 }
-run('web types', web, 'node_modules/typescript/bin/tsc', '--noEmit')
-run('production build', web, 'node_modules/vite/bin/vite.js', 'build')
-verifySite(root)
-const tests = readdirSync(join(web, 'tests')).filter(n => n.endsWith('.test.mjs')).sort()
-assert.ok(tests.includes('controls.test.mjs') && tests.includes('parity.test.mjs'))
-run('browser and accounting tests', web, '--test', '--test-concurrency=1', ...tests.map(t => 'tests/' + t))
+run('web verification', root, 'scripts/verify-web.mjs')
 console.log('Local verification complete. No publication. Measurements:', basename(output))

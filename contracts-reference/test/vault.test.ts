@@ -5,8 +5,8 @@ import { setup, usd, T } from './helpers.js';
 
 const pause = (v: boolean) => encodeAbiParameters([{ type: 'bool' }], [v]);
 
-async function pilot() {
-  const s = await setup('SavingsVault');
+async function pilot(cls = 'SavingsVault') {
+  const s = await setup(cls);
   const { viem, users, q, as } = s;
   const council = await viem.getContractAt('VaultCouncil', await q.read.council());
   const [a, b, admin, other, third, operator, backup, spare, guardian, witness, reserve, replacement] = users;
@@ -210,7 +210,7 @@ test('read-only verifier pins code, signers, chain and time, and rejects inconsi
   });
   // Local fixtures only. Live pins must be independently reviewed.
   const review = {
-    chainId: 31337 as const,
+    chainId: 31337 as const, deployer: s.admin.account.address,
     vault: await pin(q.address), council: await pin(council.address), token: await pin(token.address),
     members: s.users.slice(2, 11).map((w: {account: {address: `0x${string}`}}) => w.account.address),
     rotationDelay: T.round, window: T.cooling,
@@ -219,6 +219,16 @@ test('read-only verifier pins code, signers, chain and time, and rejects inconsi
   const snapshot = await verifyVault(pub, review);
   assert.equal(snapshot.requestsOpen, true);
   assert.equal(snapshot.depositsPaused, false);
+  await assert.rejects(verifyVault(pub, { ...review, deployer: review.members[0] }), /address separation/);
+  for (const role of ['OPERATOR_ROLE', 'GUARDIAN_ROLE']) {
+    const id = await q.read[role]();
+    const extra = { ...pub, readContract: async (args: any) =>
+      args.functionName === 'hasRole' && args.args[0] === id && args.args[1] === review.members[0]
+        ? true : pub.readContract(args) };
+    await assert.rejects(verifyVault(extra, review), /unexpected/);
+  }
+  const invalid = { ...pub, getBlock: async () => ({ number: 1n, timestamp: 1n, hash: zeroHash }) };
+  await assert.rejects(verifyVault(invalid, review), /Unverified vault: block/);
   await assert.rejects(verifyVault(pub, { ...review, chainId: 97 }), /RPC chain/);
   await assert.rejects(verifyVault(pub, { ...review, vault: {...review.vault, runtimeHash: review.token.runtimeHash} }), /runtime hash/);
   await assert.rejects(verifyVault(pub, { ...review, members: [...review.members].reverse() }), /signer set/);
@@ -230,4 +240,192 @@ test('read-only verifier pins code, signers, chain and time, and rejects inconsi
   await assert.rejects(verifyVault(changed, review), /block or chain changed/);
   await s.skip(T.round);
   assert.equal((await verifyVault(pub, review)).requestsOpen, false);
+});
+
+test('deployment rehearsal matches mined creation data and separates all control addresses', async () => {
+  const { planVault } = await import('../ops/plan-vault.js');
+  const { default: artifact } = await import('../artifacts/contracts/SavingsVault.sol/SavingsVault.json', { with: { type: 'json' } });
+  const { pub, token, q, council, users, admin } = await pilot();
+  const block = await pub.getBlock({ blockTag: 'latest', includeTransactions: true });
+  const tx = block.transactions.find((item: {to: string | null}) => item.to === null);
+  assert.ok(tx, 'expected local vault creation');
+  const input = {
+    chainId: 31337 as const, deployer: admin.account.address, nonce: BigInt(tx.nonce),
+    token: { address: token.address, runtimeHash: keccak256(await pub.getCode({ address: token.address })) },
+    members: users.slice(2, 11).map((w: {account: {address: `0x${string}`}}) => w.account.address),
+    times: [T.round, T.cooling, T.stuck, T.ttl, T.lend], rotationDelay: T.round, window: T.cooling,
+    creationHash: keccak256(artifact.bytecode as `0x${string}`),
+  };
+  const plan = planVault(input);
+  assert.equal(plan.vault.toLowerCase(), q.address.toLowerCase());
+  assert.equal(plan.council.toLowerCase(), council.address.toLowerCase());
+  assert.equal(plan.initHash, keccak256(tx.input));
+  assert.equal(plan.submissionEnabled, false);
+  assert.notEqual(planVault({...input, nonce: input.nonce + 1n}).vault, plan.vault);
+  assert.notEqual(planVault({...input, members: [...input.members].reverse()}).initHash, plan.initHash);
+  for (const address of [zeroAddress, plan.vault, plan.council, token.address, input.deployer, input.members[1]])
+    assert.throws(() => planVault({...input, members: [address, ...input.members.slice(1)]}), /addresses/);
+  for (const n of [0, -1, 0.5, 2 ** 48, NaN])
+    assert.throws(() => planVault({...input, window: n}), /timers/);
+  assert.throws(() => planVault({...input, times: []}), /timers/);
+  assert.throws(() => planVault({...input, nonce: -1n}), /nonce/);
+  assert.throws(() => planVault({...input, creationHash: zeroHash}), /creation code/);
+  assert.throws(() => planVault({...input, chainId: 97}), /test token/);
+});
+
+const lockData = (days: number) => encodeAbiParameters(parseAbiParameters('bytes4, uint16'), ['0x4c4f434b', days]);
+
+async function lockSample(s: Awaited<ReturnType<typeof pilot>>, who: any, amount: bigint, data: string) {
+  await s.token.write.mint([who.account.address, amount]);
+  const [handle, proof] = await s.enc(s.token.address, who, amount);
+  return s.done('lock', await s.token.write.confidentialTransferAndCall(
+    [s.q.address, handle, proof, data], s.as(who)));
+}
+
+test('term: exact 90-day boundary, no early credit, unrelated deposits and one release', async () => {
+  const s = await pilot('ReserveHarness');
+  const { q, a, b, pub, as, clock } = s;
+  const receipt = await lockSample(s, a, usd(50), lockData(90));
+  const start = (await pub.getBlock({ blockNumber: receipt.blockNumber })).timestamp;
+  const [principal, end] = await q.read.terms([a.account.address]);
+  assert.equal(BigInt(end), start + 90n * 86400n);
+  assert.equal(await s.read(principal), usd(50));
+  assert.equal((await s.ledgers()).cash, 0n);
+  assert.deepEqual(await s.check(), [true, true]);
+  await s.deposit(a, usd(10));
+  await s.request(a, usd(100));
+  assert.equal(await s.read(await q.read.requestOf([1n, a.account.address])), usd(10));
+  await s.round(1n);
+  await s.skip(T.cooling);
+  await s.settle(1n, a);
+  await s.withdraw(a);
+  assert.equal(await s.wallet(a.account.address), usd(10) - usd(10) / 256n);
+  const before = await s.ledgers();
+  await clock.setNextBlockTimestamp({ timestamp: BigInt(end) - 1n });
+  await clock.mine({ blocks: 1 });
+  await assert.rejects(q.simulate.releaseTerm(as(a)), /TermUnavailable/);
+  assert.equal(await s.bal(a), 0n);
+  await clock.setNextBlockTimestamp({ timestamp: BigInt(end) });
+  const released = await s.done('release', await q.write.releaseTerm(as(a)));
+  assert.equal((await pub.getBlock({ blockNumber: released.blockNumber })).timestamp, BigInt(end));
+  assert.equal(await s.bal(a), usd(50));
+  assert.equal((await s.ledgers()).cash, before.cash + usd(50));
+  assert.equal((await s.ledgers()).room, before.room);
+  assert.equal(await s.owed(a), 0n);
+  assert.equal((await q.read.terms([a.account.address]))[1], 0);
+  await assert.rejects(q.write.releaseTerm(as(a)), /TermUnavailable/);
+  await assert.rejects(q.write.releaseTerm(as(b)), /TermUnavailable/);
+  assert.deepEqual(await s.health(), [true, true]);
+});
+
+test('term: reject malformed and repeated instructions, independent maturities, delayed release', async () => {
+  const s = await pilot('ReserveHarness');
+  const { a, b, q, as } = s;
+  for (const data of ['0x01', lockData(0), lockData(366), lockData(5).replace('4c4f434b', '00000000')])
+    await assert.rejects(lockSample(s, a, usd(1), data));
+  await lockSample(s, a, usd(12), lockData(365));
+  const first = await q.read.terms([a.account.address]);
+  await assert.rejects(lockSample(s, a, usd(4), lockData(1)));
+  assert.deepEqual(await q.read.terms([a.account.address]), first);
+  await lockSample(s, b, usd(7), lockData(1));
+  await s.skip(2 * 86400);
+  await q.write.releaseTerm(as(b));
+  assert.equal(await s.bal(b), usd(7));
+  await assert.rejects(q.write.releaseTerm(as(a)), /TermUnavailable/);
+  assert.equal((await s.ledgers()).cash, usd(7));
+  await lockSample(s, b, usd(2), lockData(1));
+  await s.skip(366 * 86400);
+  await q.write.releaseTerm(as(a));
+  await q.write.releaseTerm(as(b));
+  assert.equal(await s.bal(a), usd(12));
+  assert.equal(await s.bal(b), usd(9));
+  assert.deepEqual(await s.health(), [true, true]);
+});
+
+test('term: deposit pause permits maturity and normal collection only, including a pending round', async () => {
+  const s = await pilot();
+  const { a, b, q, as, council, backup } = s;
+  await s.deposit(a, usd(5));
+  await s.request(a, usd(5));
+  await lockSample(s, a, usd(50), lockData(1));
+  await s.round(1n);
+  const id = await s.proposal(true);
+  await council.write.approve([id, keccak256(pause(true))], as(backup));
+  await council.write.execute([id, pause(true)]);
+  await assert.rejects(lockSample(s, b, usd(1), lockData(1)));
+  await s.skip(86400);
+  await assert.rejects(q.write.releaseTerm(as(b)), /TermUnavailable/);
+  await q.write.releaseTerm(as(a));
+  await assert.rejects(s.withdraw(a), /NothingToDo/);
+  assert.equal(await s.bal(a), usd(50));
+  await s.settle(1n, a);
+  await s.round(2n);
+  await s.request(a, usd(50));
+  await s.round(3n);
+  await s.skip(T.cooling);
+  await s.settle(3n, a);
+  await s.withdraw(a);
+  await s.withdraw(a);
+  assert.equal(await s.wallet(a.account.address), usd(55) - usd(5) / 256n - usd(50) / 256n);
+  assert.equal(await s.bal(a), 0n);
+  assert.equal(await s.owed(a), 0n);
+  assert.deepEqual(await s.health(), [true, true]);
+});
+
+test('term: above-cap transfer returns to sender and cannot mint a maturity credit', async () => {
+  const s = await pilot();
+  const { a, q, as } = s;
+  const above = (await q.read.CAP()) + 1n;
+  await lockSample(s, a, above, lockData(1));
+  assert.equal(await s.wallet(a.account.address), above);
+  assert.equal(await s.read((await q.read.terms([a.account.address]))[0]), 0n);
+  await s.skip(86400);
+  await q.write.releaseTerm(as(a));
+  assert.equal(await s.bal(a), 0n);
+  assert.deepEqual(await s.health(), [true, true]);
+});
+
+const retryData = (days: number, previous: bigint) => encodeAbiParameters(
+  parseAbiParameters('bytes4, uint16, uint256'), ['0x52455452', days, previous]);
+
+test('term retry: refunded year-long attempt can be retried immediately without duplicate credit', async () => {
+  const s = await pilot();
+  const { a, b, q, as } = s;
+  const above = (await q.read.CAP()) + 1n;
+  await lockSample(s, a, above, lockData(365));
+  await lockSample(s, a, usd(7), retryData(1, 1n));
+  assert.equal(await s.wallet(a.account.address), above);
+  assert.equal(await s.read((await q.read.terms([a.account.address]))[0]), usd(7));
+  await assert.rejects(lockSample(s, a, usd(1), retryData(1, 1n)), /InvalidTerm/);
+  await assert.rejects(q.write.releaseEarlierTerm([1n], as(a)), /TermUnavailable/);
+  await s.skip(86400);
+  await q.write.releaseTerm(as(a));
+  assert.equal(await s.bal(a), usd(7));
+  await s.skip(365 * 86400);
+  await assert.rejects(q.write.releaseEarlierTerm([1n], as(b)), /TermUnavailable/);
+  await q.write.releaseEarlierTerm([1n], as(a));
+  await assert.rejects(q.write.releaseEarlierTerm([1n], as(a)), /TermUnavailable/);
+  assert.equal(await s.bal(a), usd(7));
+  assert.deepEqual(await s.health(), [true, true]);
+});
+
+test('term retry: shorter attempts refund without replacing, shortening or extending funded principal', async () => {
+  const s = await pilot();
+  const { a, q, as } = s;
+  await lockSample(s, a, usd(50), lockData(365));
+  const original = await q.read.terms([a.account.address]);
+  for (const id of [1n, 2n, 3n]) await lockSample(s, a, usd(2), retryData(1, id));
+  assert.deepEqual(await q.read.earlierTerms([a.account.address, 1n]), original);
+  assert.equal(await s.wallet(a.account.address), usd(6));
+  await s.skip(86400);
+  await q.write.releaseTerm(as(a));
+  await assert.rejects(q.write.releaseEarlierTerm([1n], as(a)), /TermUnavailable/);
+  assert.equal(await s.bal(a), 0n);
+  await lockSample(s, a, usd(4), lockData(1));
+  assert.equal(await s.wallet(a.account.address), usd(10));
+  await s.skip(365 * 86400);
+  await q.write.releaseEarlierTerm([1n], as(a));
+  assert.equal(await s.bal(a), usd(50));
+  await assert.rejects(q.write.releaseEarlierTerm([1n], as(a)), /TermUnavailable/);
+  assert.deepEqual(await s.health(), [true, true]);
 });

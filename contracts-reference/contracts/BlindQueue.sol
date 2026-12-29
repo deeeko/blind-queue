@@ -125,10 +125,10 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
     // ------------------------------------------------------------------ money in
     /// @dev Called by the token after a transfer. Returning an encrypted `false` makes the token send it back.
     function onConfidentialTransferReceived(
-        address,
+        address operator,
         address from,
         euint64 amount,
-        bytes calldata
+        bytes calldata data
     ) external nonReentrant returns (ebool ok) {
         if (msg.sender != address(token)) revert NotToken();
         if (from == adapter) {
@@ -139,27 +139,38 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
             emit Repaid();
         } else {
             if (depositsPaused) revert Paused();
-            ok = FHE.le(amount, _room); // no overflow: _room never exceeds CAP
+            ok = _acceptDeposit(from, amount, data);
             euint64 accepted = FHE.select(ok, amount, FHE.asEuint64(0));
             _room = _keep(FHE.sub(_room, accepted));
-            _cash = _keep(FHE.add(_cash, accepted));
-            _credit(from, accepted);
-            emit Deposited(from);
+            _recordDeposit(operator, from, accepted, data);
         }
         FHE.allowTransient(ok, msg.sender);
+    }
+
+    function _acceptDeposit(address, euint64 amount, bytes calldata) internal virtual returns (ebool) {
+        return FHE.le(amount, _room);
+    }
+
+    function _recordDeposit(address, address from, euint64 accepted, bytes calldata) internal virtual {
+        _cash = _keep(FHE.add(_cash, accepted));
+        _credit(from, accepted);
+        emit Deposited(from);
     }
 
     // ------------------------------------------------------------------ the queue
     /// @notice File a hidden withdrawal request. Asking for more than you hold is cut to what you hold.
     function request(externalEuint64 encryptedAmount, bytes calldata inputProof) external nonReentrant {
+        _request(bytes32(0), encryptedAmount, inputProof);
+    }
+
+    function _request(bytes32 source, externalEuint64 encryptedAmount, bytes calldata inputProof) internal {
         uint256 id = currentRound;
         Round storage rd = rounds[id];
         if (rd.phase != Phase.Open || block.timestamp >= rd.closesAt) revert WrongPhase();
 
         _checkRequestInput(encryptedAmount, inputProof);
         euint64 asked = FHE.fromExternal(encryptedAmount, inputProof);
-        euint64 r = FHE.min(asked, _balances[msg.sender]);
-        _balances[msg.sender] = _share(FHE.sub(_balances[msg.sender], r), msg.sender);
+        euint64 r = _reserve(id, source, asked);
         _requests[id][msg.sender] = _share(FHE.add(_requests[id][msg.sender], r), msg.sender);
         rd.total = _keep(FHE.add(rd.total, r));
 
@@ -168,6 +179,15 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
             rd.requestCount++;
         }
         emit Requested(id, msg.sender);
+    }
+
+    function _reserve(uint256, bytes32, euint64 asked) internal virtual returns (euint64 r) {
+        r = FHE.min(asked, _balances[msg.sender]);
+        _balances[msg.sender] = _share(FHE.sub(_balances[msg.sender], r), msg.sender);
+    }
+
+    function _restore(uint256, address user, euint64 amount) internal virtual {
+        _credit(user, amount);
     }
 
     /// @notice Anyone can close a round once its time is up.
@@ -227,13 +247,13 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
         euint64 r = _requests[id][user];
 
         if (rd.phase == Phase.Void) {
-            _credit(user, r); // the round never happened: everything goes back
+            _restore(id, user, r); // the round never happened: everything goes back
         } else {
             if (rd.phase != Phase.Computed) revert WrongPhase();
             if (block.timestamp < rd.payableAt) revert TooEarly();
             euint64 p = FHE.shr(FHE.mul(r, FHE.asEuint64(rd.share)), M); // floor(r*j/J)
             euint64 fee = FHE.shr(p, FEE_SHIFT);
-            _credit(user, FHE.sub(r, p));
+            _restore(id, user, FHE.sub(r, p));
             _owed[user] = _share(FHE.add(_owed[user], FHE.sub(p, fee)), user);
             _escrow = _keep(FHE.sub(_escrow, fee));
             _cash = _keep(FHE.add(_cash, fee));
@@ -337,8 +357,12 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
     // ------------------------------------------------------------------ honesty and sharing
     /// @notice Two yes/no answers, made public: does the contract hold the tokens it says it holds,
     ///         and do cash + promised + lent cover everything savers are owed? It cannot show that loans return.
+    function _held() internal virtual returns (euint64) {
+        return FHE.add(_cash, _escrow);
+    }
+
     function checkHealth() external returns (ebool tokensHeld, ebool claimsBacked) {
-        euint64 held = FHE.add(_cash, _escrow);
+        euint64 held = _held();
         tokensHeld = FHE.le(held, token.confidentialBalanceOf(address(this)));
         claimsBacked = FHE.le(FHE.sub(FHE.asEuint64(CAP), _room), FHE.add(held, _lent));
         FHE.makePubliclyDecryptable(tokensHeld);
@@ -388,7 +412,7 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
         emit RoundOpened(id, rounds[id].closesAt);
     }
 
-    function _credit(address user, euint64 amount) private {
+    function _credit(address user, euint64 amount) internal {
         _balances[user] = _share(FHE.add(_balances[user], amount), user);
     }
 
@@ -397,7 +421,7 @@ contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTrans
         return v;
     }
 
-    function _share(euint64 v, address user) private returns (euint64) {
+    function _share(euint64 v, address user) internal returns (euint64) {
         FHE.allowThis(v);
         FHE.allow(v, user);
         return v;

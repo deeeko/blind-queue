@@ -105,7 +105,7 @@ export function Demo({ connect, network }: { connect: (mode: SamplePool) => void
       <Panel className="rush-stage">
         <div className="rush-head">
           <div>
-            <h2>Does arriving first matter?</h2>
+            <h2>Does arriving first matter?</h2><p>Technical example only. This loan scenario is separate from the personal savings vault, which does not lend.</p>
             <p>700 requested · {mode === 'vault' ? '1,000' : String(available / 1000000n)} available · 4 requests</p>
           </div>
           <Button primary onClick={() => {
@@ -170,17 +170,17 @@ export function Demo({ connect, network }: { connect: (mode: SamplePool) => void
         </div>
         <section className="rush-checks">
           <h2>Now try to cheat</h2>
-          <p>Run a separate example with Amara’s 100. Your sample wallet stays untouched.</p>
+          <p>Run a separate example with Amara’s 100. No funds move.</p>
           <div className="rush-controls">
             {checks.map((title,i) => <button key={title} aria-pressed={answer === i} onClick={() => choose(i)}>{title}</button>)}
           </div>
           <div role="status">{answer >= 0 && <p className="rush-message">{check(answer, available)}</p>}</div>
         </section>
         <div className="choices">
-          <Button primary onClick={() => connect(modeFor(available))}>Try the saver journey<Icon name="arrow" /></Button>
+          <Button primary onClick={() => connect(modeFor(available))}>{import.meta.env.MODE === 'simulation' ? 'Try the saver journey' : 'Open dashboard'}<Icon name="arrow" /></Button>
           <Button onClick={network}>On-chain checks</Button>
         </div>
-        <p className="rush-note">This comparison never changes an existing wallet. Only sample deposits and withdrawals are available.</p>
+        <p className="rush-note">This comparison uses illustrative amounts. It never changes a wallet.</p>
       </>}
     </div>
   )

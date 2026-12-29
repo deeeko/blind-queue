@@ -7,10 +7,13 @@
     "joined": "node preview.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4174 --strictPort",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node ../scripts/verify-web.mjs"
   },
   "dependencies": {
     "@fhevm/sdk": "0.14.10",
+    "@walletconnect/sign-client": "2.26.2",
+    "mipd": "0.0.7",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "viem": "2.58.15"

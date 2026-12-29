@@ -1162,6 +1162,7 @@ function App() {
           <SavingsBoard
             key={account + String(visible) + String(connected) + String(calculator)}
             calculator={calculator}
+            calculatorReturn="Dashboard"
             pool={connected && !calculator ? pool : null}
             plan={connected && visible && !calculator ? plan : null}
             visible={visible}

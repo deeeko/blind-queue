@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { formatAmount, parseAmount } from './amount'
+import {network, explorer} from './network'
+import { formatAmount, parseAmount, sampleBnb } from './amount'
 import { historyTotals, depositTerm, type PoolSource } from './pool'
 import { limit, progress, type Plan } from './savings'
 import { Meter } from './Savings.tsx'
@@ -33,13 +34,27 @@ const options = {
 const units = (n: bigint) => formatAmount(n, n % 10000n !== 0n)
 const duration = (days: number) => days + (days === 1 ? ' day' : ' days')
 
-function PriceCheck({ start, total }: { start: bigint; total: bigint }) {
-  const [cents, changePrice] = useState(95)
+function ManualPrice({value}: {value: bigint}) {
+  const [manual, edit] = useState('')
+  const price = parseAmount(manual)
+  return <>
+    <label>Assumed USD price of 1 BNB
+      <input inputMode="decimal" autoComplete="off" maxLength={21} value={manual}
+        aria-invalid={!!manual && !price} onChange={e=>edit(e.target.value)} />
+    </label>
+    {price ? <div role="status">Sample equivalent · {sampleBnb(value,price)} BNB</div> :
+      <p>Enter a positive BNB price with up to six decimal places.</p>}
+  </>
+}
+
+function PriceCheck({ start, total, calculator }: { start: bigint; total: bigint; calculator: boolean }) {
+  const [cents, changePrice] = useState(calculator ? 100 : 95)
+  const [bnb, selectBnb] = useState(false)
   const scenario = priceScenario(start, total, cents)
   return (
-    <details className="price-check">
+    <details className="price-check" onToggle={e=>{if (!e.currentTarget.open) selectBnb(false)}}>
       <summary>
-        What if the price changes? <Icon name="down" />
+        {calculator ? 'Compare USD / BNB' : 'What if the price changes?'} <Icon name="down" />
       </summary>
       <p>
         Assume each token starts at $1.00. Try a sample price before fees or
@@ -58,7 +73,15 @@ function PriceCheck({ start, total }: { start: bigint; total: bigint }) {
           ))}
         </select>
       </label>
-      {scenario && (
+      {calculator && <>
+        <div className="rate-examples" role="group" aria-label="Sample currency">
+          <button type="button" aria-pressed={!bnb} onClick={() => selectBnb(false)}>USD</button>
+          <button type="button" aria-pressed={bnb} onClick={() => selectBnb(true)}>BNB</button>
+        </div>
+        <p>Manual estimate only. No exchange or live prices.</p>
+      </>}
+      {scenario && bnb && <ManualPrice value={scenario.value} />}
+      {scenario && !bnb && (
         <div role="status">
           Sample value · ${units(scenario.value)} USD
           <p>
@@ -81,6 +104,7 @@ function PriceCheck({ start, total }: { start: bigint; total: bigint }) {
 
 export function SavingsBoard({
   calculator = false,
+  calculatorReturn = 'Savings',
   pool,
   plan,
   visible,
@@ -91,6 +115,7 @@ export function SavingsBoard({
   go,
 }: {
   calculator?: boolean
+  calculatorReturn?: 'Dashboard' | 'Savings'
   pool: PoolSource | null
   plan: Plan | null
   visible: boolean
@@ -161,6 +186,16 @@ export function SavingsBoard({
           </h2>
           {toggle}
         </div>
+        {calculator && <details className="price-check funding-guide">
+          <summary>What can I save? <Icon name="down" /></summary>
+          <p>BSC Testnet only. Keep USDCMock for savings and tBNB for fees. Deposits are closed. Do not buy or send real USDC, USDT or BNB.</p>
+          <p>The planned route uses <a href={explorer('address', network.plain)!} target="_blank" rel="noreferrer">USDCMock</a> in your wallet.
+            Wrapping it creates <a href={explorer('address', network.token)!} target="_blank" rel="noreferrer">cUSDCMock</a> at one unit per token.
+            Both are test tokens with no cash value.</p>
+          <p>Wrapping can reveal the public amount. It does not stake funds, earn interest or exchange BNB for dollars.
+            Never send assets directly to a contract.</p>
+          <button className="earn-shortcut" onClick={()=>go('On-chain checks')}>Check token contracts <Icon name="arrow" /></button>
+        </details>}
         {!calculator && !review && (
           <div className="planner-goal">
             <button onClick={() => go('Savings goal')}>
@@ -283,12 +318,12 @@ export function SavingsBoard({
             )}
             <div className="plan-grid">
               <div className="plan-step">
-                <strong>{options[kind][0]}</strong>
-                <p>{options[kind][1]}</p>
+                {calculator ? <p>Explore a possible return. This calculator cannot save, swap or invest your money.</p> :
+                  <><strong>{options[kind][0]}</strong><p>{options[kind][1]}</p></>}
                 {!review ? (
                   <>
                     <label>
-                      Amount in test dollars
+                      Amount in {calculator ? "USDCMock" : "test dollars"}
                       <input
                         autoComplete="off"
                         inputMode="decimal"
@@ -316,7 +351,7 @@ export function SavingsBoard({
                     {kind !== 'Save' && (
                       <div className="term-fields">
                         <label>
-                          Days to lock
+                          {calculator ? 'Days' : 'Days to lock'}
                           <input
                             autoComplete="off"
                             inputMode="numeric"
@@ -362,7 +397,7 @@ export function SavingsBoard({
                     )}
                   </>
                 ) : (
-                  pool &&
+                  import.meta.env.MODE === 'simulation' && pool &&
                   amount && (
                     <>
                       <p>
@@ -406,7 +441,7 @@ export function SavingsBoard({
                   )
                 )}
                 <p className="currency-note">
-                  Test dollars model a stablecoin. A real token can fall below
+                  {calculator ? 'USDCMock models a stablecoin.' : 'Test dollars model a stablecoin.'} A real token can fall below
                   $1. Encryption cannot prevent losses.{' '}
                   <a
                     href="/risks.html#currency"
@@ -432,10 +467,11 @@ export function SavingsBoard({
                       <strong className="projection">
                         {units(result.total)}
                       </strong>
-                      <p>{kind === 'Earn' ? 'Estimated test dollars before fees' : 'Test dollars before withdrawal fees'}</p>
+                      <p>{kind === 'Earn' ? (calculator ? 'Estimated USDCMock before fees' : 'Estimated test dollars before fees') : 'Test dollars before withdrawal fees'}</p>
                       {kind === 'Earn' && (
                         <>
-                          <p><strong>No guaranteed return.</strong> This sample pays no interest. Only your original {units(amount)} test dollars can move to savings at maturity.</p>
+                          <p><strong>No guaranteed return.</strong> {calculator ? 'A negative rate models a loss.' :
+                            <>This sample pays no interest. Only your original {units(amount)} test dollars can move to savings at maturity.</>}</p>
                           <div className="projection-line" aria-hidden="true">
                             <span
                               style={{
@@ -492,15 +528,15 @@ export function SavingsBoard({
                   )}
                 </div>
                 {result && amount && (
-                  <PriceCheck start={amount} total={result.total} />
+                  <PriceCheck start={amount} total={result.total} calculator={calculator} />
                 )}
-                <p>
+                {!calculator && <p>
                   {kind === 'Save'
                     ? 'The payout depends on cash in the round.'
                     : 'Only the starting amount can move to savings. Withdrawals can be partial or zero.'}
-                </p>
-                {calculator ? (
-                  <Button onClick={() => go('Dashboard')}>Back to dashboard</Button>
+                </p>}
+                {import.meta.env.MODE !== 'simulation' || calculator ? (
+                  <Button onClick={() => go(calculator ? calculatorReturn : 'Dashboard')}>{calculator && calculatorReturn === 'Savings' ? 'Back to savings' : 'Back to dashboard'}</Button>
                 ) : !pool ? (
                   <>
                     <p>Starting a sample wallet clears these inputs.</p>
@@ -575,11 +611,11 @@ export function SavingsBoard({
         )}
         <div className="plan-foot">
           <Icon name="lock" />
-          <p>
+          {calculator ? <p>Calculations stay in this tab. Prices are your assumptions. Hiding the page clears your inputs.</p> : <p>
             The Zama design calculates shares on encrypted amounts. This sample
             uses unencrypted test dollars with no cash value. Hiding clears
             drafts. Refresh clears the sample.
-          </p>
+          </p>}
         </div>
       </Panel>
       {pool && (

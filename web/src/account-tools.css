@@ -1,0 +1,130 @@
+.workspace main :is(button,input,a,summary),
+.workspace main h1 { scroll-margin-block-start:calc(var(--bar) + 16px); }
+.workspace .account-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:18px;align-items:stretch}
+.workspace .account-card {padding:var(--pad);min-width:0;overflow-wrap:anywhere}
+.workspace .account-card p {margin:12px 0;line-height:1.5;color:var(--quiet)}
+.workspace .account-card .plan-links,.page-tools,.quick-tools,.account-line {
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px
+}
+.workspace .account-card .plan-links,.page-tools {margin-top:16px}
+.workspace .account-line {justify-content:space-between}
+.workspace .account-card button,.workspace .plan-toggle {white-space:normal;min-height:44px}
+.workspace .account-card .goal-editor {padding:0}
+.workspace .goal-editor input {width:100%;min-width:0}
+.workspace .plan-toggle,.workspace .quick-tools button {font-size:15px;gap:6px}
+.workspace .quick-tools {margin-top:6px;min-width:0;gap:0 18px}
+.workspace .quick-tools .earn-shortcut {margin:0}
+.workspace .quick-tools button {min-height:44px}
+.workspace .welcome .intro h2 {overflow-wrap:anywhere}
+.workspace .savings-overview dl,.workspace .round-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0}
+.workspace .savings-overview dl div,.workspace .round-steps div {display:grid;gap:6px;padding:12px 0;align-content:start;border-block:1px solid var(--line)}
+.workspace .savings-overview dd,.workspace .round-steps dd {margin:0;overflow-wrap:anywhere}
+.workspace .round-steps dt {color:var(--accent)}
+.workspace .savings-overview dl,.workspace .round-steps {padding:0}
+.workspace .savings-overview .plan-links {margin-top:12px}
+.workspace .savings-overview p {margin-top:8px}
+.workspace .account-card .price-check {margin-top:16px}
+.workspace .account-card .price-check button {margin:6px 12px 6px 0}
+.workspace .account-card .price-check summary {display:flex;align-items:center;justify-content:space-between}
+.workspace .account-card .price-check summary::after {content:'+';color:var(--accent)}
+.workspace .account-card .price-check[open] summary::after {content:'-'}
+.workspace .account-card summary .icon {display:none}
+.workspace .plan-help .saver-head {max-width:100%}
+.receipt-log {list-style:none;padding:0}
+.receipt-log li {display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.receipt-log time {font-size:14px;color:var(--quiet)}
+@media(max-width:850px) {
+  .workspace .savings-overview dl,.workspace .round-steps {grid-template-columns:minmax(0,1fr);gap:0;margin:10px 0}
+  .workspace .savings-overview dl div,.workspace .round-steps div {display:flex;justify-content:space-between;flex-wrap:wrap;border-top:0;gap:4px 12px}
+}
+@media(max-width:640px) {
+  .workspace .account-card {padding:18px}
+  .workspace .quick-tools {justify-content:space-between;gap:0 8px}
+  .workspace .quick-tools button {font-size:14px}
+  .workspace .account-grid {gap:12px}
+  .workspace .account-card p,.workspace .savings-overview p {font-size:15px}
+}
+@media(max-width:375px) {.workspace .quick-tools .icon {display:none}}
+.workspace .original-dashboard .vault-state {font-size:clamp(20px,2.3vw,32px);letter-spacing:normal}
+.workspace .original-dashboard .totals span {overflow-wrap:anywhere}
+.workspace .original-dashboard .goal-stack {gap:18px}
+.workspace .original-dashboard .goal-stack .earn-shortcut {margin:0}
+.workspace .page-tools {margin-block:18px}
+.workspace .original-dashboard .next p {overflow-wrap:anywhere}
+.workspace .original-dashboard .goal-stack > aside {align-self:stretch;min-width:0}
+.workspace .goal-editor .term-check {display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.45}
+.workspace .goal-editor .term-check input {width:20px;height:20px;flex:none}
+.workspace .plan-links button[aria-pressed=true],.workspace .goal-editor .choices button[aria-pressed=true] {background:var(--sheen);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);border-radius:14px;padding:10px 14px}
+.workspace .plan-links :is(label,select,button) {max-width:100%;overflow-wrap:anywhere}
+.workspace .plan-links select {background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px}
+.workspace .savings-home .goal-editor {background:none;border:0;box-shadow:none;padding:18px 0 0;margin-top:16px;border-top:1px solid var(--edge);border-radius:0}
+.savings-home .goal-editor form {max-width:660px}
+.savings-home .goal-editor .choices,.savings-home .goal-editor p {margin-top:14px}
+.savings-home .goal-editor .term-check {margin-block:20px}
+.savings-home .plan-intro .earn-shortcut {display:inline-flex;margin:0 0 0 6px;width:auto;font-size:inherit}
+.savings-home .plan-intro li:last-child {align-items:baseline}
+.savings-home:has(.goal-editor) .plan-intro {display:none}
+.savings-home .goal-picker {gap:12px;padding-block:18px}
+.workspace .goal-picker select,.workspace .deposit-board select {min-width:0;max-width:min(100%,22rem);font:inherit;font-weight:650;color:var(--text);background:var(--bg);border:1px solid var(--line);padding:10px 14px;border-radius:12px;min-height:44px}
+.workspace .goal-picker select {flex:1 1 130px}
+.workspace .goal-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;margin:22px 0;gap:16px}
+.goal-stats div+div {padding-left:18px;border-left:1px solid var(--edge)}
+.goal-stats dt,.goal-term,.pool-overview p {color:var(--quiet)}
+.goal-stats dd {margin:6px 0 0;font-weight:650;font-variant-numeric:tabular-nums}
+.goal-term,.goal-more summary {display:flex;gap:8px;align-items:center}
+.goal-term svg {flex:none}
+.goal-summary .plan-links {gap:10px 16px;margin-block:20px}
+.goal-more summary {cursor:pointer;min-height:44px}
+.goal-more[open] {flex-basis:100%}
+.goal-more button {margin-right:16px}
+.workspace .pool-overview {align-self:start;min-width:0}
+.pool-overview p,.pool-overview .goal-row {margin-top:12px;line-height:1.5}
+.pool-overview .goal-meter {margin:8px 0 16px}
+.pool-overview .price-check,.deposit-board .price-check {margin-block:18px}
+.deposit-board .form {min-width:0;overflow-wrap:anywhere}
+.deposit-board .plan-links {gap:12px;margin-bottom:18px}
+.deposit-board .form a {color:var(--accent);text-decoration:underline}
+.workspace .deposit-board .form .field {min-width:0}
+.workspace .deposit-board .form .field input {min-width:0}
+@media(max-width:680px){
+  .workspace .goal-stats {grid-template-columns:1fr;gap:0;margin:8px 0 16px}
+  .goal-stats div,.goal-stats div+div {display:flex;justify-content:space-between;gap:12px;border-left:none;border-bottom:1px solid var(--edge);padding:12px 0}
+  .goal-stats dd {margin:0;text-align:right}
+  .goal-stats dt {flex:none}
+  .savings-home .goal-picker {gap:8px}
+  .workspace .goal-picker select {flex-basis:90px;padding:8px}
+  .goal-summary .plan-links {gap:10px}
+  .savings-home .plan-intro .earn-shortcut {display:flex;margin:0}
+}
+.savings-home .planner-goal:not(.goal-picker) {border-bottom:0}
+.savings-home .planner-goal:not(.goal-picker)+.plan-intro {margin-top:0}
+.savings-home:has(.goal-editor) .plan-foot {display:none}
+.savings-home .goal-editor .term-check input {accent-color:var(--accent)}
+@media(min-width:1050px){
+  .savings-home .goal-editor form {max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;align-items:center}
+  .savings-home .goal-editor form > * {grid-column:1/-1}
+  .savings-home .goal-editor label[for=purpose] {grid-area:1/1}
+  .savings-home .goal-editor #purpose {grid-area:2/1}
+  .savings-home .goal-editor label[for=target] {grid-area:1/2}
+  .savings-home .goal-editor #target {grid-area:2/2}
+  .savings-home .goal-editor .cadence:first-of-type {grid-area:4/1;margin-top:0}
+  .savings-home .goal-editor label[for=pace] {grid-area:3/2}
+  .savings-home .goal-editor #pace {grid-area:4/2}
+  .savings-home .goal-editor .choices {max-width:480px}
+}
+.workspace .original-dashboard .amount .vault-state {font-variant-numeric:tabular-nums;font-size:clamp(24px,3.6vw,54px);line-height:1.15;overflow-wrap:anywhere}
+.workspace .original-dashboard .totals span:not(.mask) {font-size:clamp(14px,1.45vw,21px)}
+.workspace .deposit-board .goal-row {flex-wrap:wrap;gap:6px 12px}
+.workspace .deposit-board .pool-overview strong {overflow-wrap:anywhere}
+.workspace .deposit-board .pool-overview .goal-row {border-bottom:1px solid var(--edge)}
+.workspace .reserve-check {margin-block:18px;overflow-wrap:anywhere}
+.savings-home:has(.goal-editor) .reserve-check {display:none}
+.workspace .reserve-check p {margin:10px 0;color:var(--quiet);font-size:15px;line-height:1.5}
+.workspace .reserve-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin:18px 0}
+.workspace .reserve-fields label {min-width:0;font-size:15px;font-weight:650}
+.workspace .reserve-fields input {width:100%;min-width:0;margin-top:6px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;font-variant-numeric:tabular-nums}
+.workspace .reserve-fields small {display:block;color:var(--accent)}
+.workspace .reserve-result {padding:16px;border-radius:16px;background:var(--sheen);font-variant-numeric:tabular-nums}
+.workspace .reserve-result p:last-child {margin-bottom:0}
+.workspace .reserve-result>strong {color:var(--accent)}
+.workspace .reserve-check .plan-links button {min-height:44px;white-space:normal}

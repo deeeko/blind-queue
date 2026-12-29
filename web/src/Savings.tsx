@@ -26,7 +26,8 @@ export function GoalCard({
   balance,
   visible,
   open,
-}: Props & { open: () => void }) {
+  manual=false,
+}: Props & { open: () => void; manual?:boolean }) {
   const result = plan && visible ? progress(balance, plan) : null
   return (
     <Panel className="goal-card">
@@ -34,11 +35,11 @@ export function GoalCard({
         <Icon name="goal" />
         <h2>{plan && visible ? plan.label : 'Savings goal'}</h2>
       </div>
-      {result && plan ? (
+      {manual && plan && visible ? <p>Target · {units(plan.target)} USDCMock. No funds assigned.</p> : result && plan ? (
         <>
           <Meter percent={result.percent} />
           <p>
-            {units(balance)} of {units(plan.target)} test dollars
+            {manual && "Manual plan · "}{units(balance)} of {units(plan.target)} {manual ? "USDCMock" : "test dollars"}
           </p>
           <strong>
             {result.remaining === 0n
@@ -60,16 +61,20 @@ export function GoalCard({
     </Panel>
   )
 }
-function Editor({
+export function Editor({
   plan,
   balance,
   save,
   cancel,
+  planning = false,
+  options,
 }: {
   plan: Plan | null
   balance: bigint
   save: (p: Plan) => void
   cancel: () => void
+  planning?: boolean
+  options?:ReactNode
 }) {
   const [label, name] = useState(plan?.label ?? '')
   const [targetText, amount] = useState(plan ? units(plan.target) : '')
@@ -93,8 +98,8 @@ function Editor({
     <Panel className="goal-editor">
       <h2>{plan ? 'Edit your goal' : 'What are you saving for?'}</h2>
       <p>
-        Use sample details. Your plan stays in this tab and clears on refresh or
-        disconnect.
+        {planning ? 'Plan only. Refreshing, changing accounts or disconnecting clears your plan.' :
+          'Use sample details. Your plan stays in this tab and clears on refresh or disconnect.'}
       </p>
       <form
         noValidate
@@ -115,7 +120,7 @@ function Editor({
           onChange={(e) => name(e.target.value)}
           aria-invalid={attempted && invalidName}
         />
-        <label htmlFor="target">Target in test dollars</label>
+        <label htmlFor="target">Target in {planning ? "USDCMock" : "test dollars"}</label>
         <input
           id="target"
           inputMode="decimal"
@@ -140,7 +145,7 @@ function Editor({
             </button>
           ))}
         </div>
-        <label htmlFor="pace">Test dollars per {cadence}</label>
+        <label htmlFor="pace">{planning ? "USDCMock" : "Test dollars"} per {cadence}</label>
         <input
           id="pace"
           inputMode="decimal"
@@ -159,9 +164,10 @@ function Editor({
                 : result
                   ? result.periods
                     ? periods(result.periods, cadence)
-                    : 'Your current pool balance already covers this goal.'
+                    : planning ? 'Your manual progress covers this goal.' : 'Your current pool balance already covers this goal.'
                   : 'You choose when to deposit. No automatic payments.'}
         </p>
+        {options}
         <div className="choices">
           <Button type="submit" primary disabled={attempted && !valid}>
             {plan ? 'Save changes' : 'Create goal'}

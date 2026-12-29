@@ -1,0 +1,254 @@
+import {recordReceipt} from './activity-history'
+import {ReserveCheck} from './ReserveCheck'
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {GoalCard} from './Savings.tsx'
+import {PoolOverview,GoalPanel,WithdrawalPanel,ActivityPanel,type Goal} from './AccountTools'
+import {Profile} from './Profile'
+import { balanceSession, type Display } from './private-account'
+import { formatAmount } from './amount'
+import { Shell, type View } from './Shell'
+import { AmountField, Button, Panel, Icon } from './ui'
+import { InstalledWallets, useInstalledWallet } from './InstalledWallets'
+import {lazy, Suspense} from 'react'
+import './rush.css'
+import { Evidence, type Lookup } from './Evidence'
+import './savings-options.css'
+import vaults from 'virtual:vaults'
+import './style.css'
+import './dashboard.css'
+import './account-tools.css'
+
+const SavingsBoard=lazy(()=>import('./SavingsBoard').then(m=>({default:m.SavingsBoard})).catch(()=>({
+  default:()=> <Panel className="account-card"><p role="alert">Calculator unavailable. Refresh to try again.</p></Panel>
+})))
+const Demo=lazy(()=>import('./Demo').then(m=>({default:m.Demo})).catch(()=>({
+  default:()=> <Panel className="account-card"><p role="alert">Demo unavailable. Refresh to try again.</p></Panel>
+})))
+
+const routes = { Dashboard: '/app', Savings: '/savings', 'Watch the demo': '/demo',
+  Deposit:'/deposit', 'Ask to withdraw':'/request', 'Round & result':'/round/1', Activity:'/activity',
+  'Privacy & help': '/privacy', 'On-chain checks': '/network' } as const
+function current(): View {
+  if (location.pathname==='/withdraw'||location.pathname==='/round/1') return 'Ask to withdraw'
+  return (Object.keys(routes) as (keyof typeof routes)[]).find(k => routes[k] === location.pathname) ?? 'Dashboard'
+}
+
+const mask = (<span className="mask">
+        <span className="sr">Hidden</span>
+        <svg aria-hidden="true" viewBox="0 0 120 24">
+          {[0, 24, 48, 72, 96].map((x) => (
+            <path
+              key={x}
+              transform={'translate(' + x + ')'}
+              d="M12 1Q13 11 23 12Q13 13 12 23Q11 13 1 12Q11 11 12 1"
+              fill="currentColor"
+            />
+          ))}
+        </svg>
+      </span>
+)
+
+function TestnetDashboard() {
+  const [view, setView] = useState<View>(current)
+  const [calculator, plan] = useState(()=>location.search==='?view=calculator')
+  const session = useInstalledWallet()
+  const ready = session.status?.state === 'ready' ? session.status : undefined
+  const [numbers,setNumbers]=useState<Display<bigint>>('hidden')
+  const [reader]=useState(()=>balanceSession<bigint>(setNumbers))
+  const visible=typeof numbers==='bigint'
+  useEffect(()=>{reader.hide(); return reader.discard},[ready,view,reader])
+  const [revision, reset] = useState(0)
+  const [goals,setGoals]=useState<Goal[]>([])
+  const [selected,pick]=useState(0)
+  const goal=goals[selected]
+  function saveGoals(next:Goal[],index:number){setGoals(next);pick(index)}
+  const [alias,saveAlias]=useState('')
+  const [hidden,conceal]=useState(false)
+  const [items,historyItems]=useState<Lookup[]>([])
+  function record(item:Lookup) {
+    historyItems(old=>recordReceipt(old,item))
+  }
+  function clearPlan(){saveGoals([],0);saveAlias('');conceal(false);historyItems([])}
+  useEffect(()=>{
+    if (session.status?.state==='changed'||(!session.status && !session.choice)) clearPlan()
+  },[session.status,session.choice])
+  useEffect(()=>{
+    document.querySelector<HTMLElement>('main h1')?.focus({preventScroll:true})
+    window.scrollTo({top:0,behavior:'instant'})
+  },[view,calculator])
+  const cover = () => {reader.hide();reset(n => n + 1)}
+  function wallet() { cover(); session.show(true) }
+  function go(next: View, planning=false) {
+    const route = routes[next as keyof typeof routes] ?? routes.Dashboard
+    history.pushState(null, '', route + (planning ? '?view=calculator' : ''))
+    plan(planning)
+    setView(current())
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    const pop = () => { session.show(false); setView(current()); plan(location.search==='?view=calculator') }
+    const hide = () => { if (document.hidden) { cover();conceal(true);historyItems([]) } }
+    window.addEventListener('popstate', pop)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      window.removeEventListener('popstate', pop)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [])
+  const controls=<button className="plan-toggle" aria-pressed={!hidden} onClick={()=>{cover();conceal(!hidden)}}>
+    <Icon name={hidden?'eye':'lock'}/>{hidden?'Show plan':'Hide plan'}
+  </button>
+  const goalCard=<GoalPanel key={'goal-'+revision} goals={goals} selected={selected} pick={pick} save={saveGoals} go={go}/>
+  return <Shell testnet cover={cover} connected={!!ready} canCollect={false} mode="vault" account="A"
+    view={view} go={go} wallet={wallet}>
+    {session.status?.state==='changed' && <p role="status">Wallet changed. Reconnect to check the new account.</p>}
+    {view === 'Dashboard' && !ready ? <div className="welcome-grid">
+        <Panel className="account welcome">
+          <div className="intro">
+            <h2>
+              Start <span>saving.</span>
+            </h2>
+            <p>
+              Set a goal without a wallet, or connect to check your test funds.
+            </p>
+            <img className="vaults" src={vaults} alt="" />
+          </div>
+          <div className="choices">
+            <Button primary onClick={wallet}>
+              Connect wallet
+              <Icon name="arrow" />
+            </Button>
+            <Button onClick={()=>go('Savings')}>
+              <Icon name="goal" />
+              {goal?'My goals':'Plan savings'}
+            </Button>
+          </div>
+          <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Earn calculator <Icon name="arrow"/></button>
+        </Panel>
+      </div> : view === 'Dashboard' ? <>
+      <div className="grid original-dashboard">
+        <div>
+          <Panel className="account">
+            <div className="balance">
+              <img className="vaults" src={vaults} alt="" />
+              <Profile key={String(visible)+alias} alias={alias} save={saveAlias} visible={visible}/>
+              <h2>Wallet balance</h2>
+              <div className="amount" aria-live="polite">{visible?<span className="vault-state">{formatAmount(numbers,true)}</span>:mask}</div>
+              <p>USDCMock · Public balance</p>
+              <div className="reveal">
+                <button className="unlock" aria-pressed={visible} onClick={()=>{
+                  if (!ready) return wallet()
+                  if (visible || numbers==='loading') reader.hide()
+                  else reader.reveal(ready.publicBalance)
+                }}><Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':ready?'Show my numbers':'Choose wallet'}</button>
+              </div>
+              {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
+            </div>
+            <div className="totals">
+              <div><p>Private savings</p><span>{visible?'Vault unavailable':mask}</span></div>
+              <div><p>Locked</p><span>{visible?'Unavailable':mask}</span></div>
+              <div><p>Available to withdraw</p><span>{visible?'Unavailable':mask}</span></div>
+            </div>
+            <div className="next">
+              <strong>Your next step</strong>
+              <p>{!goal?'Choose a savings target and a weekly or monthly contribution.':numbers===0n?'Your wallet has no USDCMock. You can still plan contributions.':'Preview a contribution to your goal. Deposits are closed.'}</p>
+              {ready && visible && <p>{ready.account} · {ready.gas} tBNB for fees</p>}
+            </div>
+            <div className="actions">
+              <Button primary onClick={()=>go('Deposit')}>Deposit <Icon name="arrow"/></Button>
+              <Button onClick={()=>go('Ask to withdraw')}>Check access</Button>
+            </div>
+          </Panel>
+        </div>
+        <div className="goal-stack">
+          <GoalCard manual plan={goal?.plan??null} balance={0n} visible={visible && !hidden} open={()=>go('Savings')}/>
+          <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Earn calculator <Icon name="arrow"/></button>
+          <WithdrawalPanel compact go={go} goal={visible && !hidden?goal:undefined}/>
+        </div>
+      </div>
+      {items.length>0 && <button className="last-action" onClick={()=>go('Activity')}><Icon name="activity"/>View activity<Icon name="arrow"/></button>}
+      <button className="savings-map savings-link" onClick={()=>go('Savings')}><Icon name="goal"/><strong>Plan my savings</strong><Icon name="arrow"/></button>
+    </> : view === 'Watch the demo' ?
+      <Suspense fallback={<p role="status">Loading demo…</p>}><Demo connect={() => go('Dashboard')} network={() => go('On-chain checks')} /></Suspense> :
+      view === 'Deposit' ? <div className="grid deposit-board"><Panel className="form">
+        <h2>Preview a deposit</h2>
+        <p>Use USDCMock on BSC Testnet. Keep tBNB for fees. <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks</a></p>
+        <details className="price-check"><summary><Icon name="lock"/>What others can see <Icon name="down"/></summary>
+          <p>Wallet addresses and timing are public. Wrapping USDCMock into cUSDCMock can expose the amount. This preview sends no transaction.</p>
+        </details>
+        {goal && !hidden && <div className="plan-links"><label>Goal <select value={selected} onChange={e=>{cover();pick(Number(e.target.value))}}>
+          {goals.map((g,i)=><option key={g.plan.label} value={i}>{g.plan.label}</option>)}
+        </select></label><span>{goal.days?'Planned lock · '+goal.days+' days after funding. No early withdrawal or interest.':'Flexible'}</span></div>}
+
+        {!ready ? <Button primary onClick={wallet}>Connect wallet</Button> : <>
+          {!visible && <p>Show your wallet balance to choose an amount.</p>}
+          <button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : reader.reveal(ready.publicBalance)}>
+            <Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}
+          </button>
+          {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
+          {numbers===0n && <p>Your wallet has no USDCMock. tBNB only covers network fees.</p>}
+          {visible && <AmountField deposit preview available={numbers} onSend={()=>{}} impact={(amount,fill)=>{
+            const reserve=<ReserveCheck wallet={numbers} proposal={amount} fill={fill}/>
+            if (!goal || hidden || !numbers) return reserve
+            const {target,contribution}=goal.plan
+            const remaining=amount && amount<target?target-amount:0n
+            return <div className="goal-preview">
+              {contribution<=numbers && <button type="button" className="goal-fill" onClick={()=>fill(formatAmount(contribution,true))}>Use planned contribution</button>}
+              {amount && amount<=numbers && <p role="status">{amount>=target?'This preview covers your target.':'This preview leaves '+formatAmount(remaining,remaining%10000n!==0n)+' USDCMock to reach your target.'}</p>}
+              {reserve}
+            </div>
+          }}/>}
+        </>}
+        <p>Deposits are closed until the vault is verified.</p>
+        <button className="earn-shortcut" onClick={()=>go('Dashboard')}>Back to dashboard <Icon name="arrow"/></button>
+      </Panel><Panel className="planner pool-overview"><div className="goal-heading"><Icon name="goal"/><h2>Deposit destination</h2></div>
+        {goal && !hidden ? <><p><strong>{goal.plan.label}</strong></p><div className="goal-row"><span>Target</span><strong>{formatAmount(goal.plan.target,goal.plan.target%10000n!==0n)} USDCMock</strong></div><div className="goal-row"><span>Each {goal.plan.cadence}</span><strong>{formatAmount(goal.plan.contribution,goal.plan.contribution%10000n!==0n)} USDCMock</strong></div></> : <p>{hidden?"Your plan is hidden. Show it in Savings to choose a goal.":"Create a personal goal to plan your first contribution."}</p>}
+        <p>Only a confirmed deposit can change your savings. This preview moves no tokens.</p><button className="earn-shortcut" onClick={()=>go("Savings")}>Manage goals <Icon name="arrow"/></button></Panel></div> :
+      view === 'Ask to withdraw' || view === 'Round & result' ? <WithdrawalPanel go={go} goal={hidden?undefined:goal}/> :
+      view === 'Activity' ? <ActivityPanel key={revision} go={go} items={items} record={record} clear={()=>{cover();historyItems([])}}/> :
+      view === 'Savings' && !calculator ? <>
+        <Panel className="planner savings-home">
+          <div className="planner-head"><h2>Plan your savings</h2>{controls}</div>
+          {!hidden && goalCard}
+          {!hidden && <ReserveCheck key={JSON.stringify([revision,selected,goal?.plan.label,String(goal?.plan.contribution)])} contribution={goal?.plan.contribution}/>}
+          <div className="plan-intro">
+            {hidden && <p>Show your plan to see or edit your goals.</p>}
+            <ul>
+              <li><strong>Save</strong><p>Choose a contribution schedule without a fixed term. No interest.</p></li>
+              <li><strong>Lock</strong><p>Plan a fixed term. A funded lock would allow no early withdrawal or interest.</p></li>
+              <li><strong>Earn</strong><p>Explore possible gains and losses. No money is invested. <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Earn calculator <Icon name="arrow"/></button></p></li>
+            </ul>
+          </div>
+          <div className="plan-foot"><Icon name="lock"/><p>Plans stay in this tab and clear on refresh or disconnect. Only a verified deposit can fund a goal or start a lock.</p></div>
+        </Panel>
+        <div className="plan-links page-tools"><button onClick={()=>go('Deposit')}>Deposit <Icon name="arrow"/></button><button onClick={()=>go('Dashboard')}>Back to dashboard</button></div>
+      </> :
+      view === 'Savings' ? <Suspense fallback={<p role="status">Loading calculator…</p>}><SavingsBoard key={revision} calculator pool={null} plan={null}
+        visible toggle={null} connect={wallet} update={() => {}} deposit={() => {}} go={go} /></Suspense> :
+      view === 'Privacy & help' ? <><Panel className="plan-help">
+        <Profile key={revision} alias={alias} save={saveAlias} visible={!hidden}/>
+        {controls}
+        <h2>Protect your savings</h2>
+        <p>Your plan stays in this tab. Hiding the screen masks it. It does not encrypt the plan.</p>
+        <details className="price-check"><summary>How private balances would work</summary>
+          <p>The local Zama prototype tracks encrypted amounts for each wallet. Reading a private balance requires authorization. The testnet vault and proof of savings are not available here.</p>
+          <p>A future eligibility check could confirm a threshold without revealing a full balance. No proof or third-party disclosure is needed to withdraw.</p>
+        </details>
+        <details className="price-check"><summary>Deposit and withdrawal guide</summary>
+          <p>Keep USDCMock for deposits and tBNB for fees. Check permissions before wrapping. Never send real funds.</p>
+          <p>The reference contract handles requests in rounds. After closing and checking, collect the confirmed amount. A receipt alone cannot prove payment.</p>
+          <button onClick={()=>go('Watch the demo')}>Technical withdrawal demo <Icon name="play"/></button>
+        </details>
+        <p>Connecting shares your public address to check test gas. You can also request a public test token balance. Never share a recovery phrase or approve a payment here.</p>
+        <p>To remove access, disconnect here and revoke site permissions in your wallet.</p>
+        <div className="plan-links">
+          <a href="/privacy.html">Privacy</a>
+          <a href="/risks.html#currency">Currency and savings risks</a>
+          <button onClick={() => go('On-chain checks')}>On-chain checks</button>
+        </div>
+      </Panel><PoolOverview go={go}/></> : <Evidence key={revision} record={record} />}
+    {session.open && <InstalledWallets session={session} />}
+  </Shell>
+}
+createRoot(document.getElementById('root')!).render(<TestnetDashboard />)
