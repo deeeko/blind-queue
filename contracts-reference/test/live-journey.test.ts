@@ -1,0 +1,359 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { network } from 'hardhat';
+import { keccak256 } from 'viem';
+
+// The published screens, a real browser and the real contracts, on a chain inside this process.
+// Only the encryption service is a stand-in. Nothing here reaches a public network.
+const web = resolve('../web'), site = resolve('cache/rehearsal');
+const TOKEN = '0xbD875FBC6048461f703691793049Da082CeF9e78', PLAIN = '0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc';
+const RPC = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545/', HOME = 'https://review.invalid';
+const net = (n: bigint) => n - n / 256n;
+const usd = (n: number) => BigInt(n) * 1_000_000n;
+let browser: any;
+
+before(async () => {
+  await promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'rehearsal',
+    '--outDir', site, '--emptyOutDir'], { cwd: web });
+  const { chromium } = await import(pathToFileURL(join(web, 'node_modules/playwright-core/index.mjs')).href);
+  browser = await chromium.launch({ channel: 'chrome' });
+});
+after(() => browser?.close());
+
+async function bench() {
+  const connection = await network.create() as any;
+  const { viem, fhevm, provider } = connection;
+  const [saver, helper] = await viem.getWalletClients();
+  const pub = await viem.getPublicClient(), clock = await viem.getTestClient();
+  const real = BigInt(Math.ceil(Date.now() / 1000));
+  if ((await pub.getBlock()).timestamp < real) await clock.setNextBlockTimestamp({ timestamp: real });
+  const plain = await viem.deployContract('LocalDollar');
+  const token = await viem.deployContract('LocalWrapper', [plain.address]);
+  const vault = await viem.deployContract('OpenHarness', [token.address, [300, 60, 3600, 86400, 86400]], { client: { wallet: helper } });
+  const owner = saver.account.address.toLowerCase();
+  const swap: [string, string][] = [[TOKEN, token.address], [PLAIN, plain.address], ['0x' + '1'.repeat(40), vault.address],
+    ['0x' + '2'.repeat(64), keccak256(await pub.getCode({ address: vault.address }))]];
+  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, hush: false, data: [] as string[], late: 0, outside: [] as string[], errors: [] as string[] };
+  async function answer(method: string, params: any[] = []) {
+    if (method === 'eth_chainId') return world.chain;
+    if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [owner];
+    return provider.request({ method, params });
+  }
+  const failure = (e: any) => ({ code: e?.code ?? -32000, message: String(e?.message ?? 'failed'), data: typeof e?.data === 'string' ? e.data : e?.data?.data });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', (e: Error) => world.errors.push(e.message));
+  await context.route('**/*', async (route: any) => {
+    const url = route.request().url();
+    if (url.startsWith(HOME)) {
+      const { pathname } = new URL(url);
+      const file = join(site, pathname.startsWith('/assets/') ? pathname : 'index.html');
+      if (!file.endsWith('.js')) return route.fulfill({ path: file });
+      let body = readFileSync(file, 'utf8');
+      for (const [from, to] of swap) body = body.replaceAll(from, to);
+      return route.fulfill({ body, contentType: 'text/javascript' });
+    }
+    if (url !== RPC) { world.outside.push(url); return route.abort(); }
+    if (world.down) return route.abort();
+    const sent = route.request().postDataJSON();
+    const one = async ({ id, method, params }: any) => {
+      if (world.hush && method === 'eth_getTransactionReceipt') return { jsonrpc: '2.0', id, result: null };
+      try { return { jsonrpc: '2.0', id, result: await answer(method, params) }; } catch (e) { return { jsonrpc: '2.0', id, error: failure(e) }; }
+    };
+    return route.fulfill({ json: Array.isArray(sent) ? await Promise.all(sent.map(one)) : await one(sent) });
+  });
+  await context.exposeFunction('walletCall', async (method: string, params: any[]) => {
+    const prompt = /^(eth_sendTransaction|eth_signTypedData)/.test(method);
+    if (prompt) world.prompts.push(method);
+    if (method === 'eth_sendTransaction') world.data.push(params[0].data);
+    if (prompt && world.refuse && method.startsWith(world.refuse)) return { error: { code: 4001, message: 'declined' } };
+    try {
+      if (method.startsWith('eth_signTypedData')) return { result: '0x' + '11'.repeat(65) };
+      if (world.drop && method === 'eth_sendTransaction') return { error: { code: -32603, message: 'connection lost' } };
+      const result = await answer(method, params);
+      return world.lose && method === 'eth_sendTransaction' ? { error: { code: -32603, message: 'connection lost' } } : { result };
+    } catch (e) { return { error: failure(e) }; }
+  });
+  await context.exposeFunction('rehearse', async (name: string, a: string[]) => {
+    if (name === 'encrypt') {
+      const r = await fhevm.helpers.encryptUint64({ contractAddress: a[0], userAddress: a[1], value: BigInt(a[2]) });
+      return [r.externalEuint64, r.inputProof];
+    }
+    if (name === 'reveal' && world.late-- > 0) throw Error('not ready yet');
+    if (name === 'reveal') return String(await fhevm.helpers.decryptUint64({ euint64: a[2], contractAddress: a[0], userAddress: a[1] }));
+    const r = await fhevm.helpers.decryptPublicUint64WithSignatures({ euint64: a[0] });
+    return { value: String(r.clearValue), proof: r.checkSignaturesArgs.decryptionProof };
+  });
+  await context.addInitScript(() => {
+    (window as any).ethereum = { on() {}, removeListener() {}, async request({ method, params }: any) {
+      const { result, error } = await (window as any).walletCall(method, params);
+      if (error) throw Object.assign(Error(error.message), error);
+      return result;
+    } };
+  });
+  const click = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first().click();
+  const says = (text: string | RegExp) => page.getByText(text).first().waitFor({ timeout: 20000 });
+  // Opening another page always hides the numbers first.
+  const at = async (name: string) => {
+    await page.locator('.rail nav').getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: 'Hide my numbers' }).first().waitFor({ state: 'detached' });
+  };
+  const reveal = async () => {
+    await page.getByRole('button', { name: /^(Show|Hide) my numbers$/ }).first().waitFor();
+    if (await page.getByRole('button', { name: 'Hide my numbers' }).count()) await click('Hide my numbers');
+    await click('Show my numbers');
+    await page.getByRole('button', { name: 'Hide my numbers' }).first().waitFor({ timeout: 20000 });
+  };
+  return { world, page, click, says, at, reveal, vault, token, plain, owner, saver, pub, fhevm,
+    async connect() {
+      await page.goto(HOME + '/app');
+      await page.locator('header').getByRole('button', { name: 'Connect wallet' }).click();
+      await page.getByRole('checkbox').check();
+      await click('Agree and continue');
+      await click('Browser wallet');
+      await page.getByRole('button', { name: 'Connected', exact: true }).waitFor();
+    },
+    async goal(name: string, days = 0) {
+      await at('Savings');
+      await click(/Set a savings goal|\+ Add goal/);
+      await page.locator('#purpose').fill(name);
+      await page.locator('#target').fill('400');
+      await page.locator('#pace').fill('50');
+      if (days) { await click('Locked'); await page.getByLabel('Days to lock').fill(String(days)); await page.getByRole('checkbox').check(); }
+      await click('Create goal');
+      await page.locator('.goal-stats').waitFor();
+    },
+    async skip(seconds: number) { await clock.increaseTime({ seconds }); await clock.mine({ blocks: 1 }); },
+    async held(index = 0n) {
+      const [id, flexible, locked, unlockAt] = await vault.read.goalAt([index], { account: saver.account });
+      const open = async (h: string) => BigInt(h) ? await fhevm.helpers.decryptUint64({ euint64: h, contractAddress: vault.address, userAddress: owner }) : 0n;
+      return { id, flexible: await open(flexible), locked: await open(locked), unlockAt };
+    },
+    async picture(name: string) {
+      const folder = process.env.JOURNEY_SHOTS;
+      if (!folder) return;
+      mkdirSync(folder, { recursive: true });
+      for (const width of [1280, 360]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.screenshot({ path: join(folder, name + '-' + width + '.png'), fullPage: true });
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+    },
+    async fits() {
+      for (const width of [360, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sideways scroll at ' + width);
+      }
+    },
+    async end() {
+      assert.deepEqual(world.errors, []);
+      assert.deepEqual(world.outside, [], 'The page contacted something unexpected');
+      await context.close();
+      await connection.close();
+    } };
+}
+
+test('live screens: get test money, deposit, withdraw through a round and convert it back', async () => {
+  const s = await bench();
+  const { page, click, says, at, reveal, world, plain, owner } = s;
+  await s.connect();
+  assert.equal(world.prompts.length, 0, 'connecting signs and sends nothing');
+  await s.goal('Laptop');
+  await at('Deposit');
+  await reveal();
+  assert.equal(world.prompts.length, 0, 'an empty account has nothing to decrypt');
+  await s.picture('1-empty');
+  await click('Get 1,000 test USDCMock');
+  await says('1,000 USDCMock added.');
+  await page.locator('#amount').fill('250.5');
+  await s.picture('2-deposit');
+  await click('Deposit');
+  await page.locator('form button[type=submit]').click();
+  await says('Deposited. Your private savings went up by exactly this amount.');
+  await s.picture('3-deposited');
+  await s.fits();
+  assert.equal((await s.held()).flexible, 250_500_000n);
+  assert.equal(await plain.read.balanceOf([owner]), usd(1000) - 250_500_000n);
+  assert.deepEqual(world.prompts, ['eth_sendTransaction', 'eth_sendTransaction', 'eth_sendTransaction', 'eth_sendTransaction', 'eth_signTypedData_v4'],
+    'faucet, exact approval, wrap, deposit and one free signature');
+  assert.equal(await plain.read.allowance([owner, s.token.address]), 0n, 'no permission is left open');
+
+  await at('Dashboard');
+  await reveal();
+  await says('250.50');
+  await s.picture('4-dashboard');
+  await s.fits();
+  await at('Withdrawals');
+  await reveal();
+  await page.locator('#amount').fill('100');
+  await page.locator('form button[type=submit]').click();
+  await says('Withdraw from Laptop');
+  await says('99.609375 USDCMock');
+  await s.picture('5-review');
+  await click('Confirm request');
+  await says('Request sent.');
+  await says(/Closes in [45]:\d\d/);
+  await s.picture('6-waiting');
+  await s.fits();
+  assert.equal((await s.held()).flexible, 150_500_000n);
+
+  await s.skip(301);
+  await reveal();
+  await click('Finish round 1');
+  await says('Round finished.');
+  await says(/Ready in (0:\d\d|1:00)/);
+  await s.skip(61);
+  await reveal();
+  await s.picture('7-ready');
+  await click('Collect');
+  await says('99.609375 cUSDCMock');
+  await s.picture('8-collected');
+  assert.equal(world.prompts.filter((p: string) => p.startsWith('eth_sign')).length, 1, 'one signature covers the whole visit');
+  // The page is reloaded before the network answers. The conversion must still be there to finish.
+  const stored = (name: string) => page.evaluate((n: string) => JSON.parse(localStorage.getItem(n) ?? '[]').length, name);
+  world.hush = true;
+  await click('Convert to USDCMock');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('blintra.conversions.sent') ?? '[]').length === 1);
+  assert.equal(await stored('blintra.conversions'), 0);
+  await s.connect();
+  world.hush = false;
+  await at('Withdrawals');
+  await reveal();
+  await says('A conversion is waiting for its last step.');
+  await click('Finish conversion');
+  await says('Converted.');
+  assert.equal(await plain.read.balanceOf([owner]), usd(1000) - 250_500_000n + net(usd(100)));
+  assert.deepEqual([await stored('blintra.conversions'), await stored('blintra.conversions.sent')], [0, 0]);
+  await at('Activity');
+  await s.picture('9-activity');
+  await s.end();
+});
+
+test('live screens: cancelling, a lost answer and a changed network never repeat or invent a deposit', async () => {
+  const s = await bench();
+  const { page, click, says, at, reveal, world, plain, owner } = s;
+  await plain.write.mint([owner, usd(500)]);
+  await s.connect();
+  await s.goal('Rent');
+  await at('Deposit');
+  await reveal();
+  const submit = page.locator('form button[type=submit]');
+  await page.locator('#amount').fill('100');
+  world.refuse = 'eth_send';
+  await submit.click();
+  await says('You cancelled in your wallet. Nothing was sent.');
+  assert.equal(await plain.read.balanceOf([owner]), usd(500));
+  await at('Savings');
+  await says(/No funds assigned/);
+
+  // A network failure before the wallet opens leaves the plan free to edit.
+  await at('Deposit');
+  await reveal();
+  await page.locator('#amount').fill('100');
+  world.refuse = '';
+  world.down = true;
+  const quiet = world.prompts.length;
+  await submit.click();
+  await says(/This step could not finish/);
+  world.down = false;
+  assert.equal(world.prompts.length, quiet);
+  await at('Savings');
+  assert.ok(await page.getByRole('button', { name: 'Edit goal' }).isEnabled());
+
+  // The money becomes private, then the wallet loses the answer to the last step.
+  world.refuse = '';
+  await s.token.write.wrap([owner, 0n]).catch(() => {});
+  await plain.write.approve([s.token.address, usd(100)]);
+  await s.token.write.wrap([owner, usd(100)]);
+  await at('Deposit');
+  await reveal();
+  await says('100.00 is already private in your wallet');
+  await page.locator('#amount').fill('100');
+  // An answer that never comes, then a cancelled retry. The goal keeps the number the first try may have used.
+  const goalOf = () => world.data.at(-1)!.slice(-128);
+  world.drop = true;
+  await submit.click();
+  await says(/We can’t tell yet whether this went through/);
+  world.drop = false;
+  const first = goalOf();
+  world.refuse = 'eth_send';
+  await page.locator('#amount').fill('100');
+  await submit.click();
+  await says('You cancelled in your wallet. Nothing was sent.');
+  world.refuse = '';
+  await page.locator('#amount').fill('100');
+  world.lose = true;
+  const sent = world.prompts.length;
+  await submit.click();
+  await says(/We can’t tell yet whether this went through/);
+  world.lose = false;
+  assert.equal(goalOf(), first, 'every try goes to the same goal');
+  assert.equal(world.prompts.length, sent + 1, 'asked exactly once');
+  await reveal();
+  await says('Saved');
+  assert.equal((await s.held()).flexible, usd(100), 'the next reading shows what really happened');
+
+  await page.locator('#amount').fill('50');
+  world.chain = '0x1';
+  const before = world.prompts.length;
+  await submit.click();
+  await says(/Your wallet or network changed/);
+  assert.equal(world.prompts.length, before);
+  world.chain = '0x61';
+  await s.end();
+});
+
+test('live screens: a lock, a fresh visit and other people’s rounds keep every saver in control', async () => {
+  const s = await bench();
+  const { page, click, says, at, reveal, world, plain, owner } = s;
+  await plain.write.mint([owner, usd(300)]);
+  await s.connect();
+  await s.goal('Trip', 30);
+  await says(/Planned lock · 30 days · Not started/);
+  await at('Deposit');
+  await reveal();
+  await page.locator('#amount').fill('300');
+  world.late = 1; // The encryption service learns about the new amount a moment later.
+  await page.locator('form button[type=submit]').dblclick();
+  await says('Deposited.');
+  assert.equal(world.prompts.filter((p: string) => p === 'eth_sendTransaction').length, 3, 'a double click asks once');
+  await at('Savings');
+  await reveal();
+  await says(/300\.00 USDCMock saved/);
+  await click('Start the 30-day lock');
+  await s.picture('10-lock');
+  await click('Confirm lock');
+  await says('Locked for 30 days.');
+  await says(/Locked until/);
+  const locked = await s.held();
+  assert.equal(locked.locked, usd(300));
+  assert.equal(locked.flexible, 0n);
+
+  // A refresh forgets the plan’s name but never the money.
+  await s.connect();
+  await at('Withdrawals');
+  await reveal();
+  await says('Savings ' + locked.id.slice(0, 8));
+  await says(/Locked until/);
+  assert.equal(await page.getByRole('button', { name: 'Release to this goal' }).count(), 0);
+  await s.picture('11-locked');
+  await s.skip(30 * 86400 + 1);
+  await reveal();
+  await click('Release to this goal');
+  await says('Released to the same goal.');
+  assert.equal((await s.held()).flexible, usd(300));
+  await page.locator('#amount').fill('400');
+  await says('We will ask for all of it only if you confirm.');
+  await page.locator('form button[type=submit]').click();
+  await says('300.00 USDCMock');
+  await click('Confirm request');
+  await says('Request sent.');
+  await s.fits();
+  await s.end();
+});

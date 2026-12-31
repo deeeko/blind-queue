@@ -12,17 +12,19 @@ type Ports = {
   // The reader must independently bind the canonical receipt, call and private snapshots.
   inspect(hash: Hex): Promise<Evidence>
 }
+// The vault returns anything larger. Public, so a refusal says nothing about other savers.
+export const depositLimit = 10_000_000_000n
 const word = (v: string) => /^0x[0-9a-f]{64}$/i.test(v) && BigInt(v) !== 0n
 const uint = (v: bigint) => typeof v === 'bigint' && v >= 0n && v < 1n << 64n
 
-// Local rehearsal only. One instance per explicit confirmation, retained across retries.
+// One instance per explicit confirmation, retained across retries. Chain 97 or a local rehearsal.
 export function goalDeposit(input: Intent, ports: Ports) {
   const intent = Object.freeze({...input})
   const {chain, owner, token, vault, goal, amount} = intent
   const addresses = [owner, token, vault]
-  if (chain !== 31337 || !word(goal) || !uint(amount) || amount === 0n || amount > 10n**15n ||
+  if (![97,31337].includes(chain) || !word(goal) || !uint(amount) || amount === 0n || amount > depositLimit ||
       addresses.some(a => !/^0x[0-9a-f]{40}$/i.test(a) || BigInt(a) === 0n) ||
-      new Set(addresses.map(a => a.toLowerCase())).size !== 3) throw Error('Invalid local deposit')
+      new Set(addresses.map(a => a.toLowerCase())).size !== 3) throw Error('Invalid deposit')
   const matches = (s: Context) => s.chain === chain && s.owner === owner &&
     s.token === token && s.vault === vault && s.goal === goal
   const valid = (s: Snapshot) => matches(s) && uint(s.wallet) && uint(s.flexible) &&

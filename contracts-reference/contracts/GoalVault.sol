@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {SavingsVault} from "./SavingsVault.sol";
+import {SavingsCore, CouncilControl} from "./SavingsVault.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 
 /// @notice Shared goal accounting. Not audited. No separate collection path.
 /// @dev Zero denotes unassigned funds. Nonzero IDs are public opaque identifiers, never names.
-abstract contract GoalAccounting is SavingsVault {
+abstract contract GoalAccounting is SavingsCore {
     error InvalidGoal();
     error MixedSources();
     mapping(address => mapping(bytes32 => euint64)) private goals;
@@ -38,9 +38,6 @@ abstract contract GoalAccounting is SavingsVault {
         _cash = _keep(FHE.add(_cash, term.principal));
         _addGoal(msg.sender, goal, term.principal);
     }
-
-    constructor(IERC7984 asset, address[9] memory members, uint48[5] memory times,
-        uint48 delay, uint48 window) SavingsVault(asset, members, times, delay, window) {}
 
     function goalBalance(bytes32 goal) external view returns (euint64) {
         return goals[msg.sender][goal];
@@ -130,11 +127,12 @@ abstract contract GoalAccounting is SavingsVault {
 }
 
 /// @notice Local fixtures only. Not audited.
-contract GoalVault is GoalAccounting {
+contract GoalVault is GoalAccounting, CouncilControl {
     error LocalOnly();
 
     constructor(IERC7984 asset, address[9] memory members, uint48[5] memory times,
-        uint48 delay, uint48 window) GoalAccounting(asset, members, times, delay, window) {
+        uint48 delay, uint48 window) SavingsCore(asset, times)
+        CouncilControl(asset, members, delay, window) {
         if (block.chainid != 31337) revert LocalOnly();
     }
 }

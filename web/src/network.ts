@@ -1,3 +1,5 @@
+import record from './deployment.json' with { type: 'json' }
+
 export type Address = `0x${string}`
 export const network = {
   id: 97,
@@ -10,7 +12,15 @@ export const network = {
 } as const
 // Only populate from an owner-reviewed deployment record, never a URL or wallet response.
 export type Target = { queue: Address; runtimeHash: Address }
-export const deployment: Target | null = null
+// Written by contracts-reference/ops/deploy after it has checked the finalized contract.
+// Anything incomplete keeps deposits closed.
+export function target(value: unknown): Target | null {
+  const row = value as {chainId?:unknown;vault?:unknown;runtimeHash?:unknown} | null
+  return row && row.chainId === network.id && typeof row.vault === 'string' && /^0x[\da-f]{40}$/i.test(row.vault) &&
+    BigInt(row.vault) !== 0n && typeof row.runtimeHash === 'string' && /^0x[\da-f]{64}$/.test(row.runtimeHash)
+    ? {queue: row.vault as Address, runtimeHash: row.runtimeHash as Address} : null
+}
+export const deployment: Target | null = target(record)
 export function explorer(kind: 'address' | 'tx', value: string) {
   if (
     !(kind === 'address' ? /^0x[\da-f]{40}$/i : /^0x[\da-f]{64}$/i).test(value)

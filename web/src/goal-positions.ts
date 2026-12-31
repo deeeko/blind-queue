@@ -7,17 +7,17 @@ const abi = parseAbi([
 const word = (s: string) => typeof s === 'string' && /^0x[0-9a-fA-F]{64}$/.test(s)
 const address = (s: string) => /^0x[0-9a-fA-F]{40}$/.test(s) && BigInt(s) !== 0n
 
-// Local only. A ciphertext handle is neither a decrypted balance nor evidence of funding.
+// A ciphertext handle is neither a decrypted balance nor evidence of funding.
 // Keep the cursor in memory and discard the whole session on a wallet or network change.
 export async function positions(client: PublicClient, vault: Address, owner: Address,
-  current: () => string | undefined, signal: AbortSignal) {
+  current: () => string | undefined, signal: AbortSignal, chain = 31337) {
   function active() {
     signal.throwIfAborted()
     if (current()?.toLowerCase() !== owner.toLowerCase()) throw Error('Account changed')
   }
   async function network() {
     active()
-    if (await client.getChainId() !== 31337) throw Error('Wrong network')
+    if (await client.getChainId() !== chain) throw Error('Wrong network')
     active()
   }
   if (!address(vault) || !address(owner)) throw Error('Invalid context')

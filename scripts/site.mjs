@@ -20,9 +20,11 @@ export function checkPolicy(config) {
   assert.equal(headers.get('x-frame-options'), 'DENY')
   assert.equal(headers.get('x-content-type-options'), 'nosniff')
   const csp = headers.get('content-security-policy').split(';').map(s => s.trim())
-  for (const directive of ["frame-src 'none'", "default-src 'self'", "script-src 'self'", "object-src 'none'",
+  for (const directive of ["frame-src 'none'", "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "object-src 'none'",
     "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
-    "connect-src 'self' https://data-seed-prebsc-1-s1.bnbchain.org:8545"]) {
+    // The chain, then Zama's service, its public key files, and the chain that records those keys.
+    "connect-src 'self' https://data-seed-prebsc-1-s1.bnbchain.org:8545 https://relayer.testnet.zama.org " +
+    "https://zama-mpc-testnet-public-efd88e2b.s3.eu-west-1.amazonaws.com https://ethereum-sepolia-rpc.publicnode.com"]) {
     assert.ok(csp.includes(directive), 'Missing ' + directive)
   }
   assert.equal(new Set(csp.map(v => v.split(' ')[0])).size, csp.length)
@@ -33,7 +35,7 @@ export function checkFiles(names) {
   for (const file of [...pages, 'dashboard.html']) assert.ok(files.has(file), 'Missing ' + file)
   for (const name of names) {
     assert.ok(pages.includes(name) || name === 'dashboard.html' ||
-      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:react-runtime|SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1)-[\w-]+\.js|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
+      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:react-runtime|SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1|vault-client|cipher|wasmBaseUrl|(?:kms_lib|tfhe)(?:_bg\.wasm\.base64)?)-[\w-]+\.js|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
     'Unexpected public file')
   }
 }
@@ -56,12 +58,15 @@ export function verifySite(root) {
   visit('')
   checkFiles(files)
   for (const file of files.filter(name => name.endsWith('.js'))) {
-    assert.ok(readFileSync(join(site, file)).length <= 500_000, 'Over 500 kB: ' + file)
+    // The encryption engine loads only when a saver acts, so it alone may be larger.
+    const engine = /_bg\.wasm\.base64-/.test(file)
+    assert.ok(readFileSync(join(site, file)).length <= (engine ? 2_000_000 : 500_000), 'Too large: ' + file)
   }
   for (const file of pages) {
     assert.ok(readFileSync(join(root, 'landing', file)).equals(readFileSync(join(site, file))), 'Changed ' + file)
   }
   const html = readFileSync(join(site, 'dashboard.html'), 'utf8')
+  assert.doesNotMatch(html, /cipher|tfhe|kms_lib|vault-client/, 'The first view must not load the encryption engine')
   assert.match(html, /src="\/assets\/index-[\w-]+\.js"/)
   for (const [, asset] of html.matchAll(/(?:src|href)="\/([^"]+)"/g)) assert.ok(files.includes(asset))
   assert.match(readFileSync(join(site, 'index.html'), 'utf8'), /Sample preview.*Not audited/i)

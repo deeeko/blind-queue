@@ -3,18 +3,22 @@ pragma solidity ^0.8.27;
 
 import {BlindQueue} from "./BlindQueue.sol";
 import {VaultCouncil} from "./VaultCouncil.sol";
+import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 
-/// @notice Testnet prototype. Not audited. Uses the original queue's only collection path.
-contract SavingsVault is BlindQueue {
-    VaultCouncil public immutable council;
+abstract contract CustodyReader {
+    function _custody() internal virtual returns (ebool exact, ebool covered);
+}
+
+/// @notice Shared savings accounting. Not audited. Uses the original queue's only collection path.
+/// @dev Construction leaves no administrator, operator or guardian. A control module may add its own.
+abstract contract SavingsCore is BlindQueue, CustodyReader {
     error InvalidVault();
-    error ReviewerOnly();
     error MissingProof();
     error DuplicateRequestInput();
     mapping(bytes32 => bool) private _usedInputs;
-    event Reconciled(ebool exactHoldings, ebool liquidCoverage);
     struct Term {
         euint64 principal;
         uint48 unlockAt;
@@ -27,22 +31,17 @@ contract SavingsVault is BlindQueue {
     error InvalidTerm();
     error TermUnavailable();
 
-    constructor(IERC7984 asset, address[9] memory members, uint48[5] memory times,
-        uint48 rotationDelay, uint48 approvalWindow)
+    constructor(IERC7984 asset, uint48[5] memory times)
         BlindQueue(asset, address(this), address(this), address(this), address(this), times)
     {
         if ((block.chainid != 97 && block.chainid != 31337) || address(asset).code.length == 0)
             revert InvalidVault();
         for (uint256 i; i < times.length; ++i) if (times[i] == 0) revert InvalidVault();
-        council = new VaultCouncil(members, rotationDelay, approvalWindow, msg.sender, address(asset));
         _locked = _keep(FHE.asEuint64(0));
         // The vault never calls itself as an adapter. No administrator survives construction.
-        // Only the council can call the operator functions and it exposes no lending method.
         _revokeRole(DEFAULT_ADMIN_ROLE, address(this));
         _revokeRole(OPERATOR_ROLE, address(this));
         _revokeRole(GUARDIAN_ROLE, address(this));
-        _grantRole(OPERATOR_ROLE, address(council));
-        _grantRole(GUARDIAN_ROLE, address(council));
     }
 
     // Empty callback data is ordinary savings. A term uses abi.encode(bytes4("LOCK"), uint16(days)).
@@ -112,18 +111,44 @@ contract SavingsVault is BlindQueue {
         return FHE.min(owed, FHE.min(_escrow, available));
     }
 
-    /// @dev Give only the requesting reviewer two encrypted checks, never the ledger handles.
-    function reconcileCustody() external nonReentrant {
-        if (!council.isMember(VaultCouncil.Group.Administration, msg.sender)) revert ReviewerOnly();
+    /// @dev Exact holdings, then whether every claim is covered by liquid tokens.
+    function _custody() internal override returns (ebool exact, ebool covered) {
         euint64 actual = token.confidentialBalanceOf(address(this));
         euint64 held = _held();
         euint64 claims = FHE.sub(FHE.asEuint64(CAP), _room);
-        ebool exact = FHE.eq(held, actual);
-        ebool covered = FHE.and(FHE.le(claims, FHE.min(held, actual)), FHE.eq(_lent, uint64(0)));
+        exact = FHE.eq(held, actual);
+        covered = FHE.and(FHE.le(claims, FHE.min(held, actual)), FHE.eq(_lent, uint64(0)));
+    }
+}
+
+/// @notice Nine-seat control module. Only the council can call the operator functions
+///         and it exposes no lending method. Knows roles and two encrypted checks, never a ledger.
+abstract contract CouncilControl is AccessControl, ReentrancyGuardTransient, CustodyReader {
+    VaultCouncil public immutable council;
+    error ReviewerOnly();
+    event Reconciled(ebool exactHoldings, ebool liquidCoverage);
+
+    constructor(IERC7984 asset, address[9] memory members, uint48 rotationDelay, uint48 approvalWindow) {
+        council = new VaultCouncil(members, rotationDelay, approvalWindow, msg.sender, address(asset));
+        _grantRole(keccak256("OPERATOR_ROLE"), address(council));
+        _grantRole(keccak256("GUARDIAN_ROLE"), address(council));
+    }
+
+    /// @dev Give only the requesting reviewer two encrypted checks, never the ledger handles.
+    function reconcileCustody() external nonReentrant {
+        if (!council.isMember(VaultCouncil.Group.Administration, msg.sender)) revert ReviewerOnly();
+        (ebool exact, ebool covered) = _custody();
         FHE.allowThis(exact);
         FHE.allowThis(covered);
         FHE.allow(exact, msg.sender);
         FHE.allow(covered, msg.sender);
         emit Reconciled(exact, covered);
     }
+}
+
+/// @notice Testnet prototype. Not audited.
+contract SavingsVault is SavingsCore, CouncilControl {
+    constructor(IERC7984 asset, address[9] memory members, uint48[5] memory times,
+        uint48 rotationDelay, uint48 approvalWindow)
+        SavingsCore(asset, times) CouncilControl(asset, members, rotationDelay, approvalWindow) {}
 }

@@ -2,7 +2,7 @@
 
 **Plan your savings. Keep goals private.**
 
-**BSC Testnet · Read only · Not audited.** Create a goal, check how much you can set aside and see what a withdrawal would cost. Deposits, withdrawals and interest are unavailable on the hosted app.
+**BSC Testnet · Test money · Not audited.** Create a goal, check how much you can set aside and see what a withdrawal would cost. The app shows whether deposits are open. It pays no interest.
 
 ### Try Blintra in three steps
 
@@ -14,9 +14,9 @@
 
 ### What has been verified
 
-**Deposit status.** The hosted Deposit screen is a preview. The [local deposit controller](web/src/goal-deposit.ts) runs on chain 31337 only. It routes already wrapped test funds to a specific goal. The [wrapper rehearsal](contracts-reference/test/wrapper.test.ts) exercises that controller against local contracts. The controller checks the account, network, token, goal, vault and pause state before handing off an encrypted request. Repeated confirmations within the same operation share one transfer. When a hash is available, another check reads the result without sending again.
+**Deposit status.** Deposits open in the app only after a deployed [vault](#the-self-service-vault) passes its checks and its [record](web/src/deployment.json) is published. Until then the Deposit screen is a preview. The [deposit controller](web/src/goal-deposit.ts) accepts BSC Testnet and the local chain 31337. It routes already wrapped test funds to a specific goal. The [wrapper rehearsal](contracts-reference/test/wrapper.test.ts) exercises that controller against local contracts. The controller checks the account, network, token, goal, vault and pause state before handing off an encrypted request. Repeated confirmations within the same operation share one transfer. When a hash is available, another check reads the result without sending again.
 
-A receipt alone cannot confirm a deposit. The confidential wallet must decrease and the chosen goal must increase by the same amount, with no change to the locked position. The local test reads the simulator ledger. A browser reload or unknown broadcast still requires separate recovery. Live deposits need a verified vault, authorized private reads, wallet submission and receipt recovery on BSC Testnet. Do not transfer tokens directly to a contract address.
+A receipt alone cannot confirm a deposit. The confidential wallet must decrease and the chosen goal must increase by the same amount, with no change to the locked position. The local test reads the simulator ledger. A browser reload or unknown broadcast still requires separate recovery. The app reads both balances in the blocks before and after the transfer. It says “Deposited” only when they match. Do not transfer tokens directly to a contract address.
 
 Open [On-chain checks](https://blintra.vercel.app/network) and expand **What did the vault rehearsal prove?** No wallet is required. The [local rehearsal](contracts-reference/test/wrapper.test.ts) follows one saver through a closed vault, two approvals, confidential funding, a deposit pause, withdrawal and interrupted conversion. Of 10.000000 sample tokens, 9.960938 reached the saver and 0.039062 remained as the fee. The test rejected a changed payout and a duplicate finalization, then checked both encrypted custody results. This used a local wrapper and simulated decryption.
 
@@ -25,7 +25,7 @@ The [browser check](web/browser-proof.mjs) retrieved public Zama parameters and 
 | Blintra product | What you can verify |
 | --- | --- |
 | Blintra Savings | Plan multiple goals. With a connected wallet, choose **Savings → Keep plans on this device → Save copy**. After a refresh, reconnect the same wallet and choose **Restore copy** before creating new drafts. |
-| Blintra Vault | Local encrypted accounting, term locks and single collection. Public deposits are closed. |
+| Blintra Vault | Encrypted goal balances, term locks and single collection. The app shows whether deposits are open. |
 | Blintra Reserve | Check a proposed contribution against bills, a safety buffer and unexpected expenses locally. The encrypted contract is tested separately. |
 | Blintra Pay | Planned. No payments service is available. |
 | Blintra Business | Planned. No business accounts are available. |
@@ -51,13 +51,13 @@ Every row preserves the equation. Rejected or replayed settlements must leave al
 
 **Read-only operations.** From the repository root, `node scripts/vault-monitor.mjs --once` checks BSC Testnet. Use `--watch` for a foreground check every minute until stopped. Alerts go to standard error. A single check exits 2 while private reconciliation remains unverified. The first observation is a comparison baseline, not an approved runtime. This monitor cannot detect every proxy upgrade or independently decrypt private liabilities. No hosted monitor or external notifications are enabled.
 
-**Testnet only. Not audited. Do not send funds.** The current app supports read-only BSC Testnet wallet checks. tBNB covers network fees and USDCMock is a public test token. Neither balance proves a private deposit. Goals are drafts with optional encrypted browser backups. The browser Reserve Check uses local arithmetic on your inputs. Hiding numbers only masks the screen.
+**Testnet only. Not audited. Never send real funds.** Connecting a wallet is read-only. Every deposit or withdrawal step needs its own confirmation. tBNB covers network fees and USDCMock is a public test token. Neither balance proves a private deposit. Goals are drafts with optional encrypted browser backups. The browser Reserve Check uses local arithmetic on your inputs. Hiding numbers only masks the screen.
 
 | Where | What you can verify |
 | --- | --- |
-| Local app | Review wallet balances, plan goals and compare a proposed contribution with upcoming expenses. No deposit, investment or payout is enabled. |
-| Local contracts | Exercise encrypted accounting with the development simulator. No public vault has been verified. |
-| [Hosted app](https://blintra.vercel.app) | Read-only BSC Testnet balances and savings planning. Examples have no cash value. |
+| Local app | Review wallet balances, plan goals and compare a proposed contribution with upcoming expenses. No investment is offered. |
+| Local contracts | Exercise encrypted accounting with the development simulator. A browser test takes a saver through deposit, withdrawal and conversion. |
+| [Hosted app](https://blintra.vercel.app) | BSC Testnet balances and savings planning. Deposits stay closed until a verified vault is recorded. Nothing here has cash value. |
 
 **Returning users.** Browser storage is specific to the site address. If you saved a plan on the [previous address](https://blind-queue.vercel.app), open it there in the original browser profile. Changing the address does not move a local plan or affect blockchain balances.
 
@@ -75,7 +75,29 @@ Use a dedicated test wallet on BNB Smart Chain Testnet (97). [Zama’s event pag
 | USDCMock | [Public test token](https://testnet.bscscan.com/address/0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc#writeContract) | Wallet funds for testing |
 | cUSDCMock | [Confidential wrapper](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) | Wrap USDCMock at 1:1. Both tokens have six decimals. |
 
-The app can show the public wallet balance. A wrap makes the conversion amount public and reduces that balance. Wrapped funds are not a vault deposit. Wait for the verified funding flow before wrapping.
+The app can show the public wallet balance. A wrap makes the conversion amount public and reduces that balance. Wrapped funds are not a vault deposit. The Deposit screen wraps only the missing part and then deposits it.
+
+### The self-service vault
+
+[`BlintraVault`](contracts-reference/contracts/BlintraVault.sol) is the vault for the hosted app. It has no administrator, council, freeze list, lending or upgrade. Nobody approves a deposit or a withdrawal.
+
+| Rule | Value |
+|---|---|
+| Who can finish a round or settle a request | Anyone |
+| Power of the deploying wallet | Pause new deposits for one day, then wait three days. Withdrawals carry on. |
+| Round and check | Five minutes, then one minute |
+| Largest single deposit | 10,000 USDCMock |
+| Exit fee | 1/256 of the payout. It stays in the vault. |
+
+The deposit limit is public and does not depend on other savers. An earlier version compared each deposit with a hidden total. A stranger could have used refused deposits to work out private amounts, or filled the vault with one huge deposit. [Tests](contracts-reference/test/open-vault.test.ts) now guard against both.
+
+**Known limit.** The vault accepts 100,000 deposits in its lifetime, so that its totals can never overflow. Empty deposits count too, because the contract cannot read an amount. Someone could close it to new deposits by paying for all of them, which is about 22 tBNB in fees at the local measurement of 2.2 million gas and 0.1 gwei. Withdrawals would carry on. A version for real money needs a different limit.
+
+To deploy it, run `node contracts-reference/ops/deploy/server.mjs` and open the address it prints. Approve one transaction in your own wallet. The tool checks the finalized code against the local build before it writes the deployment record. It never sees a private key.
+
+A [browser test](contracts-reference/test/live-journey.test.ts) drives the published screens against these contracts on a local chain. Encryption uses the development simulator, so a first run on the public testnet is still needed.
+
+### The council-controlled candidate
 
 The [BSC testnet candidate](contracts-reference/contracts/TestnetGoalVault.sol) shares the local accounting code. It requires chain 97, the designated asset pair and separate control addresses. Deposits start paused. No deployment or activation is implied by compilation. Verify code, permissions and initial pause at a finalized block before any council decision.
 
@@ -122,6 +144,7 @@ Before any live use, review the exact deployed code and permissions, key configu
 | 30 Dec 2026 | Browser encryption | Three sample inputs, including zero and the largest unsigned 64-bit value, produced 18,794 bytes each using public Zama records. No proof upload or wallet signature. |
 | 31 Dec 2026 | Regression review | Local contract tests and offline monitoring cover interrupted reads, duplicate collection and separate goal balances. Live vault verification remains open. |
 | 31 Dec 2026 | Vault rehearsal and continuity | [Council tests](contracts-reference/test/vault.test.ts) exercise all nine single-seat replacements. [Preparation tests](contracts-reference/test/prepare-vault.test.ts) cover shared dependencies, nonce changes and occupied addresses. Operator independence remains unverified. |
+| 31 Dec 2026 | Self-service vault | [Vault tests](contracts-reference/test/open-vault.test.ts), [deployment checks](contracts-reference/test/deploy-page.test.ts) and a [browser journey](contracts-reference/test/live-journey.test.ts) pass locally. Not yet deployed on that date. |
 
 <details>
 <summary>Historical liquidity research and simulated loans</summary>
@@ -437,7 +460,7 @@ For an independent review, run `node scripts/review-manifest.mjs` on the exact c
 
 Open Savings, create a goal and choose the emergency preset for flexible access. A withdrawal still requires settlement. The public walkthrough uses a sample emergency fund of 100, a request of 40 and a separate goal of 400. The savings vault cannot lend. Liquidity shortfalls are technical stress tests only.
 
-The dashboard checklist counts a verified connected wallet, a successful public balance read and a draft goal independently. Funding and private balance verification remain unavailable until the verified vault supplies evidence. No sample receipt counts.
+The dashboard checklist counts a verified connected wallet, a successful public balance read and a draft goal independently. Funding and private balance verification count only after the app reads them from a verified vault. No sample receipt counts.
 
 For optional portable protection, connect a wallet and open Savings ? Keep plans on this device ? Move plans to another device. Export with a new passkey. Use the file on the same site with the same wallet and compatible synced passkey, before creating any new plans. No server receives the file. A passkey created on localhost cannot restore on a different domain. The passkey protects the exported copy only. Avoid saving a separate device-only copy on a shared browser.
 

@@ -1,19 +1,20 @@
 import {deleteDraft,type PlanState} from './goal-deletion'
 import {calculate,cash,fullCash,start,otherRequests} from './pool'
-import {useState} from 'react'
+import {useState,type ReactNode} from 'react'
 import {Editor} from './Savings.tsx'
 import {Button,Icon,Panel} from './ui'
 import {formatAmount} from './amount'
 import {progress,type Plan} from './savings'
 import type {View} from './Shell'
 import {TransactionLookup,type Lookup} from './Evidence'
-import {explorer} from './network'
+import {deployment,explorer} from './network'
 
 const units=(amount:bigint)=>formatAmount(amount,amount%10000n!==0n)
 type Go=(view:View)=>void
-export type Goal=PlanState & {plan:Plan;days:number}
+export type Goal=PlanState & {plan:Plan;days:number;id?:`0x${string}`}
 
-export function GoalPanel({goals,selected,save,pick,go}:{
+export function GoalPanel({goals,selected,save,pick,go,funding}:{
+  funding?:{saved?:bigint;unlockAt:number;extra:ReactNode}
   goals:Goal[];selected:number;save:(next:Goal[],index:number)=>void;pick:(i:number)=>void;go:Go
 }) {
   const [mode,change]=useState<'summary'|'edit'|'add'|'remove'>('summary')
@@ -38,7 +39,7 @@ export function GoalPanel({goals,selected,save,pick,go}:{
       {locked ? <>
         <label htmlFor="term-days">Days to lock</label>
         <input id="term-days" inputMode="numeric" value={days===' '?'':days} onChange={e=>{edit(e.target.value||' ');agree(false);tell('')}}/>
-        <p role="status">{valid?'If funded now, earliest release '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'. The contract sets the exact time at funding.':'Choose 1 to 365 whole days.'}</p>
+        <p role="status">{valid?funding?'The lock starts when you confirm it after your deposit. Started now, the earliest release is '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'.':'If funded now, earliest release '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'. The contract sets the exact time at funding.':'Choose 1 to 365 whole days.'}</p>
         <label className="term-check"><input type="checkbox" checked={ack} onChange={e=>agree(e.target.checked)}/>I understand that funded locks cannot be withdrawn early. After release I must request a withdrawal. Locking pays no interest.</label>
       </> : <p>Request available funds in an open round. No interest is paid.</p>}
       {error && <p role="alert">{error}</p>}
@@ -67,14 +68,15 @@ export function GoalPanel({goals,selected,save,pick,go}:{
       <div><dt>Contribution</dt><dd>{units(plan.contribution)} per {plan.cadence}</dd></div>
       <div><dt>Time to target</dt><dd>{stats.periods} {plan.cadence}{stats.periods===1n?'':'s'} from zero</dd></div>
     </dl>
-    <p className="goal-term"><Icon name={goal.days?'lock':'wallet'}/>{goal.days?'Planned lock · '+goal.days+' days from funding':'Flexible'} · {goal.kind==='draft'?'No funds assigned':'Balance verification required'}</p>
+    <p className="goal-term"><Icon name={goal.days?'lock':'wallet'}/>{funding?.unlockAt?'Locked until '+new Date(funding.unlockAt*1000).toLocaleString():goal.days?'Planned lock · '+goal.days+(funding?' days · Not started':' days from funding'):'Flexible'} · {funding?.saved!==undefined?units(funding.saved)+' USDCMock saved':goal.kind==='draft'?'No funds assigned':funding?'Show your numbers to see the balance':'Balance verification required'}</p>
+    {mode==='summary' && funding?.extra}
     {mode==='remove' && confirmed===goal && goal.kind==='draft'?<>
       <p role="alert">Delete “{plan.label}”? This plan has no funds. You can’t undo this.</p>
       <div className="plan-links"><Button onClick={()=>{const next=deleteDraft(goals,selected,confirmed);if(next)save(next,Math.max(0,Math.min(selected,next.length-1)));confirmGoal(undefined);change('summary')}}>Confirm deletion</Button>
       <Button onClick={()=>change('summary')}>Cancel</Button></div>
     </>:<>
       <div className="plan-links">
-        <Button primary onClick={()=>go('Deposit')}>Preview funding <Icon name="arrow"/></Button>
+        <Button primary onClick={()=>go('Deposit')}>{funding?'Deposit':'Preview funding'} <Icon name="arrow"/></Button>
         <Button disabled={goal.kind!=='draft'} onClick={()=>startEdit(false)}>Edit goal</Button>
         <button disabled={goal.kind!=='draft'} onClick={()=>{confirmGoal(goal);change('remove')}}>Delete goal</button>
         <button onClick={()=>go('Ask to withdraw')}>Withdrawals</button>
@@ -112,7 +114,7 @@ export function PoolOverview({go}:{go:Go}){
   </Panel>
 }
 
-export function WithdrawalPanel({go,compact=false,goal}:{go:Go;compact?:boolean;goal?:Goal}) {
+export function WithdrawalPanel({go,compact=false,goal,steps,summary}:{go:Go;compact?:boolean;goal?:Goal;steps?:ReactNode;summary?:string}) {
   const [index,select]=useState(0)
   const [scenario,setScenario]=useState<'limited'|'full'|'empty'>('full')
   const requests=scenario==='full'?[start]:[start,...otherRequests]
@@ -132,16 +134,16 @@ export function WithdrawalPanel({go,compact=false,goal}:{go:Go;compact?:boolean;
   const last=payable?4:3
   const action=index===last?'Start over':['Close round','Check allocation','Settle request','Collect sample'][index]
   if(compact) return <aside><Panel className="round compact-round">
-    <h2>Access to savings</h2><p>{goal?.days ? "Planned lock · "+goal.days+" days. No lock has started." : "No verified funds to withdraw."}</p>
+    <h2>Access to savings</h2><p>{summary ?? (goal?.days ? "Planned lock · "+goal.days+" days. No lock has started." : "No verified funds to withdraw.")}</p>
     <button className="unlock" onClick={()=>go('Ask to withdraw')}>View withdrawals <Icon name="arrow"/></button>
   </Panel></aside>
   return <>
     <Panel className="form">
       <h2>Withdrawal access</h2>
-      {goal && <p>{goal.plan.label} · Unfunded plan. {goal.days?'Release the locked amount to this goal after maturity.':''}</p>}
-      <p>No verified vault is connected. Requests and collection are closed.</p>
+      {steps ?? <>{goal && <p>{goal.plan.label} · Unfunded plan. {goal.days?'Release the locked amount to this goal after maturity.':''}</p>}
+      <p>No verified vault is connected. Requests and collection are closed.</p></>}
       <details className="price-check"><summary>Round status</summary>
-        <p>No verified round yet. You can request from one source per round, up to your available savings. Requests from the same source add up. The fee is 1/256 of the gross payout, rounded down.</p>
+        <p>{steps?'':'No verified round yet. '}You can request from one source per round, up to your available savings. Requests from the same source add up. The fee is 1/256 of the gross payout, rounded down.</p>
         <p>Settlement returns any unallocated amount to its source. A voided round returns the full request at settlement. Collection pays all ready amounts together. If only part arrives, the rest stays owed.</p>
       </details>
       <button className="earn-shortcut" onClick={()=>go('Savings')}>Review my goals <Icon name="arrow"/></button>
@@ -188,7 +190,7 @@ export function ActivityPanel({go,compact=false,items,record,clear}:{
 }) {
   const summary=<Panel className="account-card">
     <div className="goal-heading"><Icon name="activity"/><h2>Your activity</h2></div>
-    {!items.length ? <p>No receipt checks in this tab. Vault history is unavailable.</p> :
+    {!items.length ? <p>{deployment?'No transactions in this tab yet.':'No receipt checks in this tab. Vault history is unavailable.'}</p> :
       compact ? <p>{items.length} checked in this tab · Latest check: {statusLabels[items[0].state]}</p> :
       <>
         <p>Last 10 public hashes checked in this tab. These may belong to any wallet. A finalized call alone cannot confirm an amount received.</p>

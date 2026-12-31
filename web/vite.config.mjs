@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     {
       name: 'vault-art',
+      enforce: 'pre',
       transformIndexHtml: {
         order: 'pre',
         handler: html => mode === 'simulation' ? html : html.replace('/src/main.tsx', '/src/TestnetDashboard.tsx'),
@@ -98,8 +99,14 @@ export default defineConfig(({ mode }) => ({
       },
       resolveId(id) {
         if (id === 'virtual:vaults') return '\0vaults'
+        // Local rehearsal only: the same screens with a stand-in for the encryption service.
+        if (mode === 'rehearsal' && id === './cipher') return resolve('tests/rehearsal/cipher.ts')
+        // Checks the read-only screens, whatever vault is recorded.
+        if (mode === 'closed' && id === './deployment.json') return '\0closed'
+        if (mode === 'rehearsal' && id === './deployment.json') return resolve('tests/rehearsal/deployment.json')
       },
       load(id) {
+        if (id === '\0closed') return 'export default null'
         if (id === '\0vaults')
           return (
             'export default ' +

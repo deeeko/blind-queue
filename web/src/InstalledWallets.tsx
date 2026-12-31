@@ -3,7 +3,7 @@ import {Consent} from './Consent'
 import { Button, Icon } from './ui'
 import { checkWallet, discover, selectTestnet, type Choice, type Status } from './wallet-read'
 import './wallet-picker.css'
-import { network } from './network'
+import { deployment, network } from './network'
 import { formatAmount } from './amount'
 import { fundingNotes, type Funding } from './funding'
 
@@ -210,7 +210,7 @@ export function InstalledWallets({ session }: { session: ReturnType<typeof useIn
         {status?.state === 'wrong' && <Button primary onClick={switchToTestnet}>{session.missing ? 'Add BSC Testnet' : 'Switch to BSC Testnet'}</Button>}
         {choice && (!status || status.state === 'busy') &&
           <Button onClick={() => connect(choice, true)}>Refresh connection</Button>}
-        <p className="picker-note">By choosing a wallet you agree to the <a href="/terms.html" target="_blank" rel="noreferrer">terms</a> and share your public address. Read only. No signature or payment.</p>
+        <p className="picker-note">By choosing a wallet you agree to the <a href="/terms.html" target="_blank" rel="noreferrer">terms</a> and share your public address. {deployment?'Connecting needs no':'Read only. No'} signature or payment.</p>
         {choices.length > 0 ? <div className="installed-list">
           {choices.map((item, i) => {
             const name = item.name + (choices.some((other,j) => i !== j && other.name === item.name) ? ' ' + (i+1) : '')

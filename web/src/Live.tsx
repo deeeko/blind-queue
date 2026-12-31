@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState } from 'react'
+import { AmountField, Button, Icon, Status, type Phase } from './ui'
+import { deployment, explorer, type Address } from './network'
+import { formatAmount } from './amount'
+import type { Goal } from './AccountTools'
+import type { Lookup } from './Evidence'
+import type { Provider } from './wallet-read'
+import type { useInstalledWallet } from './InstalledWallets'
+import type { Account, Position, Tell, Vault, VaultRound } from './vault-client'
+
+export const units = (amount: bigint) => formatAmount(amount, amount % 10000n !== 0n)
+export const nameOf = (id: string, goals: Goal[]) => goals.find(g => g.id === id)?.plan.label ?? 'Savings ' + id.slice(0, 8) + '…'
+export type Outcome = 'done' | 'nothing' | 'maybe'
+type Step = { text: string; hash?: string; state: 'working' | 'done' | 'stopped'; again?: boolean }
+
+/** Null while no verified vault is recorded, so the app stays a read-only planner. */
+export function useLive(session: ReturnType<typeof useInstalledWallet>, record: (item: Lookup) => void, refresh: () => void) {
+  const [step, show] = useState<Step>()
+  const [busy, work] = useState(false)
+  const held = useRef<{ account: string; provider: Provider; vault: Promise<Vault> } | undefined>(undefined)
+  const running = useRef<object | undefined>(undefined)
+  const latest = useRef({ record, refresh })
+  latest.current = { record, refresh }
+  function drop() {
+    held.current?.vault.then(v => v.close(), () => {})
+    held.current = undefined
+    running.current = undefined
+    work(false)
+    show(undefined)
+  }
+  // Leaving the tab hides numbers but must not lose a step that is already with the wallet.
+  useEffect(() => {
+    if (session.status?.state === 'changed' || (!session.status && !session.choice)) drop()
+  }, [session.status, session.choice])
+  useEffect(() => drop, [])
+  function open() {
+    const { account, choice } = session
+    if (!deployment || !account || !choice) return Promise.reject(Error('No wallet'))
+    const now = held.current
+    if (now?.account === account && now.provider === choice.provider) return now.vault
+    drop()
+    const target = deployment
+    const vault = import('./vault-client').then(m => m.openVault(choice.provider, account as Address, target,
+      (hash, state) => latest.current.record({ hash, state, checked: Date.now() })))
+    held.current = { account, provider: choice.provider, vault }
+    vault.catch(() => { if (held.current?.vault === vault) held.current = undefined })
+    return vault
+  }
+  async function run(job: (vault: Vault, tell: Tell) => Promise<string>): Promise<Outcome> {
+    if (running.current) return 'nothing'
+    if (!session.account || !session.choice) {
+      // The wallet is being checked again. Keep an unconfirmed deposit on screen so it can still be checked.
+      show(old => ({ ...old, text: 'Your wallet is not ready. Connect it, then try again.', state: 'stopped' }))
+      return 'nothing'
+    }
+    const mine = open()
+    // Changing the wallet drops this step, and a dropped step must not touch the next one.
+    const turn = running.current = {}
+    const current = () => running.current === turn
+    let hash: string | undefined
+    try {
+      work(true)
+      show({ text: 'Checking the vault…', state: 'working' })
+      const text = await job(await mine, (text, next) => { hash = next ?? hash; if (current()) show({ text, hash, state: 'working' }) })
+      if (!current()) return 'maybe'
+      show({ text, hash, state: 'done' })
+      return 'done'
+    } catch (error) {
+      if (!current()) return 'maybe'
+      const stop = error as { message?: string; again?: boolean; maybe?: boolean }
+      const said = typeof stop?.again === 'boolean'
+      show({ text: said ? stop.message! : 'This step could not finish. Show your numbers again before you repeat it.', hash, state: 'stopped', again: said && stop.again })
+      return !said || stop.maybe ? 'maybe' : 'nothing'
+    } finally {
+      if (current()) { running.current = undefined; work(false); latest.current.refresh() }
+    }
+  }
+  if (!deployment) return null
+  return { step, busy, run, clear: () => { if (!running.current) show(old => old?.again ? old : undefined) }, read: async (signal: AbortSignal) => (await open()).read(signal) }
+}
+export type Live = NonNullable<ReturnType<typeof useLive>>
+
+export function StepNote({ live, again }: { live: Live; again?: () => void }) {
+  const { step } = live
+  if (!step) return null
+  const link = step.hash && explorer('tx', step.hash)
+  return <div className="receipt-result" role={step.state === 'stopped' ? 'alert' : 'status'}>
+    <p>{step.text}</p>
+    {(link || (step.again && again)) && <div className="plan-links">
+      {link && <a href={link} target="_blank" rel="noreferrer">View on BscScan</a>}
+      {step.again && again && <button onClick={again}>Check again</button>}
+    </div>}
+  </div>
+}
+
+/** Network time, carried forward on this device between readings. */
+function useClock(time: number) {
+  const [now, tick] = useState(time)
+  useEffect(() => {
+    const start = Date.now()
+    tick(time)
+    const timer = setInterval(() => tick(time + Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [time])
+  return now
+}
+const left = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+function stage(round: VaultRound, now: number): { phase: Phase; text: string; next?: 'finish' | 'collect' } {
+  if (round.phase === 'Open' && now < round.closesAt) return { phase: 'Open', text: 'Closes in ' + left(round.closesAt - now) }
+  if (round.phase === 'Open' || round.phase === 'Closed') return { phase: 'Closed', text: 'Anyone can finish this round now.', next: 'finish' }
+  if (round.phase === 'Void') return { phase: 'Cancelled', text: 'The full amount goes back to your goal.', next: 'collect' }
+  if (now < round.payableAt) return { phase: 'Checking time', text: 'Ready in ' + left(round.payableAt - now) }
+  return { phase: 'Ready', text: 'You can collect this now.', next: 'collect' }
+}
+
+export function WithdrawSteps({ live, account, goals }: { live: Live; account: Account; goals: Goal[] }) {
+  const now = useClock(account.time)
+  const sources = account.positions.filter(p => p.flexible > 0n)
+  const [chosen, choose] = useState<string>()
+  const [review, check] = useState<{ source: Position; amount: bigint }>()
+  const source = sources.find(p => p.id === chosen) ?? sources[0]
+  const { round } = account
+  const stuck = round.phase === 'Closed' || (round.phase === 'Open' && round.people > 0 && now >= round.closesAt)
+  const asked = account.asks.find(a => a.round.id === round.id)
+  const blocked = asked && source && asked.goal !== source.id
+  const finish = <Button primary disabled={live.busy} onClick={() => live.run((v, tell) => v.finish(tell))}>Finish round {String(round.id)}</Button>
+  return <>
+    {account.asks.map(({ round: r, goal, amount }) => {
+      const s = stage(r, now)
+      return <div key={String(r.id)}>
+        <div className="goal-row"><span>Round {String(r.id)} · {nameOf(goal, goals)}</span><strong>{units(amount)} USDCMock</strong></div>
+        <div className="row"><span role="timer">{s.text}</span><Status phase={s.phase} /></div>
+        {s.next === 'finish' ? finish : s.next === 'collect' &&
+          <Button primary disabled={live.busy} onClick={() => live.run((v, tell) => v.collect(r.id, tell))}>{r.phase === 'Void' ? 'Return to savings' : 'Collect'}</Button>}
+      </div>
+    })}
+    {account.owed > 0n && <>
+      <div className="goal-row"><span>Ready to collect</span><strong>{units(account.owed)} USDCMock</strong></div>
+      <Button primary disabled={live.busy} onClick={() => live.run((v, tell) => v.collectOwed(tell))}>Collect</Button>
+    </>}
+    {account.positions.filter(p => p.locked > 0n || p.unlockAt).map(p => <div key={p.id}>
+      <div className="goal-row"><span>{nameOf(p.id, goals)} · Locked</span><strong>{units(p.locked)} USDCMock</strong></div>
+      {now >= p.unlockAt ? <Button disabled={live.busy} onClick={() => live.run((v, tell) => v.release(p.id, tell))}>Release to this goal</Button> :
+        <p>Locked until {new Date(p.unlockAt * 1000).toLocaleString()}.</p>}
+    </div>)}
+    {account.wallet > 0n && <>
+      <div className="goal-row"><span>Private wallet balance</span><strong>{units(account.wallet)} cUSDCMock</strong></div>
+      <p>Keep it private, deposit it again, or convert it. Converting makes the amount public.</p>
+      <Button disabled={live.busy} onClick={() => live.run((v, tell) => v.convert(account.wallet, tell))}>Convert to USDCMock</Button>
+    </>}
+    {account.conversions.map(id => <div key={id}>
+      <p>A conversion is waiting for its last step.</p>
+      <Button disabled={live.busy} onClick={() => live.run((v, tell) => v.complete(id, tell))}>Finish conversion</Button>
+    </div>)}
+    {review ? <>
+      <div className="goal-row"><span>Withdraw from {nameOf(review.source.id, goals)}</span><strong>{units(review.amount)} USDCMock</strong></div>
+      <div className="goal-row"><span>Expected after the fee</span><strong>{units(review.amount - review.amount / 256n)} USDCMock</strong></div>
+      <p>You cannot cancel a request. Round {String(round.id)} pays after it closes and a one-minute check.</p>
+      <div className="withdraw-actions">
+        <Button onClick={() => check(undefined)}>Back</Button>
+        <Button primary disabled={live.busy} onClick={() => { const { source: s, amount } = review; check(undefined); void live.run((v, tell) => v.ask(s.id, amount, tell)) }}>Confirm request</Button>
+      </div>
+    </> : !source ? <p>{account.asks.length || account.owed ? 'Nothing else is available to withdraw.' : 'No savings to withdraw yet.'}</p> : <>
+      {sources.length > 1 && <div className="plan-links"><label>Goal <select value={source.id} onChange={e => choose(e.target.value)}>
+        {sources.map(p => <option key={p.id} value={p.id}>{nameOf(p.id, goals)}</option>)}
+      </select></label></div>}
+      {stuck ? !asked && <><p>Round {String(round.id)} has ended. Finish it to open the next one. This moves nobody’s money without a request.</p>{finish}</> :
+        blocked ? <p>You already asked from {nameOf(asked.goal, goals)} in this round. Use that goal, or wait for the next round.</p> :
+        <AmountField key={source.id} live busy={live.busy} deposit={false} available={source.flexible}
+          onSend={amount => check({ source, amount })} />}
+    </>}
+  </>
+}
+
+export function LockControl({ live, position, days, label }: { live: Live; position: Position; days: number; label: string }) {
+  const [asking, ask] = useState(false)
+  if (!days || position.unlockAt || !position.flexible) return null
+  const term = days + (days === 1 ? ' day' : ' days')
+  return asking ? <>
+    <p role="alert">Lock all {units(position.flexible)} USDCMock in “{label}” for {term}? You can’t withdraw early. A lock pays no interest.</p>
+    <div className="plan-links">
+      <Button disabled={live.busy} onClick={() => { ask(false); void live.run((v, tell) => v.lock(position, days, tell)) }}>Confirm lock</Button>
+      <Button onClick={() => ask(false)}>Cancel</Button>
+    </div>
+  </> : <Button disabled={live.busy} onClick={() => ask(true)}><Icon name="lock" />Start the {days}-day lock</Button>
+}

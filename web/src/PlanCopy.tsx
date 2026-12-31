@@ -9,15 +9,20 @@ function decode(text:string): Goal[] {
   const rows = JSON.parse(text)
   if (!Array.isArray(rows) || !rows.length || rows.length>100) throw Error()
   const names = new Set()
-  return rows.map(({kind,days,plan:{label,target,contribution,cadence}})=>{
-    if (kind!=='draft'||typeof label!=='string'||!label.trim()||label.length>36||
+  const ids = new Set()
+  return rows.map(({kind,days,id,plan:{label,target,contribution,cadence}})=>{
+    // A funded goal keeps only its public number. Its balance is always read again from the vault.
+    const funded = kind==='linked'||kind==='pending'
+    if (funded?!/^0x[0-9a-f]{64}$/.test(id)||ids.has(id):kind!=='draft'||id!==undefined) throw Error()
+    if (funded) ids.add(id)
+    if (typeof label!=='string'||!label.trim()||label.length>36||
       /[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(label)||
       names.has(label.trim().toLowerCase())||!Number.isInteger(days)||days<0||days>365||
       !['week','month'].includes(cadence)||![target,contribution].every(v=>typeof v==='string'&&/^[1-9]\d{0,15}$/.test(v))) throw Error()
     names.add(label.trim().toLowerCase())
     const plan={label,target:BigInt(target),contribution:BigInt(contribution),cadence}
     progress(0n,plan)
-    return {kind:'draft',days,plan}
+    return funded?{kind,id,days,plan}:{kind:'draft',days,plan}
   })
 }
 type Action='Save copy'|'Restore copy'|'Erase copy'

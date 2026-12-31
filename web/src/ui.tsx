@@ -76,12 +76,18 @@ export function Status({ phase }: { phase: Phase }) {
 }
 
 export function AmountField({
+  live=false,
+  busy=false,
+  limit,
   preview=false,
   impact,
   available,
   deposit,
   onSend,
 }: {
+  live?: boolean
+  busy?: boolean
+  limit?: bigint
   preview?: boolean
   impact?: (amount: bigint | null, fill: (value: string) => void) => ReactNode
   available: bigint
@@ -96,18 +102,19 @@ export function AmountField({
   const amount = parts.length ? subtotal : entered
   const draftError = !!raw && (!entered || subtotal + entered > available)
   const over = amount !== null && amount > available
+  const beyond = limit !== undefined && amount !== null && amount > limit
   const invalid =
-    !amount || (deposit && over) || !available || (parts.length > 0 && !!raw)
+    !amount || beyond || (deposit && over) || !available || (parts.length > 0 && !!raw)
   return (
     <form
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
         setEdited(true)
-        if (!preview && !invalid) onSend(over ? available : amount, over)
+        if (!preview && !busy && !invalid) onSend(over ? available : amount, over)
       }}
     >
-      <label htmlFor="amount">{preview ? "USDCMock" : "Test dollars"}</label>
+      <label htmlFor="amount">{preview || live ? "USDCMock" : "Test dollars"}</label>
       <div className="field">
         <input
           id="amount"
@@ -143,6 +150,8 @@ export function AmountField({
                 formatAmount(available - subtotal, true)
           : edited && !amount
             ? 'Enter an amount above zero with up to six decimal places.'
+            : beyond && !over
+              ? 'One deposit can be up to ' + formatAmount(limit!) + ' USDCMock.'
             : over
               ? 'You have ' +
                 formatAmount(available) +
@@ -150,9 +159,9 @@ export function AmountField({
                 (deposit
                   ? ''
                   : ' We will ask for all of it only if you confirm.')
-              : (deposit ? 'Wallet balance' : 'In the pool') +
+              : (deposit ? 'Wallet balance' : live ? 'Available' : 'In the pool') +
                 ' ' +
-                formatAmount(available, true) + (preview ? ' USDCMock' : '')}
+                formatAmount(available, true) + (preview || live ? ' USDCMock' : '')}
       </p>
       {!deposit && (
         <div className="local-plan">
@@ -222,7 +231,7 @@ export function AmountField({
       })}
       {deposit ? (
         <p>
-          {preview ? 'A preview does not fund a goal or start a lock.' : 'Withdrawals may be partial and delayed when the pool is short of cash.'}
+          {preview ? 'A preview does not fund a goal or start a lock.' : live ? 'Withdrawals go through a round and take a few minutes.' : 'Withdrawals may be partial and delayed when the pool is short of cash.'}
         </p>
       ) : (
         <>
@@ -241,17 +250,17 @@ export function AmountField({
         </>
       )}
       <p className="exposure-note">
-        {preview ? 'No tokens will move.' : 'On a public network, a direct transaction shows the wallet and block time. This sample sends nothing to the network.'}
+        {preview ? 'No tokens will move.' : live ? (deposit ? 'Your wallet, the time and the fee are public. The part you make private shows its amount once.' : 'Your wallet, the time and the fee are public. The amount you ask for is encrypted.') : 'On a public network, a direct transaction shows the wallet and block time. This sample sends nothing to the network.'}
       </p>
       <Button
         primary
         type="submit"
-        disabled={preview || ((edited || parts.length > 0) && invalid)}
+        disabled={preview || busy || ((edited || parts.length > 0) && invalid)}
       >
         {deposit
           ? 'Deposit'
           : parts.length
-            ? 'Submit one sample request'
+            ? live ? 'Submit one request' : 'Submit one sample request'
             : 'Ask to withdraw'}
         <Icon name="arrow" />
       </Button>

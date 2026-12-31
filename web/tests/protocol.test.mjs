@@ -15,7 +15,6 @@ import {
   explorer,
   checkInfrastructure,
   reconcile,
-  deployment,
 } from '../src/network.ts'
 
 test('receipt recovery requires a matching finalized testnet block and never infers payment', async()=>{
@@ -42,7 +41,6 @@ test('receipt recovery requires a matching finalized testnet block and never inf
 })
 
 test('explorer accepts only BSC testnet addresses and hashes, without side effects', () => {
-  assert.equal(deployment, null)
   assert.equal(
     explorer('address', network.token),
     'https://testnet.bscscan.com/address/' + network.token,

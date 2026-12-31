@@ -19,12 +19,17 @@ verifySite(root)
 const tests = readdirSync(join(web, 'tests')).filter(n => n.endsWith('.test.mjs')).sort()
 assert.ok(tests.includes('controls.test.mjs') && tests.includes('parity.test.mjs'))
 const releaseTests = ['testnet-entry.test.mjs','reserve.test.mjs']
-assert.ok(releaseTests.every(t => tests.includes(t)))
+const published = 'published.test.mjs'
+assert.ok([...releaseTests, published].every(t => tests.includes(t)))
 try {
   run('browser and accounting tests', web, '--test', '--test-concurrency=1',
-    ...tests.filter(t => !releaseTests.includes(t)).map(t => 'tests/' + t))
+    ...tests.filter(t => !releaseTests.includes(t) && t !== published).map(t => 'tests/' + t))
+  // The same production screens without a vault record, so these checks stay valid after a deployment.
+  run('read-only build', web, 'node_modules/vite/bin/vite.js', 'build', '--mode', 'closed')
+  verifySite(root)
+  run('read-only wallet entry', web, '--test', ...releaseTests.map(t => 'tests/' + t))
 } finally {
-  run('read-only production build', web, 'node_modules/vite/bin/vite.js', 'build')
+  run('production build', web, 'node_modules/vite/bin/vite.js', 'build')
 }
 verifySite(root)
-run('production wallet entry', web, '--test', ...releaseTests.map(t => 'tests/' + t))
+run('published build', web, '--test', 'tests/' + published)

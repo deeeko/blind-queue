@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Icon } from './ui'
 import { example } from './pool'
+import { deployment } from './network'
 import { formatAmount } from './amount'
 import './protocol.css'
 
@@ -24,9 +25,9 @@ export function Consent({
         Not audited.
       </p>
       {network ? <div className="conditions">
-        <h3>What your wallet shares</h3><p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. Connecting shares your address and network to check test gas. You can request a USDCMock balance check. No private balance is decrypted.</p>
+        <h3>What your wallet shares</h3><p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. Connecting shares your address and network to check test gas. You can request a USDCMock balance check. {deployment?'Reading your private savings later needs a free signature. The result is shown only in this tab.':'No private balance is decrypted.'}</p>
         <h3>What stays local</h3><p>Unsaved plans clear on refresh or disconnect. Do not enter identifying details. Saving a plan never locks funds.</p>
-        <h3>Access and risk</h3><p>Deposits and withdrawals are closed. USDCMock has no cash value. No interest is paid. A funded lock would prevent early access. Reference withdrawals use rounds, can be delayed and carry a fee of about 0.39%.</p>
+        <h3>Access and risk</h3><p>{deployment?'You approve every deposit and withdrawal step in your wallet.':'Deposits and withdrawals are closed.'} USDCMock has no cash value. No interest is paid. A funded lock {deployment?'prevents':'would prevent'} early access. {deployment?'Withdrawals':'Reference withdrawals'} use rounds, can be delayed and carry a fee of about 0.39%.</p>
       </div> : <div className="conditions">
         <h3>
           <Icon name="time" />
