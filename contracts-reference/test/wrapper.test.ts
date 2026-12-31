@@ -165,6 +165,66 @@ test('goal admission: closed vault, two approvals, encrypted funding, pause and 
   assert.equal(await wrapped(vault.address),amount/256n);
   assert.equal(await read(await vault.read.owedTo([owner])),0n);
   assert.equal(await read(await vault.read.goalBalance([goal],as(saver))),0n);
+
+  // Continue through public payout on this same paused vault. The local token
+  // fixture has no other holders, donations or outstanding conversion requests.
+  const fee=amount/256n, payout=amount-fee;
+  async function reconcile(pending:bigint, paid:bigint) {
+    const held=await plain.read.balanceOf([token.address]);
+    const received=await plain.read.balanceOf([owner]);
+    const confidential=await wrapped(owner);
+    const custody=await wrapped(vault.address);
+    assert.equal(custody,fee);
+    assert.equal(received,paid);
+    assert.equal(confidential+pending+paid,payout);
+    assert.equal(held,confidential+custody+pending);
+    assert.equal(held+received,amount);
+    assert.equal(await plain.read.balanceOf([other.account.address]),0n);
+    assert.equal(await vault.read.depositsPaused(),true);
+  }
+  await reconcile(0n,0n);
+  const hash=await token.write.unwrap([owner,owner,...await enc(token.address,saver,payout)],as(saver));
+  await pub.waitForTransactionReceipt({hash});
+  await reconcile(payout,0n);
+  await skip(T.round);
+
+  // Reconnect using only the transaction reference and known contract address.
+  const restored=await viem.getContractAt('LocalWrapper',token.address);
+  const receipt=await pub.getTransactionReceipt({hash});
+  assert.equal(receipt.status,'success');
+  assert.equal(receipt.to?.toLowerCase(),token.address.toLowerCase());
+  const logs=await restored.getEvents.UnwrapRequested({},{
+    fromBlock:receipt.blockNumber,toBlock:receipt.blockNumber});
+  const matching=logs.filter((event:{transactionHash:string;blockHash:string})=>
+    event.transactionHash===hash && event.blockHash===receipt.blockHash);
+  assert.equal(matching.length,1);
+  const requestId=matching[0].args.unwrapRequestId;
+  assert.equal((await restored.read.unwrapRequester([requestId])).toLowerCase(),owner.toLowerCase());
+  const result=await fhevm.helpers.decryptPublicUint64WithSignatures({euint64:requestId});
+  assert.equal(result.clearValue,payout);
+  const finish=(value:bigint)=>restored.write.finalizeUnwrap(
+    [requestId,value,result.checkSignaturesArgs.decryptionProof],as(other));
+  await assert.rejects(finish(payout+1n));
+  await reconcile(payout,0n);
+  await finish(payout);
+  await reconcile(0n,payout);
+  await assert.rejects(finish(payout),/InvalidUnwrapRequest/);
+  await reconcile(0n,payout);
+
+  const auditHash=await vault.write.reconcileCustody(as(users[2]));
+  const {blockNumber}=await pub.waitForTransactionReceipt({hash:auditHash});
+  const reports=await vault.getEvents.Reconciled({},{fromBlock:blockNumber,toBlock:blockNumber});
+  assert.equal(reports.length,1);
+  const block=await pub.getBlock({blockNumber});
+  const startTimestamp=Math.min(Number(block.timestamp),Math.floor(Date.now()/1000))-1;
+  for(const field of ['exactHoldings','liquidCoverage'] as const){
+    const inspect=(user:typeof saver)=>fhevm.helpers.decryptBool({
+      ebool:reports[0].args[field],contractAddress:vault.address,userAddress:user.account.address,
+      options:{validity:{startTimestamp,durationDays:1}},
+    });
+    assert.equal(await inspect(users[2]),true);
+    await assert.rejects(inspect(other));
+  }
 });
 
 test('local conversion: encrypted request, interrupted settlement, proof-bound exact payout once', async () => {

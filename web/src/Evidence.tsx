@@ -161,6 +161,22 @@ export function Evidence({record}:LogProps) {
             ? 'A testnet configuration is present. Check it before using your wallet.'
             : 'Blintra has no verified testnet address configured. Deposits and withdrawals are unavailable.'}
         </div>
+        <details>
+          <summary>What did the vault rehearsal prove?<Icon name="down" /></summary>
+          <p>
+            Local simulation only. Two operators opened deposits. After they paused
+            new deposits, the saver could still withdraw.
+          </p>
+          <p>
+            Of 10.000000 sample tokens, the saver received 9.960938 and the vault
+            retained a 0.039062 fee. After an interruption, the test used the
+            receipt to resume the conversion and rejected a second payout.
+          </p>
+          <p>
+            This example shows no activity from your wallet. Live deposits,
+            private balance checks and payouts still need testnet verification.
+          </p>
+        </details>
       </Panel>
       <Panel>
         <h2>Check the infrastructure</h2>

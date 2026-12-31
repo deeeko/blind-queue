@@ -106,6 +106,94 @@ test('council: approval and execution both expire exactly at the deadline', asyn
   assert.equal(await q.read.depositsPaused(), false);
 });
 
+test('council: every single-seat outage permits delayed recovery and invalidates unexpired votes', async () => {
+  for (let slot = 0; slot < 9; slot++) {
+    const s = await pilot();
+    const { council: c, as, replacement, skip, pub, q } = s;
+    const seats = [s.reviewer, s.other, s.third, s.operatorVote, s.backup, s.spare,
+      s.freezeVote, s.witness, s.reserve];
+    const group = Math.floor(slot / 3);
+    const [first, second] = seats.slice(0, 3).filter((_, i) => i !== slot);
+    const [proposer, approver] = seats.slice(group * 3, group * 3 + 3)
+      .filter(actor => actor !== seats[slot]);
+    const address = replacement.account.address;
+    const payload = encodeAbiParameters(parseAbiParameters('uint8, address'), [slot, address]);
+    await c.write.proposeRotation([slot, address], as(first));
+    const rotation = await c.read.nextId();
+    const vote = [rotation, keccak256(payload)];
+    await assert.rejects(c.write.approve(vote, as(first)), /Unauthorized/);
+    await assert.rejects(c.write.approve(vote, as(replacement)), /Unauthorized/);
+    await assert.rejects(c.write.approve(vote, as(slot === 8 ? s.witness : s.reserve)), /Unauthorized/);
+    await c.write.approve(vote, as(second));
+    await assert.rejects(c.write.execute([rotation, payload]), /NotReady/);
+    await skip(T.round);
+
+    // Start a fresh vote after the delay. A timeout must not mask revision invalidation.
+    let pendingHash = keccak256(payload);
+    if (group === 0) await c.write.proposeRotation([slot, address], as(proposer));
+    if (group === 1) {
+      await c.write.proposePause([true], as(proposer));
+      pendingHash = keccak256(pause(true));
+    }
+    if (group === 2) {
+      const encrypted = await s.fhevm.client.encryptValues({
+        values: [s.a.account.address, zeroAddress, zeroAddress].map(value => ({type:'address', value})),
+        contractAddress: q.address, userAddress: c.address,
+      });
+      const slots = [...encrypted.encryptedValues] as [`0x${string}`, `0x${string}`, `0x${string}`];
+      await c.write.proposeFreeze([slots, encrypted.inputProof], as(proposer));
+      pendingHash = keccak256(encodeAbiParameters(parseAbiParameters('bytes32[3], bytes'),
+        [slots, encrypted.inputProof]));
+    }
+    const pending = await c.read.nextId();
+    await c.write.approve([pending, pendingHash], as(approver));
+    await c.simulate.cancel([pending], as(proposer));
+    const expires = (await c.read.decisions([pending]))[4];
+    await c.write.execute([rotation, payload], as(second));
+    assert.ok((await pub.getBlock()).timestamp < expires);
+    await assert.rejects(c.simulate.cancel([pending], as(proposer)), /Stale/);
+    await assert.rejects(c.write.execute([rotation, payload]), /Stale/);
+    assert.equal(await c.read.isMember([group, seats[slot].account.address]), false);
+    assert.equal(await c.read.isMember([group, address]), true);
+    for (let i = 0; i < 3; i++)
+      assert.equal(await c.read.revision([i]), i === 0 || i === group ? 1n : 0n);
+  }
+});
+
+test('council: one remaining administrator cannot recruit another group or bypass expiry', async () => {
+  const s = await pilot();
+  const { council: c, as, reviewer, replacement, skip } = s;
+  const payload = encodeAbiParameters(parseAbiParameters('uint8, address'), [1, replacement.account.address]);
+  await c.write.proposeRotation([1, replacement.account.address], as(reviewer));
+  const id = await c.read.nextId();
+  for (const actor of [reviewer, s.admin, s.operatorVote, s.backup, s.spare,
+    s.freezeVote, s.witness, s.reserve, replacement])
+    await assert.rejects(c.write.approve([id, keccak256(payload)], as(actor)), /Unauthorized/);
+  await assert.rejects(c.write.execute([id, payload]), /NotReady/);
+  await skip(T.cooling);
+  await assert.rejects(c.write.execute([id, payload]), /Stale/);
+  assert.equal(await c.read.revision([0]), 0n);
+  assert.equal(await c.read.isMember([0, replacement.account.address]), false);
+});
+
+test('council: two unavailable deposit signers require delayed recovery before a fresh pause', async () => {
+  const { council: c, as, reviewer, other, replacement, skip, proposal, q } = await pilot();
+  const lost = await proposal(true);
+  await assert.rejects(c.write.approve([lost, keccak256(pause(true))], as(reviewer)), /Unauthorized/);
+  const payload = encodeAbiParameters(parseAbiParameters('uint8, address'), [4, replacement.account.address]);
+  await c.write.proposeRotation([4, replacement.account.address], as(reviewer));
+  const id = await c.read.nextId();
+  await c.write.approve([id, keccak256(payload)], as(other));
+  await assert.rejects(c.write.execute([id, payload]), /NotReady/);
+  await skip(T.round);
+  await c.write.execute([id, payload]);
+  assert.equal(await q.read.depositsPaused(), false);
+  const fresh = await proposal(true);
+  await c.write.approve([fresh, keccak256(pause(true))], as(replacement));
+  await c.write.execute([fresh, pause(true)]);
+  assert.equal(await q.read.depositsPaused(), true);
+});
+
 test('savings vault: time-delayed replacement invalidates old approvals and keeps groups separate', async () => {
   const { council: c, reviewer, other, replacement, operatorVote, backup, proposal, as, skip, admin, token } = await pilot();
   const pending = await proposal(true);

@@ -14,6 +14,8 @@
 
 ### What has been verified
 
+Open [On-chain checks](https://blintra.vercel.app/network) and expand **What did the vault rehearsal prove?** No wallet is required. The [local rehearsal](contracts-reference/test/wrapper.test.ts) follows one saver through a closed vault, two approvals, confidential funding, a deposit pause, withdrawal and interrupted conversion. Of 10.000000 sample tokens, 9.960938 reached the saver and 0.039062 remained as the fee. The test rejected a changed payout and a duplicate finalization, then checked both encrypted custody results. This used a local wrapper and simulated decryption.
+
 The [browser check](web/browser-proof.mjs) retrieved public Zama parameters and generated three encrypted sample inputs offline. It checked the network, token, account and input size. No proof was submitted. Contract acceptance, live private balance decryption and payout reconciliation still need a verified vault.
 
 | Blintra product | What you can verify |
@@ -115,6 +117,7 @@ Before any live use, review the exact deployed code and permissions, key configu
 | 27 Dec 2026 | [Testnet infrastructure checks](web/readiness.mjs) | Chain 97 returned seven nonempty runtimes at finalized block [150957921](https://testnet.bscscan.com/block/150957921). No verified Blintra address. [Offline browser test](web/tests/sdk-browser.test.mjs) checks runtime startup and refusal when key verification settings are absent. |
 | 30 Dec 2026 | Browser encryption | Three sample inputs, including zero and the largest unsigned 64-bit value, produced 18,794 bytes each using public Zama records. No proof upload or wallet signature. |
 | 31 Dec 2026 | Regression review | Local contract tests and offline monitoring cover interrupted reads, duplicate collection and separate goal balances. Live vault verification remains open. |
+| 31 Dec 2026 | Vault rehearsal and continuity | [Council tests](contracts-reference/test/vault.test.ts) exercise all nine single-seat replacements. [Preparation tests](contracts-reference/test/prepare-vault.test.ts) cover shared dependencies, nonce changes and occupied addresses. Operator independence remains unverified. |
 
 <details>
 <summary>Historical liquidity research and simulated loans</summary>
@@ -374,6 +377,12 @@ The default contract tests use an in-memory network and simulated encryption. Th
 </details>
 
 ### Offline vault activation review
+
+The [preflight](contracts-reference/ops/preflight-vault.ts) extends the basic prediction below. From `contracts-reference`, run `node --import tsx ops/preflight-vault.ts --template`. Keep the completed file outside the repository. Provide independently reviewed addresses and runtime hashes for the wrapper implementation and underlying token. List the nine council addresses in administration, deposits and guardians order. For each seat, use local numeric labels from 1 to 9999 for the operator, device and recovery dependency. Reuse labels within each category for shared dependencies. Confirm each record only after checking with that operator. Never include credentials.
+
+Pass the completed JSON through standard input to the same command with `--offline` instead of `--template`. The [operator review](contracts-reference/ops/operator-review.ts) checks whether a single reported outage leaves two members in each group. Shared dependencies across groups need separate review. With one administrator left, fresh member rotations cannot be approved.
+
+The optional `--check` mode repeats those checks and sends public blockchain queries to BSC Testnet. It compares asset code, finalized evidence, pending and confirmed deployer counts, and both predicted destinations. No roster labels are sent. The check reserves no address and cannot authorize a deployment.
 
 From `contracts-reference` after compilation, run `node --import tsx ops/prepare-vault.ts --template` for the public review fields. Running without arguments prints the candidate creation hash and exits with a blocked status. Compare it with an independently reviewed build. Supply only public information via standard input to `node --import tsx ops/prepare-vault.ts --check`. Keep the review local.
 

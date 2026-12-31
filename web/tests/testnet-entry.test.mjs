@@ -61,6 +61,21 @@ test('read-only release has no sample account path, even through old action link
   for (const route of ['/savings','/demo','/network','/deposit','/withdraw','/activity','/privacy','/request','/round/1','/app?state=collected']) {
     await page.goto('https://review.invalid' + route)
     await page.locator('h1').waitFor()
+    if (route === '/network') {
+      const summary = page.locator('summary').filter({hasText:'What did the vault rehearsal prove?'})
+      const details = summary.locator('..')
+      assert.equal(await details.evaluate(el=>el.open),false)
+      await summary.press('Enter')
+      const report = await details.innerText()
+      assert.match(report,/Local simulation only/)
+      assert.match(report,/still need testnet verification/)
+      const amounts = report.match(/\d+\.\d{6}/g).map(n=>BigInt(n.replace('.','')))
+      assert.deepEqual(amounts,[10000000n,9960938n,39062n])
+      assert.equal(amounts[0],amounts[1]+amounts[2])
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await summary.press('Space')
+      assert.equal(await details.evaluate(el=>el.open),false)
+    }
     if (['/request','/withdraw','/round/1'].includes(route)) {
       assert.equal(await page.locator('h1').innerText(),'Withdrawals')
       await page.getByText('Round status').waitFor()
