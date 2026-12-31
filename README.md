@@ -14,6 +14,10 @@
 
 ### What has been verified
 
+**Deposit status.** The hosted Deposit screen is a preview. The [local deposit controller](web/src/goal-deposit.ts) runs on chain 31337 only. It routes already wrapped test funds to a specific goal. The [wrapper rehearsal](contracts-reference/test/wrapper.test.ts) exercises that controller against local contracts. The controller checks the account, network, token, goal, vault and pause state before handing off an encrypted request. Repeated confirmations within the same operation share one transfer. When a hash is available, another check reads the result without sending again.
+
+A receipt alone cannot confirm a deposit. The confidential wallet must decrease and the chosen goal must increase by the same amount, with no change to the locked position. The local test reads the simulator ledger. A browser reload or unknown broadcast still requires separate recovery. Live deposits need a verified vault, authorized private reads, wallet submission and receipt recovery on BSC Testnet. Do not transfer tokens directly to a contract address.
+
 Open [On-chain checks](https://blintra.vercel.app/network) and expand **What did the vault rehearsal prove?** No wallet is required. The [local rehearsal](contracts-reference/test/wrapper.test.ts) follows one saver through a closed vault, two approvals, confidential funding, a deposit pause, withdrawal and interrupted conversion. Of 10.000000 sample tokens, 9.960938 reached the saver and 0.039062 remained as the fee. The test rejected a changed payout and a duplicate finalization, then checked both encrypted custody results. This used a local wrapper and simulated decryption.
 
 The [browser check](web/browser-proof.mjs) retrieved public Zama parameters and generated three encrypted sample inputs offline. It checked the network, token, account and input size. No proof was submitted. Contract acceptance, live private balance decryption and payout reconciliation still need a verified vault.

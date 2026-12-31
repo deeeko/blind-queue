@@ -102,6 +102,7 @@ test('local wrapper: exact approval, confidential term, maturity, request and on
 });
 
 test('goal admission: closed vault, two approvals, encrypted funding, pause and one collection', async () => {
+  const {goalDeposit}=await import('../../web/src/goal-deposit.js');
   const {verifyVault} = await import('../ops/verify-vault.js');
   const {viem,users,admin,as,pub,enc,read,skip,fhevm}=await setup('GoalVault');
   const [saver,other,,,,operator,backup]=users;
@@ -141,7 +142,36 @@ test('goal admission: closed vault, two approvals, encrypted funding, pause and 
   }
   await pause(false);
   await assert.rejects(verifyVault(pub,review,true),/must start paused/);
-  await deposit();
+  const context={chain:await pub.getChainId(),owner,token:token.address,vault:vault.address,goal:goal as `0x${string}`};
+  const snapshot=async()=>{
+    const [principal,unlockAt]=await vault.read.goalTerms([owner,goal]);
+    return {...context,wallet:await wrapped(owner),flexible:await read(await vault.read.goalBalance([goal],as(saver))),
+      locked:await read(principal),unlockAt:BigInt(unlockAt)};
+  };
+  const before=await snapshot();
+  let sends=0;
+  const task=goalDeposit({...context,amount},{
+    current:async()=>({...context,chain:await pub.getChainId(),paused:await vault.read.depositsPaused()}),
+    encrypt:async reviewed=>enc(reviewed.token,saver,reviewed.amount),
+    transfer:async args=>{
+      sends++;
+      return token.write.confidentialTransferAndCall([...args],as(saver));
+    },
+    inspect:async tx=>{
+      const receipt=await pub.waitForTransactionReceipt({hash:tx});
+      const block=await pub.getBlock({blockNumber:receipt.blockNumber});
+      assert.equal(receipt.from.toLowerCase(),owner.toLowerCase());
+      assert.equal(receipt.to.toLowerCase(),token.address.toLowerCase());
+      assert.equal(block.hash,receipt.blockHash);
+      return {hash:receipt.transactionHash,finalized:receipt.status==='success',
+        isolated:block.transactions.length===1 && block.transactions[0]===tx,before,after:await snapshot()};
+    },
+  });
+  const first=task.confirm();
+  assert.equal(first,task.confirm());
+  assert.equal(await first,'credited');
+  assert.equal(await task.confirm(),'credited');
+  assert.equal(sends,1);
   assert.equal(await wrapped(owner),0n);
   assert.equal(await wrapped(vault.address),amount);
   const handle=await vault.read.goalBalance([goal],as(saver));
