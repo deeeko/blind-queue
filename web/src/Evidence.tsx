@@ -286,11 +286,16 @@ export function Evidence({record,owner}:LogProps) {
           live round the wallet, RPC and Zama services handle different parts of
           the request.
         </p>
-        <p>
+        {deployment ? <p>
+          When you deposit, withdraw or show your private numbers, Zama’s
+          service handles the encrypted request. Your browser also reads an
+          Ethereum test network to verify the encryption keys. Both can see your
+          IP address.
+        </p> : <p>
           The installed encryption software needs a separate Ethereum read to
           verify public parameters. That check is outside the current testnet
           settings. Encrypted submissions are disabled.
-        </p>
+        </p>}
         <p>
           Amount encryption does not hide your IP address. No private routing
           service is enabled.

@@ -14,7 +14,7 @@
 
 ### What has been verified
 
-**Deposit status.** Deposits open in the app only after a deployed [vault](#the-self-service-vault) passes its checks and its [record](web/src/deployment.json) is published. Until then the Deposit screen is a preview. The [deposit controller](web/src/goal-deposit.ts) accepts BSC Testnet and the local chain 31337. It routes already wrapped test funds to a specific goal. The [wrapper rehearsal](contracts-reference/test/wrapper.test.ts) exercises that controller against local contracts. The controller checks the account, network, token, goal, vault and pause state before handing off an encrypted request. Repeated confirmations within the same operation share one transfer. When a hash is available, another check reads the result without sending again.
+**Deposit status.** Deposits of test money are open. The [vault](#the-self-service-vault) is on BSC Testnet at [`0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad`](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), and the app checks its code against the published [record](web/src/deployment.json). No public deposit or withdrawal has been confirmed yet. The [deposit controller](web/src/goal-deposit.ts) accepts BSC Testnet and the local chain 31337. It routes already wrapped test funds to a specific goal. The [wrapper rehearsal](contracts-reference/test/wrapper.test.ts) exercises that controller against local contracts. The controller checks the account, network, token, goal, vault and pause state before handing off an encrypted request. Repeated confirmations within the same operation share one transfer. When a hash is available, another check reads the result without sending again.
 
 A receipt alone cannot confirm a deposit. The confidential wallet must decrease and the chosen goal must increase by the same amount, with no change to the locked position. The local test reads the simulator ledger. A browser reload or unknown broadcast still requires separate recovery. The app reads both balances in the blocks before and after the transfer. It says “Deposited” only when they match. Do not transfer tokens directly to a contract address.
 
@@ -95,7 +95,7 @@ The deposit limit is public and does not depend on other savers. An earlier vers
 
 To deploy it, run `node contracts-reference/ops/deploy/server.mjs` and open the address it prints. Approve one transaction in your own wallet. The tool checks the finalized code against the local build before it writes the deployment record. It never sees a private key.
 
-A [browser test](contracts-reference/test/live-journey.test.ts) drives the published screens against these contracts on a local chain. Encryption uses the development simulator, so a first run on the public testnet is still needed.
+A [browser test](contracts-reference/test/live-journey.test.ts) drives the published screens against these contracts on a local chain. Encryption uses the development simulator, so a first deposit and withdrawal on the public testnet are still needed.
 
 ## How separate goals work
 
@@ -140,7 +140,8 @@ Before any live use, review the exact deployed code and permissions, key configu
 | 30 Dec 2026 | Browser encryption | Three sample inputs, including zero and the largest unsigned 64-bit value, produced 18,794 bytes each using public Zama records. No proof upload or wallet signature. |
 | 31 Dec 2026 | Regression review | Local contract tests and offline monitoring cover interrupted reads, duplicate collection and separate goal balances. Live vault verification remains open. |
 | 31 Dec 2026 | Vault rehearsal and continuity | [Council tests](contracts-reference/test/vault.test.ts) exercise all nine single-seat replacements. Local only. Retired later that day. |
-| 31 Dec 2026 | Self-service vault | [Vault tests](contracts-reference/test/open-vault.test.ts), [deployment checks](contracts-reference/test/deploy-page.test.ts) and a [browser journey](contracts-reference/test/live-journey.test.ts) pass locally. Not yet deployed on that date. |
+| 31 Dec 2026 | Self-service vault | [Vault tests](contracts-reference/test/open-vault.test.ts), [deployment checks](contracts-reference/test/deploy-page.test.ts) and a [browser journey](contracts-reference/test/live-journey.test.ts) pass locally. |
+| 31 Dec 2026 | Vault on BSC Testnet | [Created](https://testnet.bscscan.com/tx/0x6f05ffb665bc52a1a8b7d926c31fd3a4b7ce23154f398c113edac4e5c949c0cb) in block 151762161. The code on the network matches the local build. Not audited. |
 
 <details>
 <summary>Historical liquidity research and simulated loans</summary>
@@ -264,7 +265,7 @@ The savings variant rejects reused encrypted request handles while accepting fre
 
 ### What can be verified on-chain?
 
-There is no reviewed public vault address yet. The [deploy tool](contracts-reference/ops/deploy/verify.mjs) compares the finalized code with the local build before it writes the [record](web/src/deployment.json). The app checks the same code hash before it trusts any number or button.
+The vault is at [`0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad`](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad). Its code hash is `0xc37fe542082c77ffabdc171c64492695b241aa5a8ad36b37da3c6f2a6c3550c5`. The [deploy tool](contracts-reference/ops/deploy/verify.mjs) compares the finalized code with the local build before it writes the [record](web/src/deployment.json). The app checks the same code hash before it trusts any number or button.
 
 A code hash cannot verify the implementation behind a proxy, such as the token contracts. A receipt does not prove a transfer amount. Only an authorized, isolated balance comparison can establish what arrived. There is no requirement to give a reviewer access to collect.
 

@@ -2,8 +2,8 @@
   "chainId": 97,
   "approved": false,
   "observed": {
-    "block": "151556158",
-    "hash": "0x45a3a01487ed8615272d1578c9a70b5e01c47c60d129a7f3aca91ef1fe410710",
+    "block": "151763509",
+    "hash": "0xced99b356f714ca21d4861a40d6eab39fa681265dd74bd5dc096b6bae91f1e0f",
     "targets": {
       "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
       "underlying": "0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc",
@@ -11,7 +11,8 @@
       "inputVerifier": "0xDd378841F0125656b97818d9d371e1027Df4c424",
       "kmsVerifier": "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB",
       "protocolConfig": "0xC320dd3d4e15D8E4c20dff42fE09Aa936A88b3ED",
-      "hcuLimit": "0x7bDfa66E82659de3e47C6bc69E97B82f7142441E"
+      "hcuLimit": "0x7bDfa66E82659de3e47C6bc69E97B82f7142441E",
+      "queue": "0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad"
     },
     "contractVersions": {
       "acl": "ACL v0.5.0",
@@ -26,6 +27,7 @@
       "kmsVerifier": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
       "protocolConfig": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
       "hcuLimit": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+      "queue": "0xc37fe542082c77ffabdc171c64492695b241aa5a8ad36b37da3c6f2a6c3550c5",
       "tokenImplementation": "0x6d98842582269352d60edda8eb3537701b4efbbfcbbab4b4081e454d0a1908be",
       "aclImplementation": "0x9353f86620bc1dc0a51bd0b9313d11646eca941da54c13628ccef4a751691559",
       "inputVerifierImplementation": "0xf18b17909d2008ecfe01fe31a036319efcec349a121656969af0da734a91c265",

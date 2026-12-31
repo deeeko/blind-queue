@@ -10,7 +10,7 @@ const address = /^0x[0-9a-f]{40}$/i
 const quantity = /^0x[1-9a-f][0-9a-f]*$/i
 const hash = /^0x[0-9a-f]{64}$/i
 
-export function configuration(host = bscTestnet) {
+export function configuration(host = bscTestnet, vault = deployment) {
   const contracts = host.fhevm.contracts
   if (host.id !== 97 || network.id !== 97 ||
       network.rpc !== 'https://data-seed-prebsc-1-s1.bnbchain.org:8545' ||
@@ -22,13 +22,13 @@ export function configuration(host = bscTestnet) {
     protocolConfig: contracts.protocolConfig.address,
     hcuLimit: '0x7bDfa66E82659de3e47C6bc69E97B82f7142441E',
   }
-  if (deployment) targets.queue = deployment.queue
+  if (vault) targets.queue = vault.queue
   const values = Object.values(targets)
   if (values.some(a => !address.test(a) || BigInt(a) === 0n) ||
       new Set(values.map(a => a.toLowerCase())).size !== values.length)
     throw Error('Invalid or duplicate infrastructure address')
   return {
-    chainId: 97, targets, queueConfigured: !!deployment,
+    chainId: 97, targets, queueConfigured: !!vault,
     externalKeySource: keySource(host),
     keyRecord: contracts.kmsGeneration?.address ? 'configured, unverified' : 'missing on host',
     encryptedSubmission: 'disabled',
@@ -45,8 +45,8 @@ export function versions() {
   return pins
 }
 
-export async function inspect(call = fetch) {
-  const { targets } = configuration()
+export async function inspect(call = fetch, vault = deployment) {
+  const { targets } = configuration(undefined, vault)
   let sequence = 0
   async function rpc(method, params = []) {
     const id = ++sequence
@@ -76,7 +76,7 @@ export async function inspect(call = fetch) {
       throw Error('Missing or invalid runtime for ' + name)
     codeHashes[name] = keccak256(code)
   }
-  if (deployment && codeHashes.queue !== deployment.runtimeHash.toLowerCase())
+  if (vault && codeHashes.queue !== vault.runtimeHash.toLowerCase())
     throw Error('Queue runtime mismatch')
   // Identical proxy bytecode can delegate to different implementations.
   // An empty ERC-1967 slot does not establish that the contract is immutable.

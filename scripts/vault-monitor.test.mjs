@@ -2,6 +2,14 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {changes,monitor} from './vault-monitor.mjs'
 import reference from './observed-97.json' with {type:'json'}
+import {configuration} from '../web/readiness.mjs'
+import {deployment} from '../web/src/network.ts'
+
+// Otherwise every healthy reading looks changed and hides a real change.
+test('the comparison snapshot covers exactly the configured contracts', () => {
+  assert.deepEqual(reference.observed.targets, configuration().targets)
+  assert.equal(reference.observed.codeHashes.queue, deployment?.runtimeHash)
+})
 
 test('interrupted or incomplete readings fail closed and omit provider details', async t => {
   const log = t.mock.method(console, 'error', () => {})

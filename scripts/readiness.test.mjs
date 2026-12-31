@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { configuration, inspect, versions } from '../web/readiness.mjs'
+import { configuration, inspect as read, versions } from '../web/readiness.mjs'
 import { keySource, verificationOptions } from '../web/key-source.mjs'
 import {createRequire} from 'node:module'
-const {encodeAbiParameters,toFunctionSelector}=createRequire(new URL('../web/package.json',import.meta.url))('viem')
+const {encodeAbiParameters,keccak256,toFunctionSelector}=createRequire(new URL('../web/package.json',import.meta.url))('viem')
 
 test('key authority is separate and configuration alone cannot certify records', () => {
   const source = configuration().externalKeySource
@@ -15,6 +15,10 @@ test('key authority is separate and configuration alone cannot certify records',
   for (const change of [{ gateway: { id: 97 } }, { relayerUrl: '' }, { contracts: {} }])
     assert.throws(() => keySource(undefined, { ...chain, fhevm: { ...chain.fhevm, ...change } }), /key source/)
 })
+
+// A stand-in vault, so these offline checks do not depend on the published record.
+const vault = { queue: '0x' + 'cd'.repeat(20), runtimeHash: keccak256('0x6001') }
+const inspect = (call, target = vault) => read(call, target)
 
 const block = { number: '0x2a', hash: '0x' + 'ab'.repeat(32) }
 function fixture(change = () => {}) {
@@ -81,9 +85,9 @@ test('only read configured contracts at one finalized block and check identity t
   assert.deepEqual(requests.filter(r => r.method === 'eth_getBlockByNumber').map(r => r.params),
     [['finalized', false], [block.number, false]])
   assert.deepEqual(requests.filter(r => r.method === 'eth_getCode').map(r => r.params),
-    Object.values(configuration().targets).map(a => [a, block.number]))
+    Object.values(configuration(undefined, vault).targets).map(a => [a, block.number]))
   assert.equal(requests.filter(r => r.method === 'eth_chainId').length, 2)
-  assert.equal(Object.keys(report.codeHashes).length, 7)
+  assert.equal(Object.keys(report.codeHashes).length, 8)
   const reads = requests.filter(r => r.method === 'eth_call')
   assert.equal(reads.length, 10)
   assert.ok(reads.every(r => r.params[1] === block.number))
@@ -95,6 +99,16 @@ test('only read configured contracts at one finalized block and check identity t
   assert.equal(new Set(calls.map(r => r.params[0].data)).size, 3)
   assert.ok(calls.every(r => r.params[0].to === configuration().targets.hcuLimit && r.params[1] === block.number))
   assert.deepEqual(report.limits, { hcu: 42, depth: 42, blockHcu: 42 })
+})
+
+test('a recorded vault must hold the reviewed code, and no record means no vault is read', async () => {
+  await assert.rejects(inspect(fixture().call, { ...vault, runtimeHash: '0x' + '12'.repeat(32) }), /Queue runtime mismatch/)
+  const f = fixture()
+  const report = await inspect(f.call, null)
+  assert.equal(report.targets.queue, undefined)
+  assert.equal(Object.keys(report.codeHashes).length, 7)
+  assert.equal(configuration(undefined, null).queueConfigured, false)
+  assert.equal(configuration(undefined, vault).queueConfigured, true)
 })
 
 test('reject malformed, swapped and padded contract versions',async()=>{
