@@ -393,6 +393,20 @@ From `contracts-reference` after compilation, run `node --import tsx ops/prepare
 
 A passing prediction cannot send a transaction. After separate authorization and deployment, verify the finalized code and initial pause, verify encryption records and rehearse recovery before considering a two-member deposit opening. Testnet only. Not audited.
 
+### Verify a deployed vault before opening deposits
+
+Use the [creation verifier](contracts-reference/ops/verify-creation.ts) only after a separately authorized direct deployment on BSC Testnet. No live deployment is claimed here. From `contracts-reference`, compile the reviewed contracts and pipe the original completed preflight JSON with three additional fields to `node --import tsx ops/verify-creation.ts --check`. Keep the file outside Git. Preserve the **original** deployment nonce.
+
+| Additional field | Required evidence |
+| --- | --- |
+| `transactionHash` | Public hash of the direct contract creation transaction |
+| `vaultRuntimeHash` | Independently reviewed Keccak-256 hash of the deployed vault code, including immutable values |
+| `councilRuntimeHash` | Equivalent independent runtime hash for the predicted council |
+
+Use lowercase, nonzero 32-byte hashes with the `0x` prefix. Never copy the hashes under inspection into the trusted fields. The command sends public lookups to the BSC Testnet RPC and keeps operator labels local. It rebuilds the constructor, checks the deployer, zero value, address, receipt and transaction position against the finalized chain, then checks the paused vault and council configuration. A failure stops the review. If finality is pending, wait and check the same transaction again.
+
+The report is a read-only observation from one RPC. Confirm it independently before any operational decision. It cannot authorize deposits, verify private balances or prove a withdrawal. See the [simulated acceptance and rejection cases](contracts-reference/test/prepare-vault.test.ts).
+
 ### Emergency savings walkthrough
 
 Reserve Check estimates a buffer. It does not create a funded goal. The local contract test named "emergency goal" wraps 500 sample units, sets aside 100 in a separate flexible goal and requests 40 from it. The other goal keeps 400. Settlement alone does not credit the wallet. Collection credits 39.843750 confidential units after a 0.156250 fee. Optional finalization converts them to public units. The emergency goal retains 60. Locked principal requires maturity and release. No emergency override exists.

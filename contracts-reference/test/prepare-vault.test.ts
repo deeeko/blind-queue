@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { keccak256, zeroHash } from 'viem';
+import { encodeDeployData, keccak256, stringToHex, zeroHash, type PublicClient } from 'viem';
+import { verifyCreation } from '../ops/verify-creation.js';
 import { prepare, template } from '../ops/prepare-vault.js';
 import { preflight, offlineReview } from '../ops/preflight-vault.js';
 
@@ -130,4 +131,63 @@ test('preflight rejects changed evidence, occupied addresses and pending deploye
     timeout:/interrupted/,malformed:/invalid nonce/,latest:/deployer nonce/,
     pending:/deployer nonce/,'0x2a':/deployer nonce/}))
     await assert.rejects(preflight(reader(fault),sample),reason);
+});
+
+test('creation review binds the original constructor, receipt, finalized block and closed vault',async()=>{
+  const {plan}=offlineReview(sample);
+  const artifact=JSON.parse(readFileSync(new URL(
+    '../artifacts/contracts/TestnetGoalVault.sol/TestnetGoalVault.json',import.meta.url),'utf8'));
+  const input=encodeDeployData({abi:artifact.abi,bytecode:artifact.bytecode,
+    args:[sample.token,addresses.slice(1),[11,12,13,14,15],16,17]});
+  const record={...sample,transactionHash:keccak256('0x01'),
+    vaultRuntimeHash:keccak256('0x6004'),councilRuntimeHash:keccak256('0x6005')};
+  const baseline=reader();
+  function client(fault='') {
+    const position={from:sample.deployer,to:null,blockNumber:fault==='pending'?43n:41n,
+      blockHash:keccak256('0x02'),transactionIndex:0};
+    return {
+      ...baseline,
+      async getTransaction(){return {...position,hash:record.transactionHash,chainId:97,
+        value:fault==='value'?1n:0n,nonce:fault==='nonce'?1:0,input};},
+      async getTransactionReceipt(){return {...position,transactionHash:record.transactionHash,
+        contractAddress:fault==='address'?plan.council:plan.vault,
+        transactionIndex:fault==='position'?1:0,status:fault==='revert'?'reverted':'success'};},
+      async getBlock({blockNumber}:{blockNumber?:bigint}){
+        if(blockNumber===41n)return {number:41n,hash:fault==='fork'?zeroHash:position.blockHash,
+          transactions:[fault==='other'?zeroHash:record.transactionHash]};
+        return {number:42n,hash:sample.creationHash,timestamp:100n};
+      },
+      async getCode(args:{address:typeof plan.vault;blockNumber:bigint}){
+        if(args.address===plan.vault)return '0x6004';
+        if(args.address===plan.council)return '0x6005';
+        return baseline.getCode(args);
+      },
+      async readContract({functionName:f,args}:{functionName:string;args:unknown[]}){
+        if(f==='members')return addresses[1+Number(args[0])];
+        if(f==='hasRole')return args[0]!==zeroHash && args[1]===plan.council;
+        if(f.endsWith('_ROLE'))return keccak256(stringToHex(f));
+        const values:Record<string,unknown>={underlying:sample.underlying.address,decimals:6,rate:1n,
+          token:sample.token,vault:plan.vault,council:plan.council,adapter:plan.vault,
+          J:256,CAP:10n**15n,FEE_SHIFT:8,pendingLend:0n,roundLength:11,cooling:12,
+          stuckAfter:13,freezeTtl:14,lendDelay:15,rotationDelay:16n,window:17n,
+          depositsPaused:fault!=='open',nextId:fault==='prior'?1n:0n,goalCount:0n,
+          currentRound:1n,rounds:[1,200]};
+        assert.ok(Object.hasOwn(values,f));
+        return values[f];
+      },
+    } as unknown as PublicClient;
+  }
+  const result=await verifyCreation(client(),record);
+  assert.equal(result.creationBlock,'41');
+  assert.equal(result.state.blockNumber,'42');
+  assert.equal(result.activationEnabled,false);
+  assert.equal(result.submissionEnabled,false);
+  assert.doesNotMatch(JSON.stringify(result),/roster|confirmed|device/);
+  for(const [fault,reason] of Object.entries({nonce:/creation transaction/,value:/creation transaction/,
+    revert:/receipt/,address:/receipt/,position:/transaction position/,pending:/not finalized/,
+    fork:/canonical block/,other:/canonical block/,open:/must start paused/,prior:/prior council/}))
+    await assert.rejects(verifyCreation(client(fault),record),reason);
+  await assert.rejects(verifyCreation(client(),{...record,roundSeconds:12}),/constructor data/);
+  await assert.rejects(verifyCreation(client(),{...record,vaultRuntimeHash:record.councilRuntimeHash}),/runtime hash/);
+  await assert.rejects(verifyCreation(client(),{...record,transactionHash:zeroHash}),/nonzero/);
 });
