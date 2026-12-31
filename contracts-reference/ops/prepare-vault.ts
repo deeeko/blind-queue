@@ -5,12 +5,15 @@ import { planVault } from './plan-vault.js';
 const token = '0xbD875FBC6048461f703691793049Da082CeF9e78';
 // These protocol contracts cannot act as independent council operators.
 const infrastructure = new Set([
+  token,
+  '0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc', // underlying
   '0x9Adac873Ae2f737AF011f0778305Cff0B220ac36', // ACL
   '0xDd378841F0125656b97818d9d371e1027Df4c424', // input verifier
   '0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB', // KMS verifier
   '0xC320dd3d4e15D8E4c20dff42fE09Aa936A88b3ED', // protocol configuration
   '0x7bDfa66E82659de3e47C6bc69E97B82f7142441E', // HCU limit
 ].map(address => address.toLowerCase()));
+export const reservedAddress = (address: string) => infrastructure.has(address.toLowerCase());
 const roles = ['administration', 'deposits', 'guardians'] as const;
 const timers = ['roundSeconds', 'coolingSeconds', 'recoverySeconds', 'freezeSeconds',
   'lendDelaySeconds', 'rotationDelaySeconds', 'windowSeconds'] as const;
@@ -38,7 +41,7 @@ export function prepare(input: unknown) {
     return group as Address[];
   });
   if (typeof data.deployer !== 'string') throw Error('Invalid deployer');
-  if ([data.deployer, ...members].some(address => infrastructure.has(address.toLowerCase())))
+  if ([data.deployer, ...members].some(reservedAddress))
     throw Error('Protocol infrastructure cannot control the vault');
   for (const key of ['tokenRuntimeHash', 'creationHash']) {
     if (typeof data[key] !== 'string' || !/^0x[0-9a-f]{64}$/.test(data[key])) throw Error('Invalid ' + key);

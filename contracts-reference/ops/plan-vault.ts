@@ -36,15 +36,30 @@ export function planVault(input: Plan) {
     throw Error('Overlapping deployment addresses');
   if (times.length !== 5 || [...times, rotationDelay, window].some(n =>
     !Number.isSafeInteger(n) || n <= 0 || n >= 2 ** 48)) throw Error('Invalid timers');
-  const artifact = JSON.parse(readFileSync(new URL(
-    '../artifacts/contracts/' + variant + '.sol/' + variant + '.json', import.meta.url), 'utf8'));
-  if (artifact.contractName !== variant || !/^0x([0-9a-f]{2})+$/.test(artifact.bytecode) ||
-      keccak256(artifact.bytecode) !== input.creationHash) throw Error('Unreviewed creation code');
-  const init = encodeDeployData({ abi: artifact.abi, bytecode: artifact.bytecode,
-    args: [token.address, members, times, rotationDelay, window] });
+  const init = creationData(variant, input.creationHash, token.address, members, times, rotationDelay, window);
   return { variant, chainId, vault, council, deployer, nonce: nonce.toString(), token: { ...token },
     administration: members.slice(0, 3), deposits: members.slice(3, 6), guardians: members.slice(6),
     roundSeconds: times[0], coolingSeconds: times[1], recoverySeconds: times[2],
     freezeSeconds: times[3], lendDelaySeconds: times[4], rotationDelay, window,
     creationHash: input.creationHash, initHash: keccak256(init), submissionEnabled: false };
+}
+
+function creationData(variant: string, expected: Hex, token: Address, members: Address[],
+  times: number[], rotationDelay: number, window: number) {
+  const artifact = JSON.parse(readFileSync(new URL(
+    '../artifacts/contracts/' + variant + '.sol/' + variant + '.json', import.meta.url), 'utf8'));
+  if (artifact.contractName !== variant || !/^0x([0-9a-f]{2})+$/.test(artifact.bytecode) ||
+      keccak256(artifact.bytecode) !== expected) throw Error('Unreviewed creation code');
+  return encodeDeployData({ abi: artifact.abi, bytecode: artifact.bytecode,
+    args: [token, members, times, rotationDelay, window] });
+}
+
+export function reviewedCreation(plan: ReturnType<typeof planVault>) {
+  if (plan.chainId !== 97 || plan.variant !== 'TestnetGoalVault') throw Error('Unexpected plan');
+  const data = creationData('TestnetGoalVault', plan.creationHash, plan.token.address,
+    [...plan.administration, ...plan.deposits, ...plan.guardians],
+    [plan.roundSeconds, plan.coolingSeconds, plan.recoverySeconds, plan.freezeSeconds, plan.lendDelaySeconds],
+    plan.rotationDelay, plan.window);
+  if (keccak256(data) !== plan.initHash) throw Error('Changed constructor');
+  return data;
 }

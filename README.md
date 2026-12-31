@@ -376,6 +376,14 @@ The default contract tests use an in-memory network and simulated encryption. Th
 
 </details>
 
+### Check a deployment wallet before choosing operators
+
+From `contracts-reference`, pipe a local JSON object containing only the public `deployer` address to `node --import tsx ops/preflight-vault.ts --wallet`. You may also include `administration`, `deposits` and `guardians` as three-slot arrays of public addresses, using `null` for vacancies. Keep the file outside Git. Never enter wallet credentials.
+
+This command queries only the deployer on BSC Testnet. It checks for deployed code, compares finalized, latest and pending transaction counts, and reports the smaller of the finalized and pending tBNB balances. Operator addresses stay local. It rejects duplicates, known infrastructure addresses and unstable evidence. This direct deployment flow requires a wallet with no deployed code.
+
+Exit 2 means a seat is missing or the wallet has no gas funds. Exit 1 means the check failed. Exit 0 means all seats have addresses and some tBNB is visible. Ownership, operator independence and fee coverage still require separate checks. Recheck the nonce before deployment.
+
 ### Offline vault activation review
 
 The [preflight](contracts-reference/ops/preflight-vault.ts) extends the basic prediction below. From `contracts-reference`, run `node --import tsx ops/preflight-vault.ts --template`. Keep the completed file outside the repository. Provide independently reviewed addresses and runtime hashes for the wrapper implementation and underlying token. List the nine council addresses in administration, deposits and guardians order. For each seat, use local numeric labels from 1 to 9999 for the operator, device and recovery dependency. Reuse labels within each category for shared dependencies. Confirm each record only after checking with that operator. Never include credentials.
@@ -392,6 +400,14 @@ From `contracts-reference` after compilation, run `node --import tsx ops/prepare
 - Check the wrapper runtime hash independently on chain 97. Offline validation checks its format only. Review the resulting role order, timings, predicted addresses and initialization hash together.
 
 A passing prediction cannot send a transaction. After separate authorization and deployment, verify the finalized code and initial pause, verify encryption records and rehearse recovery before considering a two-member deposit opening. Testnet only. Not audited.
+
+### Estimate the deployment fee without signing
+
+After offline review, optionally pipe the same completed preflight JSON to `node --import tsx ops/preflight-vault.ts --quote` from `contracts-reference`. This mode sends the deployment bytecode, public council addresses, deployer and constructor settings to the BSC Testnet RPC for simulation. Keep the review offline if those details cannot be shared. The command sends no operator dependency labels and cannot sign or broadcast a transaction.
+
+The report identifies the reviewed constructor hash and finalized block. It multiplies estimated gas units by the observed gas price in integer wei and compares the result with the lower of the finalized and pending deployer balances. It excludes future approvals, deposits, retries and any wallet safety margin. A matching balance covers only this estimate. Check the actual wallet fee before any separately approved deployment.
+
+Exit 0 indicates the estimate is covered. Exit 2 reports a shortfall. Exit 1 means the estimate is unavailable or the checks failed. An RPC may reject simulation for insufficient funds before returning a gas estimate. Never interpret a failed estimate as zero cost. The tool rejects snapshots older than 90 seconds, changed gas prices and conflicting transaction counts. Repeat the check when the report expires or the plan changes.
 
 ### Verify a deployed vault before opening deposits
 
