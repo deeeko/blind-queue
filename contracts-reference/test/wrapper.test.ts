@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeAbiParameters, parseAbiParameters } from 'viem';
+import { encodeAbiParameters, keccak256, parseAbiParameters } from 'viem';
 import { setup, T } from './helpers.js';
 
 test('full local wrapper rejects additional funding without consuming funds or allowance', async () => {
@@ -99,4 +99,197 @@ test('local wrapper: exact approval, confidential term, maturity, request and on
   await vault.write.withdraw(as(saver));
   assert.equal(await wrapped(), amount - amount / 256n);
   assert.equal(await read(await vault.read.owedTo([owner])), 0n);
+});
+
+test('goal admission: closed vault, two approvals, encrypted funding, pause and one collection', async () => {
+  const {verifyVault} = await import('../ops/verify-vault.js');
+  const {viem,users,admin,as,pub,enc,read,skip,fhevm}=await setup('GoalVault');
+  const [saver,other,,,,operator,backup]=users;
+  const owner=saver.account.address;
+  const plain=await viem.deployContract('LocalDollar');
+  const token=await viem.deployContract('LocalWrapper',[plain.address]);
+  const members=users.slice(2,11).map((u:typeof saver)=>u.account.address);
+  const times=[T.round,T.cooling,T.stuck,T.ttl,T.lend];
+  const vault=await viem.deployContract('ClosedGoalHarness',[token.address,members,times,T.round,T.cooling]);
+  const council=await viem.getContractAt('VaultCouncil',await vault.read.council());
+  const pin=async(address:`0x${string}`)=>({address,runtimeHash:keccak256(await pub.getCode({address}))});
+  const review={chainId:31337 as const, deployer:admin.account.address, members,times,
+    rotationDelay:T.round,window:T.cooling,vault:await pin(vault.address),
+    council:await pin(council.address),token:await pin(token.address)};
+  assert.equal((await verifyVault(pub,review,true)).depositsPaused,true);
+  const goal='0x'+'ab'.repeat(32);
+  const amount=10_000_000n;
+  const wrapped=async(address:string)=>read(await token.read.confidentialBalanceOf([address]));
+  const deposit=async()=>token.write.confidentialTransferAndCall([
+    vault.address,...await enc(token.address,saver,amount),'0x474f414c'+goal.slice(2)],as(saver));
+  await plain.write.mint([owner,amount]);
+  await plain.write.approve([token.address,amount],as(saver));
+  await token.write.wrap([owner,amount],as(saver));
+  assert.equal(await plain.read.allowance([owner,token.address]),0n);
+  await assert.rejects(deposit(),/Paused/);
+  assert.equal(await wrapped(owner),amount);
+  assert.equal(await vault.read.goalCount(as(saver)),0n);
+  async function pause(value:boolean){
+    const payload=encodeAbiParameters([{type:'bool'}],[value]);
+    await council.write.proposePause([value],as(operator));
+    const id=await council.read.nextId();
+    await assert.rejects(council.write.execute([id,payload]),/NotReady/);
+    await assert.rejects(council.write.approve([id,keccak256(payload)],as(operator)),/Unauthorized/);
+    await council.write.approve([id,keccak256(payload)],as(backup));
+    await council.write.execute([id,payload]);
+    assert.equal(await vault.read.depositsPaused(),value);
+  }
+  await pause(false);
+  await assert.rejects(verifyVault(pub,review,true),/must start paused/);
+  await deposit();
+  assert.equal(await wrapped(owner),0n);
+  assert.equal(await wrapped(vault.address),amount);
+  const handle=await vault.read.goalBalance([goal],as(saver));
+  const decrypt=(user:typeof saver)=>fhevm.helpers.decryptUint64({
+    euint64:handle,contractAddress:vault.address,userAddress:user.account.address});
+  await skip(60);
+  assert.equal(await decrypt(saver),amount);
+  await assert.rejects(decrypt(other));
+  assert.equal(await vault.read.goalCount(as(other)),0n);
+  await pause(true);
+  await assert.rejects(verifyVault(pub,review,true),/prior council activity/);
+  await vault.write.requestGoal([goal,...await enc(vault.address,saver,amount)],as(saver));
+  await skip(T.round);
+  await vault.write.close();
+  await vault.write.compute();
+  await skip(T.cooling);
+  await vault.write.settle([1n,owner]);
+  await vault.write.withdraw(as(saver));
+  await vault.write.withdraw(as(saver));
+  assert.equal(await wrapped(owner),amount-amount/256n);
+  assert.equal(await wrapped(vault.address),amount/256n);
+  assert.equal(await read(await vault.read.owedTo([owner])),0n);
+  assert.equal(await read(await vault.read.goalBalance([goal],as(saver))),0n);
+});
+
+test('local conversion: encrypted request, interrupted settlement, proof-bound exact payout once', async () => {
+  const { viem, users, as, read, enc, fhevm, pub } = await setup('SavingsVault');
+  const [saver, relay] = users;
+  const owner = saver.account.address;
+  const plain = await viem.deployContract('LocalDollar');
+  const wrapper = await viem.deployContract('LocalWrapper', [plain.address]);
+  const total = 12_000_001n;
+  await plain.write.mint([owner,total]);
+  await plain.write.approve([wrapper.address,total],as(saver));
+  await wrapper.write.wrap([owner,total],as(saver));
+  const privateBalance = async () => read(await wrapper.read.confidentialBalanceOf([owner]));
+  const held = () => plain.read.balanceOf([wrapper.address]);
+  assert.equal(await plain.read.allowance([owner,wrapper.address]),0n);
+  for (const amount of [1n, 5_000_000n, 7_000_000n]) {
+    const before = await privateBalance();
+    const [input, proof] = await enc(wrapper.address,saver,amount);
+    const hash = await wrapper.write.unwrap([owner,owner,input,proof],as(saver));
+    const receipt = await pub.waitForTransactionReceipt({hash});
+    const events = await wrapper.getEvents.UnwrapRequested({},{
+      fromBlock:receipt.blockNumber,toBlock:receipt.blockNumber});
+    assert.equal(events.length,1);
+    const id = events[0].args.unwrapRequestId;
+    assert.equal(await privateBalance(),before-amount);
+    assert.equal(await held(),(await privateBalance())+amount);
+    assert.equal((await wrapper.read.unwrapRequester([id])).toLowerCase(),owner.toLowerCase());
+    const {clearValue,checkSignaturesArgs} = await fhevm.helpers.decryptPublicUint64WithSignatures({euint64:id});
+    assert.equal(clearValue,amount);
+    const settle = (n:bigint) => wrapper.write.finalizeUnwrap([id,n,checkSignaturesArgs.decryptionProof],as(relay));
+    await assert.rejects(settle(amount+1n));
+    assert.equal(await held(),before);
+    await settle(amount);
+    await assert.rejects(settle(amount),/InvalidUnwrapRequest/);
+    assert.equal(await held(),await privateBalance());
+    assert.equal((await plain.read.balanceOf([owner]))+(await held()),total);
+    assert.equal(await plain.read.balanceOf([relay.account.address]),0n);
+  }
+  assert.equal(await plain.read.balanceOf([owner]),total);
+});
+
+test('two concurrent unwraps settle in reverse order without crediting a direct donation', async () => {
+  const { viem, users, as, read, enc, fhevm, pub } = await setup('SavingsVault');
+  const [a,b] = users;
+  const plain = await viem.deployContract('LocalDollar');
+  const wrapper = await viem.deployContract('LocalWrapper', [plain.address]);
+  const held = () => plain.read.balanceOf([wrapper.address]);
+  const balance = async (user:typeof a) => read(await wrapper.read.confidentialBalanceOf([user.account.address]));
+  const pending: {id:`0x${string}`; amount:bigint; proof:`0x${string}`}[] = [];
+  for (const [saver,amount] of [[a,5n],[b,7n]] as const) {
+    const owner = saver.account.address;
+    await plain.write.mint([owner,11n]);
+    await plain.write.approve([wrapper.address,10n],as(saver));
+    await wrapper.write.wrap([owner,10n],as(saver));
+    const [input,proof] = await enc(wrapper.address,saver,amount);
+    const hash = await wrapper.write.unwrap([owner,owner,input,proof],as(saver));
+    const {blockNumber} = await pub.waitForTransactionReceipt({hash});
+    const [event] = await wrapper.getEvents.UnwrapRequested({},{fromBlock:blockNumber,toBlock:blockNumber});
+    const id = event.args.unwrapRequestId;
+    const {checkSignaturesArgs} = await fhevm.helpers.decryptPublicUint64WithSignatures({euint64:id});
+    pending.push({id,amount,proof:checkSignaturesArgs.decryptionProof});
+  }
+  await plain.write.transfer([wrapper.address,1n],as(a));
+  const reconcile = async () => {
+    const obligations = await balance(a) + await balance(b) + pending.reduce((sum,p)=>sum+p.amount,0n);
+    assert.equal(await held(),obligations+1n);
+  };
+  await reconcile();
+  await assert.rejects(wrapper.write.finalizeUnwrap([pending[0].id,5n,pending[1].proof],as(b)));
+  await reconcile();
+  while (pending.length) {
+    const {id,amount,proof} = pending.pop()!;
+    await wrapper.write.finalizeUnwrap([id,amount,proof],as(a));
+    await reconcile();
+  }
+  assert.equal(await plain.read.balanceOf([a.account.address]),5n);
+  assert.equal(await plain.read.balanceOf([b.account.address]),8n);
+  assert.equal(await balance(a),5n);
+  assert.equal(await balance(b),3n);
+});
+
+test('emergency goal: withdraw part of flexible funds through public payout without touching rent', async () => {
+  const {viem,users,as,pub,enc,read,skip,fhevm}=await setup('GoalVault');
+  const [saver,relay]=users;
+  const owner=saver.account.address;
+  const plain=await viem.deployContract('LocalDollar');
+  const token=await viem.deployContract('LocalWrapper',[plain.address]);
+  const members=users.slice(2,11).map((u:typeof saver)=>u.account.address);
+  const vault=await viem.deployContract('GoalVault',[token.address,members,
+    [T.round,T.cooling,T.stuck,T.ttl,T.lend],T.round,T.cooling]);
+  const rent='0x'+'11'.repeat(32), emergency='0x'+'22'.repeat(32);
+  const total=500_000_000n, reserve=100_000_000n, requested=40_000_000n;
+  const fee=requested/256n, payout=requested-fee;
+  const balance=async(id:string)=>read(await vault.read.goalBalance([id],as(saver)));
+  const wrapped=async(address:string)=>read(await token.read.confidentialBalanceOf([address]));
+  await plain.write.mint([owner,total]);
+  await plain.write.approve([token.address,total],as(saver));
+  await token.write.wrap([owner,total],as(saver));
+  await token.write.confidentialTransferAndCall([vault.address,...await enc(token.address,saver,total),
+    '0x474f414c'+rent.slice(2)],as(saver));
+  await vault.write.move([rent,emergency,...await enc(vault.address,saver,reserve)],as(saver));
+  await vault.write.requestGoal([emergency,...await enc(vault.address,saver,requested)],as(saver));
+  assert.equal(await balance(emergency),reserve-requested);
+  assert.equal(await balance(rent),total-reserve);
+  await assert.rejects(vault.write.requestGoal([rent,...await enc(vault.address,saver,1n)],as(saver)),/MixedSources/);
+  await skip(T.round);
+  await vault.write.close();
+  await vault.write.compute();
+  await skip(T.cooling);
+  await vault.write.settle([1n,owner]);
+  assert.equal(await wrapped(owner),0n);
+  await vault.write.withdraw(as(saver));
+  assert.equal(await wrapped(owner),payout);
+  assert.equal(await plain.read.balanceOf([owner]),0n);
+  const hash=await token.write.unwrap([owner,owner,...await enc(token.address,saver,payout)],as(saver));
+  const {blockNumber}=await pub.waitForTransactionReceipt({hash});
+  const [event]=await token.getEvents.UnwrapRequested({},{fromBlock:blockNumber,toBlock:blockNumber});
+  const id=event.args.unwrapRequestId;
+  const {clearValue,checkSignaturesArgs}=await fhevm.helpers.decryptPublicUint64WithSignatures({euint64:id});
+  assert.equal(clearValue,payout);
+  await token.write.finalizeUnwrap([id,payout,checkSignaturesArgs.decryptionProof],as(relay));
+  assert.equal(await plain.read.balanceOf([owner]),payout);
+  assert.equal(await wrapped(owner),0n);
+  assert.equal(await balance(rent),total-reserve);
+  assert.equal(await balance(emergency),reserve-requested);
+  assert.equal(await wrapped(vault.address),total-requested+fee);
+  assert.equal(await plain.read.balanceOf([token.address]),total-payout);
 });

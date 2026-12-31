@@ -72,7 +72,10 @@ export function useInstalledWallet() {
   const [switching, setSwitching] = useState(false)
   const stop = useRef<(() => void) | undefined>(undefined)
   const generation = useRef(0)
+  // Keep only the consented provider and identity in memory. Never cache a balance.
+  const verified = useRef<{item:Choice; account:string} | undefined>(undefined)
   function clear() {
+    verified.current = undefined
     ++generation.current
     stop.current?.()
     stop.current = undefined
@@ -84,13 +87,27 @@ export function useInstalledWallet() {
   function connect(item: Choice, resume = false) {
     if (status?.state === 'pending' && !resume) return
     clear()
+    start(item,resume)
+  }
+  function start(item:Choice,resume:boolean,expected?:string) {
     const id = generation.current
     pick(item)
     stop.current = checkWallet(item.provider, next => {
       if (id !== generation.current) return
+      if (next.state !== 'ready' && next.state !== 'pending') {
+        verified.current = undefined
+        if (expected) {
+          pick(undefined)
+          set({state:'changed'})
+          return
+        }
+      }
       set(next)
       if (next.state === 'ready') show(false)
-    }, 60000, resume, true)
+    }, expected ? 12000 : 60000, resume, true, {
+      expected,
+      verified(account) { if (generation.current === id) verified.current = {item,account} },
+    })
   }
   async function switchToTestnet() {
     if (!choice || status?.state !== 'wrong') return
@@ -125,16 +142,28 @@ export function useInstalledWallet() {
     }
   }
   useEffect(() => {
+    let away = false
     const hide = () => {
-      if (!document.hidden) return
+      if (!document.hidden) {
+        if (!away) return
+        away = false
+        const prior = verified.current
+        if (prior) start(prior.item,true,prior.account)
+        return
+      }
+      away = true
+      if (verified.current) show(false)
       ++generation.current
       stop.current?.()
       stop.current = undefined
       setSwitching(false)
       set(undefined)
     }
+    const leave = () => { away = false; clear(); show(false) }
     document.addEventListener('visibilitychange', hide)
+    window.addEventListener('pagehide', leave)
     return () => {
+      window.removeEventListener('pagehide', leave)
       document.removeEventListener('visibilitychange', hide)
       ++generation.current
       stop.current?.()
@@ -144,7 +173,7 @@ export function useInstalledWallet() {
     if (status?.state !== 'ready') clear()
     show(false)
   }
-  return { status, choice, open, connect, switchToTestnet, close, clear, show, missing, switching }
+  return { account: status?.state==='ready' ? verified.current?.account : undefined, status, choice, open, connect, switchToTestnet, close, clear, show, missing, switching }
 }
 
 export function InstalledWallets({ session }: { session: ReturnType<typeof useInstalledWallet> }) {

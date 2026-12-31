@@ -1,5 +1,5 @@
 \chapter{Case study: the Binance theft of 29 October 2026}
-\begin{warn}{First, the limit.} Blind Queue as built could \textbf{not} have protected Binance. The theft hit an exchange's own hot wallets, not a savings pool. Whoever can sign for a wallet can empty it. What follows asks a narrower question: \emph{if} such funds had sat in a contract whose only exit was a queue, what would have changed?\end{warn}
+\begin{warn}{First, the limit.} Blintra as built could \textbf{not} have protected Binance. The theft hit an exchange's own hot wallets, not a savings pool. Whoever can sign for a wallet can empty it. What follows asks a narrower question: \emph{if} such funds had sat in a contract whose only exit was a queue, what would have changed?\end{warn}
 \section{What happened}
 Times are UTC. Reports differ in places and no full account from Binance existed as of 18 November.
 \begin{longtable}{@{}L{19mm}L{100mm}L{27mm}@{}}\toprule\hd{Time}&\hd{Event}&\hd{Source}\\\midrule\endhead
@@ -30,5 +30,5 @@ With a freeze at the first public reports, a cooling period of 27 minutes would 
 \item \textbf{The business needs instant payouts.} An exchange cannot make every customer wait two hours. A small instant wallet beside a large queued reserve is the realistic form.
 \item \textbf{The freeze expires} before the theft is resolved.\end{itemize}
 \section{The shock to lending pools}
-This is a separate matter. After the theft, people withdrew from Aave too. During its freeze, withdrawals pushed the largest stablecoin pools to 92--100\% use \src{21}. That is the cash shortage Blind Queue is made for. Withdrawals from Aave were \emph{not} frozen, and we found no reliable total for how much left. Reports describe no bad debt from the attacker's loan. \SO
+This is a separate matter. After the theft, people withdrew from Aave too. During its freeze, withdrawals pushed the largest stablecoin pools to 92--100\% use \src{21}. That is the cash shortage Blintra is made for. Withdrawals from Aave were \emph{not} frozen, and we found no reliable total for how much left. Reports describe no bad debt from the attacker's loan. \SO
 \begin{plain}A queue does not stop a break-in. It buys time between the break-in and the money leaving. Time helps only if someone separate from the victim is watching.\end{plain}

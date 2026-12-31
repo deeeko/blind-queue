@@ -1,4 +1,4 @@
-name: Verify Blind Queue
+name: Verify Blintra
 on:
   pull_request:
   push:

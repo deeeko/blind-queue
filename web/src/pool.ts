@@ -48,7 +48,7 @@ export type Round = {
 export const fullCash = cash + BigInt(example.before.lent)
 export type SamplePool = 'loan' | 'vault' | 'delayed'
 export const poolNames = {
-  loan: 'Loan example',
+  loan: 'Limited cash',
   vault: 'Savings vault',
   delayed: 'No cash',
 }

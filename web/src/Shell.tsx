@@ -103,7 +103,7 @@ export function Shell({
           </button>
           <a href="/" className="brand">
             <img src={mark} alt="" />
-            blind queue
+            blintra
           </a>
           <div className="network">
             <img alt="" src={bnb} />
@@ -128,7 +128,7 @@ export function Shell({
         onClose={() => setExpanded(false)}
       >
         <div className="row">
-          <strong>Blind Queue</strong>
+          <strong>Blintra</strong>
           <button aria-label="Close menu" onClick={closeDrawer}>
             <Icon name="cancel" />
           </button>

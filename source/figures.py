@@ -11,7 +11,7 @@ for sw in('cash','nerve_whale','nerve_crowd','fear'):
             for m in('FCFS','PUBLIC','BLIND'):
                 a=g[sw,v,m,'small'];row+=[100*float(a['mean']),100*float(a['p5']),100*float(a['p95']),100*float(g[sw,v,m,'joined']['mean'])]
             f.write(','.join(f'{x:.3f}' for x in row)+'\n')
-N={'FCFS':'First come, first served','PUBLIC':'Public equal share','BLIND':'Blind Queue'}
+N={'FCFS':'First come, first served','PUBLIC':'Public equal share','BLIND':'Blintra'}
 M=[('small','Small savers paid in round 1'),('worst','Worst treated small saver'),('gap','Gap in treatment (points)'),('paid_nothing','Requests paid nothing'),('joined','Savers who joined the exit')]
 o=[]
 for k,l in M:

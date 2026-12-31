@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeAbiParameters,parseAbiParameters} from 'viem';
+import {keccak256,encodeAbiParameters,parseAbiParameters} from 'viem';
 import {setup,T,usd} from './helpers.js';
 
 const zero='0x'+'00'.repeat(32), a='0x'+'01'.repeat(32), b='0x'+'02'.repeat(32);
@@ -254,4 +254,85 @@ test('reconnect: enumerate encrypted positions by wallet, including locked and r
   assert.equal(await s.read(released[1]),usd(35));
   assert.equal(Number(released[3]),0);
   assert.equal(await restored.read.goalCount(as(alice)),3n);
+});
+
+test('goal rehearsal binds the exact local creation and refuses the wrong vault or chain',async()=>{
+  const {planVault}=await import('../ops/plan-vault.js');
+  const {default:artifact}=await import('../artifacts/contracts/GoalVault.sol/GoalVault.json',{with:{type:'json'}});
+  const {pub,q,admin,users,token}=await fixture();
+  const block=await pub.getBlock({blockTag:'latest',includeTransactions:true});
+  const tx=block.transactions.find((item:{to:string|null})=>item.to===null);
+  assert.ok(tx);
+  const input={
+    variant:'GoalVault' as const,chainId:31337 as const,deployer:admin.account.address,nonce:BigInt(tx.nonce),
+    token:{address:token.address,runtimeHash:keccak256(await pub.getCode({address:token.address}))},
+    members:users.slice(2,11).map((w:{account:{address:`0x${string}`}})=>w.account.address),
+    times:[T.round,T.cooling,T.stuck,T.ttl,T.lend],rotationDelay:T.round,window:T.cooling,
+    creationHash:keccak256(artifact.bytecode as `0x${string}`),
+  };
+  const plan=planVault(input);
+  assert.equal(plan.variant,'GoalVault');
+  assert.equal(plan.vault.toLowerCase(),q.address.toLowerCase());
+  assert.equal(plan.council.toLowerCase(),(await q.read.council()).toLowerCase());
+  assert.equal(plan.initHash,keccak256(tx.input));
+  assert.equal(plan.submissionEnabled,false);
+  assert.throws(()=>planVault({...input,variant:'SavingsVault'}),/creation code/);
+  assert.throws(()=>planVault({...input,chainId:97}),/local only/);
+});
+
+test('testnet goal artifact rejects local deployment and binds the reviewed wrapper and controls',async()=>{
+  const {planVault}=await import('../ops/plan-vault.js');
+  const {default:artifact}=await import('../artifacts/contracts/TestnetGoalVault.sol/TestnetGoalVault.json',{with:{type:'json'}});
+  const {viem,token,users,admin}=await fixture();
+  const members=users.slice(2,11).map((u:{account:{address:`0x${string}`}})=>u.account.address);
+  const times=[T.round,T.cooling,T.stuck,T.ttl,T.lend];
+  await assert.rejects(viem.deployContract('TestnetGoalVault',[token.address,members,times,T.round,T.cooling]),/TestnetOnly/);
+  const input={
+    chainId:97 as const,variant:'TestnetGoalVault' as const,deployer:admin.account.address,nonce:0n,
+    token:{address:'0xbD875FBC6048461f703691793049Da082CeF9e78' as const,runtimeHash:a as `0x${string}`},
+    members,times,rotationDelay:T.round,window:T.cooling,
+    creationHash:keccak256(artifact.bytecode as `0x${string}`),
+  };
+  assert.equal(planVault(input).submissionEnabled,false);
+  assert.throws(()=>planVault({...input,chainId:31337}),/BSC testnet only/);
+  assert.throws(()=>planVault({...input,variant:'SavingsVault'}),/creation code/);
+  assert.throws(()=>planVault({...input,token:{...input.token,address:token.address}}),/test token/);
+  assert.throws(()=>planVault({...input,deployer:members[0]}),/Overlapping/);
+  assert.throws(()=>planVault({...input,deployer:'0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc'}),/control address/);
+  assert.ok((artifact.deployedBytecode.length-2)/2<=24576);
+});
+
+test('two savers share a goal identifier across rounds without sharing principal or fees',async()=>{
+  const s=await fixture();
+  const {alice,bob,fund,balance,q,as,enc}=s;
+  const ask=async(user:typeof alice,id:string,n:bigint)=>
+    q.write.requestGoal([id,...await enc(q.address,user,n)],as(user));
+  await fund(alice,a,usd(100));
+  await fund(bob,a,usd(50));
+  await fund(alice,b,usd(20));
+  await ask(alice,a,usd(40)+1n);
+  await ask(bob,a,usd(55));
+  await s.round(1n);
+  await fund(bob,a,usd(3));
+  await ask(alice,b,usd(6));
+  await ask(bob,a,1n);
+  await s.round(2n);
+  await s.skip(T.cooling);
+  const net=(n:bigint)=>n-n/256n;
+  for(const user of [bob,alice])await s.settle(2n,user);
+  await s.withdraw(bob);
+  assert.equal(await s.wallet(bob.account.address),1n);
+  for(const user of [alice,bob])await s.settle(1n,user);
+  await assert.rejects(s.settle(1n,bob),/NothingToDo/);
+  const aliceNet=net(usd(40)+1n)+net(usd(6));
+  const bobNet=net(usd(50))+1n;
+  assert.equal(await s.owed(alice),aliceNet);
+  for(const user of [bob,alice,alice,bob])await s.withdraw(user);
+  assert.equal(await s.wallet(alice.account.address),aliceNet);
+  assert.equal(await s.wallet(bob.account.address),bobNet);
+  assert.equal(await balance(alice,a),usd(60)-1n);
+  assert.equal(await balance(alice,b),usd(14));
+  assert.equal(await balance(bob,a),usd(3)-1n);
+  assert.equal(await s.owed(alice)+await s.owed(bob),0n);
+  assert.equal(await s.wallet(q.address)+aliceNet+bobNet,usd(173));
 });

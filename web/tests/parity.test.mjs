@@ -21,21 +21,39 @@ test('landing savings steps match all six decimals of the local contract example
   assert.equal(await page.locator('#pace-total').innerText(),'200.00')
   assert.equal(await page.locator('#pace-left').innerText(),'400.00')
   await page.locator('#compare summary').click()
-  const chen = example.rows.find((row) => row.name === 'Chen')
-  const saved = BigInt(chen.left) + BigInt(chen.gross)
-  const request = BigInt(chen.request)
+  const saved = 100_000000n
+  const other = 400_000000n
+  const request = 40_000000n
+  const [payout] = calculate(saved, [request]).results
+  assert.equal(payout.net, 39_843750n)
+  assert.equal(payout.fee, 156250n)
   const total = async () => parseAmount(await page.locator('#saved-total').innerText())
   const amounts = () => page.locator('#saved-split dd').allTextContents()
   const exact = (...values) => values.map((v) => formatAmount(v, true))
   assert.equal(await total(), saved)
   await page.locator('.saving-switch').getByText('Requested').click()
   assert.equal(await total(), saved - request)
-  assert.deepEqual(await amounts(), exact(saved - request, request))
+  assert.deepEqual(await amounts(), exact(other, request))
   await page.locator('.saving-switch').getByText('Settled').click()
-  assert.equal(await total(), BigInt(chen.left))
-  assert.deepEqual(await amounts(), exact(request - BigInt(chen.gross), BigInt(chen.net), BigInt(chen.fee)))
+  assert.equal(await total(), saved - payout.gross)
+  assert.deepEqual(await amounts(), exact(other, payout.net, payout.fee))
+  assert.equal(await total() + payout.net + payout.fee, saved)
   await page.locator('.saving-switch').getByText('Saved', { exact: true }).click()
   assert.equal(await total(), saved)
+})
+
+test('reference settlement matches every six-decimal contract allocation including Chen', () => {
+  const { results } = calculate(cash, example.rows.map(row => BigInt(row.request)))
+  assert.ok(example.rows.some(row => row.name === 'Chen'))
+  example.rows.forEach((row, i) => {
+    const actual = results[i]
+    assert.equal(actual.gross, BigInt(row.gross))
+    assert.equal(actual.net, BigInt(row.net))
+    assert.equal(actual.fee, BigInt(row.fee))
+    assert.equal(actual.returned, BigInt(row.request) - BigInt(row.gross))
+    const retained = row.name === 'Chen' ? 100_000000n : 0n
+    assert.equal(retained + actual.returned, BigInt(row.left))
+  })
 })
 
 test('overlapping rounds cannot use fees before the original round finishes cooling', () => {

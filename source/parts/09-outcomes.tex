@@ -4,8 +4,8 @@
 \section{The model}
 \begin{itemize}\item \textbf{Pool.} 200 savers with unequal balances. One large holder owns 25\%. Cash covers 30\% of deposits. Loans repay 10\% of deposits each round.
 \item \textbf{Start of the crisis.} About 10\% of savers truly need money, 5\% leave from nerves, and the large holder leaves.
-\item \textbf{Panic.} Each other saver has a personal limit, on average 35\%. They join once the exit they can \emph{see} passes it. In a public pool they see the amounts and the number of people. In Blind Queue they see only the number of people, plus an extra 5 points of fear, because hidden things worry people.
-\item \textbf{Three pools.} First come, first served, with the large holder quickest. Public equal share. Blind Queue. All three get the same people and the same luck.\end{itemize}
+\item \textbf{Panic.} Each other saver has a personal limit, on average 35\%. They join once the exit they can \emph{see} passes it. In a public pool they see the amounts and the number of people. In Blintra they see only the number of people, plus an extra 5 points of fear, because hidden things worry people.
+\item \textbf{Three pools.} First come, first served, with the large holder quickest. Public equal share. Blintra. All three get the same people and the same luck.\end{itemize}
 ``Small savers'' are those who truly need money and hold a balance in the lower 80\%. Seed 20261223. Code and results are in the \code{simulation} folder.
 \section{The main case}
 \begin{longtable}{@{}L{36mm}L{35mm}R{12mm}R{12mm}R{13mm}R{13mm}R{15mm}@{}}\toprule\hd{Measure (\%)}&\hd{Pool}&\hd{Median}&\hd{Mean}&\hd{5th pct.}&\hd{95th pct.}&\hd{Worst run}\\\midrule\endhead
@@ -15,25 +15,25 @@ In this case small savers get about 31\% of their request in place of about 8\%.
 \section{More or less cash}
 \begin{center}\begin{tikzpicture}\begin{axis}[width=140mm,height=66mm,xlabel={Cash, \% of deposits},ylabel={Paid to small savers, round 1 (\%)},xmin=5,xmax=95,ymin=0,ymax=100,xtick={10,30,50,70,90},legend pos=north west]
 \addplot[fc]table[x expr=\thisrow{x}*100,y=F,col sep=comma]{gen/cash.csv};\addplot[pu]table[x expr=\thisrow{x}*100,y=P,col sep=comma]{gen/cash.csv};\addplot[bl,densely dashed,mark options={solid,draw=white}]table[x expr=\thisrow{x}*100,y=B,col sep=comma]{gen/cash.csv};
-\legend{First come first served,Public equal share,Blind Queue (same as public)}\end{axis}\end{tikzpicture}\end{center}
+\legend{First come first served,Public equal share,Blintra (same as public)}\end{axis}\end{tikzpicture}\end{center}
 \cp{The rule matters most when cash is short. With 90\% cash the three pools are close. \SI}
 \section{What encryption changes}
 Here we vary how calm people are. Further right, savers need to see a larger exit before they join.
 \begin{center}\begin{tikzpicture}\begin{groupplot}[group style={group size=2 by 1,horizontal sep=13mm,ylabels at=edge left},width=80mm,height=66mm,xlabel={Average personal limit (\%)},ylabel={Paid to small savers, round 1 (\%)},xmin=22,xmax=78,ymin=0,ymax=105,xtick={25,35,...,75}]
 \nextgroupplot[title={A large holder starts it},legend to name=lg,legend columns=3]
 \addplot[fc]table[x expr=\thisrow{x}*100,y=F,col sep=comma]{gen/nerve_whale.csv};\addplot[pu]table[x expr=\thisrow{x}*100,y=P,col sep=comma]{gen/nerve_whale.csv};\addplot[bl]table[x expr=\thisrow{x}*100,y=B,col sep=comma]{gen/nerve_whale.csv};
-\legend{First come first served,Public equal share,Blind Queue}
+\legend{First come first served,Public equal share,Blintra}
 \nextgroupplot[title={A crowd starts it, no large holder}]
 \addplot[fc]table[x expr=\thisrow{x}*100,y=F,col sep=comma]{gen/nerve_crowd.csv};\addplot[pu]table[x expr=\thisrow{x}*100,y=P,col sep=comma]{gen/nerve_crowd.csv};\addplot[bl]table[x expr=\thisrow{x}*100,y=B,col sep=comma]{gen/nerve_crowd.csv};
 \end{groupplot}\end{tikzpicture}\\\pgfplotslegendfromname{lg}\end{center}
 \cp{Means over 1,000 runs. On the right, first come, first served lies almost exactly under the public line. \SI}
 \textbf{Left.} With an average limit of 55\%, small savers are paid 89\% when the large exit is hidden and 49\% when it is public. The hidden exit simply does not scare anyone. When people are very nervous, or very calm, hiding makes no difference.
 
-\textbf{Right.} With an average limit of 45\%, Blind Queue does \emph{worse}: 35\% against 65\%. There is no large exit to hide, and the extra fear of the unknown tips more people into leaving.
+\textbf{Right.} With an average limit of 45\%, Blintra does \emph{worse}: 35\% against 65\%. There is no large exit to hide, and the extra fear of the unknown tips more people into leaving.
 
-\textbf{The extra fear decides it.} In the left case with a limit of 55\%, Blind Queue pays 90\% with no extra fear, 81\% with 10 points and 47\% with 15 points, where it falls below the public pool.
+\textbf{The extra fear decides it.} In the left case with a limit of 55\%, Blintra pays 90\% with no extra fear, 81\% with 10 points and 47\% with 15 points, where it falls below the public pool.
 \section{Other settings}
-\begin{longtable}{@{}L{61mm}R{41mm}R{22mm}R{22mm}@{}}\toprule\hd{Change from the main case}&\hd{First come (5th--95th pct.)}&\hd{Public equal}&\hd{Blind Queue}\\\midrule\endhead
+\begin{longtable}{@{}L{61mm}R{41mm}R{22mm}R{22mm}@{}}\toprule\hd{Change from the main case}&\hd{First come (5th--95th pct.)}&\hd{Public equal}&\hd{Blintra}\\\midrule\endhead
 \input{gen/sweeps}\end{longtable}
 \cp{Mean \% of a small saver's request paid in round 1. \SI}
 The first row matters. When order is random, first come, first served pays small savers slightly \emph{more} on average, 33\% against 31\%, because small requests fit into the last of the cash. But in one run out of twenty the small savers together got 5\% or less. The equal share gives up a little average for certainty.

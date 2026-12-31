@@ -5,10 +5,9 @@ import {SavingsVault} from "./SavingsVault.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 
-/// @notice Local goal prototype. Not audited. No separate collection path.
+/// @notice Shared goal accounting. Not audited. No separate collection path.
 /// @dev Zero denotes unassigned funds. Nonzero IDs are public opaque identifiers, never names.
-contract GoalVault is SavingsVault {
-    error LocalOnly();
+abstract contract GoalAccounting is SavingsVault {
     error InvalidGoal();
     error MixedSources();
     mapping(address => mapping(bytes32 => euint64)) private goals;
@@ -41,9 +40,7 @@ contract GoalVault is SavingsVault {
     }
 
     constructor(IERC7984 asset, address[9] memory members, uint48[5] memory times,
-        uint48 delay, uint48 window) SavingsVault(asset, members, times, delay, window) {
-        if (block.chainid != 31337) revert LocalOnly();
-    }
+        uint48 delay, uint48 window) SavingsVault(asset, members, times, delay, window) {}
 
     function goalBalance(bytes32 goal) external view returns (euint64) {
         return goals[msg.sender][goal];
@@ -129,5 +126,15 @@ contract GoalVault is SavingsVault {
         bytes32 source = requestSource[id][user];
         if (source == bytes32(0)) _credit(user, amount);
         else _addGoal(user, source, amount);
+    }
+}
+
+/// @notice Local fixtures only. Not audited.
+contract GoalVault is GoalAccounting {
+    error LocalOnly();
+
+    constructor(IERC7984 asset, address[9] memory members, uint48[5] memory times,
+        uint48 delay, uint48 window) GoalAccounting(asset, members, times, delay, window) {
+        if (block.chainid != 31337) revert LocalOnly();
     }
 }

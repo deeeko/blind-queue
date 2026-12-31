@@ -1,6 +1,6 @@
 // Read-only infrastructure evidence. No account, signing client or parameter download.
 import { bscTestnet } from '@fhevm/sdk/chains'
-import { keccak256, toFunctionSelector } from 'viem'
+import { decodeAbiParameters, encodeAbiParameters, keccak256, toFunctionSelector } from 'viem'
 import { readFileSync } from 'node:fs'
 import { network, deployment } from './src/network.ts'
 import { keySource } from './key-source.mjs'
@@ -78,6 +78,23 @@ export async function inspect(call = fetch) {
   }
   if (deployment && codeHashes.queue !== deployment.runtimeHash.toLowerCase())
     throw Error('Queue runtime mismatch')
+  // Identical proxy bytecode can delegate to different implementations.
+  // An empty ERC-1967 slot does not establish that the contract is immutable.
+  const slot = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc'
+  const implementations = {}
+  for (const [name, target] of Object.entries(targets)) {
+    const word = await rpc('eth_getStorageAt', [target, slot, first.number])
+    if (typeof word !== 'string' || !/^0x0{24}[0-9a-f]{40}$/i.test(word))
+      throw Error('Malformed implementation slot for ' + name)
+    if (BigInt(word) === 0n) continue
+    const implementation = '0x' + word.slice(-40).toLowerCase()
+    if (implementation === target.toLowerCase()) throw Error('Self-referencing proxy')
+    const runtime = await rpc('eth_getCode', [implementation, first.number])
+    if (typeof runtime !== 'string' || !/^0x([0-9a-f]{2})+$/i.test(runtime) || /^0x0+$/i.test(runtime))
+      throw Error('Missing implementation code for ' + name)
+    implementations[name] = implementation
+    codeHashes[name + 'Implementation'] = keccak256(runtime)
+  }
   const limits = {}
   for (const [label, getter] of [
     ['hcu', 'getMaxHCUPerTx()'],
@@ -105,10 +122,21 @@ export async function inspect(call = fetch) {
       rate !== 10n ** (plainDecimals - decimals)) throw Error('Unsupported token units')
   const tokenUnits = { decimals: Number(decimals), underlyingDecimals: Number(plainDecimals),
     underlyingUnitsPerWrappedUnit: String(rate) }
+  const contractVersions = {}
+  for (const [name, label] of Object.entries({acl:'ACL',inputVerifier:'InputVerifier',kmsVerifier:'KMSVerifier'})) {
+    const raw = await rpc('eth_call', [{to:targets[name],data:toFunctionSelector('getVersion()')},first.number])
+    if (typeof raw !== 'string' || !/^0x[0-9a-f]{192}$/i.test(raw)) throw Error('Malformed version for '+name)
+    const abi = [{type:'string'}]
+    const [version] = decodeAbiParameters(abi,raw)
+    if (encodeAbiParameters(abi,[version]) !== raw.toLowerCase() ||
+        !version.startsWith(label+' v') || !/^\d+\.\d+\.\d+$/.test(version.slice(label.length+2)))
+      throw Error('Unexpected version for '+name)
+    contractVersions[name]=version
+  }
   const last = await rpc('eth_getBlockByNumber', [first.number, false])
   if (last.number !== first.number || last.hash !== first.hash) throw Error('Block changed during inspection')
   await chain()
-  return { block: BigInt(first.number).toString(), hash: first.hash, codeHashes, limits, tokenUnits }
+  return { block: BigInt(first.number).toString(), hash: first.hash, targets, contractVersions, codeHashes, implementations, limits, tokenUnits }
 }
 
 if (import.meta.main) {

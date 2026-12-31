@@ -13,7 +13,7 @@ function open(projectId: string) {
   return opening ??= SignClient.init({
     projectId, storage: memoryStorage(), telemetryEnabled: false, logger: 'silent',
     relayUrl: 'wss://relay.walletconnect.org',
-    metadata: { name: 'Blind Queue', description: 'Read test gas on BSC Testnet',
+    metadata: { name: 'Blintra', description: 'Read test gas on BSC Testnet',
       url: location.origin, icons: [location.origin + '/img/mark.svg'] }
   }).catch(error => { opening = undefined; throw error })
 }

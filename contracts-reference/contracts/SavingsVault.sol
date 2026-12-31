@@ -34,7 +34,7 @@ contract SavingsVault is BlindQueue {
         if ((block.chainid != 97 && block.chainid != 31337) || address(asset).code.length == 0)
             revert InvalidVault();
         for (uint256 i; i < times.length; ++i) if (times[i] == 0) revert InvalidVault();
-        council = new VaultCouncil(members, rotationDelay, approvalWindow);
+        council = new VaultCouncil(members, rotationDelay, approvalWindow, msg.sender, address(asset));
         _locked = _keep(FHE.asEuint64(0));
         // The vault never calls itself as an adapter. No administrator survives construction.
         // Only the council can call the operator functions and it exposes no lending method.

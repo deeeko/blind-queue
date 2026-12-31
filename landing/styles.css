@@ -898,3 +898,23 @@ footer nav a { min-width:44px; }
   #compare .saving-example {padding:12px}
   #compare .saving-switch button {font-size:13px;padding:0}
 }
+.personal-steps li {display:flex;flex-direction:column;align-items:flex-start}
+.personal-steps li svg {width:118px;height:56px;align-self:center;margin-top:22px;stroke:var(--accent);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.personal-steps li a {display:inline-flex;align-items:center;min-height:44px;margin-top:auto;color:var(--accent);font-weight:650}
+.personal-steps li a:hover {text-decoration:underline}
+.personal-steps li p {margin-bottom:16px}
+@media (prefers-reduced-motion:no-preference) {
+  .personal-steps li.draw svg > * {animation:step-draw .95s ease-out both}
+  .personal-steps li.draw svg > :last-child {animation-delay:.14s}
+  @keyframes step-draw {from {stroke-dasharray:180;stroke-dashoffset:180} to {stroke-dasharray:180;stroke-dashoffset:0}}
+}
+@media(max-width:760px) {
+  .personal-steps li {position:relative}
+  .personal-steps li svg {position:absolute;right:6px;top:12px;width:70px;height:36px;margin:0}
+  .personal-steps li span {padding-right:54px}
+}
+.footer-bar .note:last-child {grid-column:1/-1;text-align:left}
+@media(max-width:1040px){
+  .footer-bar {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}
+  .footer-bar .note {grid-column:1/-1;text-align:left}
+}

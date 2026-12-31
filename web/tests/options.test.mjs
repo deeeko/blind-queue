@@ -279,7 +279,7 @@ test('optional planning from landing to withdrawal stays in the tab', async (t) 
       await p.getByRole('link', { name: 'Currency risks' }).click()
       assert.match(await p.locator('#currency').innerText(), /lose value/)
       await p.goBack()
-      await p.getByRole('link', { name: 'Plan my savings' }).press('Enter')
+      await p.getByRole('link', { name: 'Plan my savings', exact: true }).press('Enter')
       await p.locator('.plan-intro').waitFor()
       if (width <= 360) {
         assert.ok(await p.locator('h1').evaluate(e => parseFloat(getComputedStyle(e).fontSize) <= 32))

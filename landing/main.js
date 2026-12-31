@@ -195,16 +195,16 @@ function setupPace() {
 function setupSavings() {
   const buttons = document.querySelectorAll("#compare .saving-switch button");
   const screens = [
-    ["140.000000", "Chen has saved 140 test dollars. Follow a request for 40 to see what happens to the other 100.", [["Untouched savings", "100.000000"], ["Planned request", "40.000000"]]],
-    ["100.000000", "Only the requested 40 is set aside. The rest stays available in the pool while the round runs.", [["Untouched savings", "100.000000"], ["Waiting for settlement", "40.000000"]]],
-    ["122.968750", "The pool is short of cash. The unused part of the request rejoins the untouched 100. Chen can request it again.", [["Returned to savings", "22.968750"], ["Ready to collect", "16.964722"], ["Exit fee", "0.066528"]]]
+    ["100.000000", "You have 100 in flexible savings. A separate goal holds 400.", [["Other goal", "400.000000"], ["Planned request", "40.000000"]]],
+    ["60.000000", "40 is set aside for settlement. Nothing has reached your wallet yet.", [["Other goal", "400.000000"], ["Pending", "40.000000"]]],
+    ["60.000000", "Collect the payout into your confidential wallet. Converting to public tokens is a separate step.", [["Other goal", "400.000000"], ["Ready to collect", "39.843750"], ["Exit fee", "0.156250"]]]
   ];
   buttons.forEach((button, index) => button.addEventListener("click", () => {
     const [total, explanation, rows] = screens[index];
     buttons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
     document.getElementById("saved-total").textContent = total;
     document.getElementById("saved-explain").textContent = explanation;
-    document.querySelector("#compare .saving-track div").style.width = Number(total) / 140 * 100 + "%";
+    document.querySelector("#compare .saving-track div").style.width = Number(total) / 100 * 100 + "%";
     document.getElementById("saved-split").replaceChildren(...rows.map(([title, amount]) => {
       const row = document.createElement("div");
       const term = document.createElement("dt");
@@ -249,3 +249,13 @@ function setupMenu() {
     }
   });
 }
+document.addEventListener('DOMContentLoaded', () => {
+  if (!('IntersectionObserver' in window)) return
+  const steps = new IntersectionObserver(entries => {
+    for (const {target,isIntersecting} of entries) if (isIntersecting) {
+      target.classList.add('draw')
+      steps.unobserve(target)
+    }
+  }, {threshold:0.25})
+  document.querySelectorAll('.personal-steps li').forEach(step => steps.observe(step))
+})

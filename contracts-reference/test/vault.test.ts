@@ -83,8 +83,31 @@ test('savings vault: change requires a second distinct voter, correct payload an
   assert.equal(await q.read.depositsPaused(), false);
 });
 
+test('council: approval and execution both expire exactly at the deadline', async () => {
+  const { council: c, backup, proposal, as, clock, q } = await pilot();
+  async function at(timestamp: bigint) {
+    await clock.setNextBlockTimestamp({ timestamp });
+    await clock.mine({ blocks: 1 });
+  }
+  const id = await proposal(true);
+  const approval = [id, keccak256(pause(true))];
+  const expires = (await c.read.decisions([id]))[4];
+  await at(expires - 1n);
+  await c.simulate.approve(approval, as(backup));
+  await at(expires);
+  await assert.rejects(c.simulate.approve(approval, as(backup)), /Stale/);
+  const next = await proposal(true);
+  await c.write.approve([next, approval[1]], as(backup));
+  const deadline = (await c.read.decisions([next]))[4];
+  await at(deadline - 1n);
+  await c.simulate.execute([next, pause(true)], as(backup));
+  await at(deadline);
+  await assert.rejects(c.simulate.execute([next, pause(true)], as(backup)), /Stale/);
+  assert.equal(await q.read.depositsPaused(), false);
+});
+
 test('savings vault: time-delayed replacement invalidates old approvals and keeps groups separate', async () => {
-  const { council: c, reviewer, other, replacement, operatorVote, backup, proposal, as, skip } = await pilot();
+  const { council: c, reviewer, other, replacement, operatorVote, backup, proposal, as, skip, admin, token } = await pilot();
   const pending = await proposal(true);
   await c.write.approve([pending, keccak256(pause(true))], as(backup));
   async function rotate(address: `0x${string}`) {
@@ -98,6 +121,9 @@ test('savings vault: time-delayed replacement invalidates old approvals and keep
     return execute;
   }
   await assert.rejects(await rotate(other.account.address), /InvalidConfiguration/);
+  await assert.rejects(await rotate(admin.account.address), /InvalidConfiguration/);
+  await assert.rejects(await rotate(token.address), /InvalidConfiguration/);
+  await assert.rejects(await rotate('0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc'), /InvalidConfiguration/);
   await (await rotate(replacement.account.address))();
   await assert.rejects(c.write.proposePause([true], as(operatorVote)), /Unauthorized/);
   await assert.rejects(c.write.execute([pending, pause(true)]), /Stale/);
@@ -428,4 +454,78 @@ test('term retry: shorter attempts refund without replacing, shortening or exten
   assert.equal(await s.bal(a), usd(50));
   await assert.rejects(q.write.releaseEarlierTerm([1n], as(a)), /TermUnavailable/);
   assert.deepEqual(await s.health(), [true, true]);
+});
+
+test('testnet asset check binds wrapper, underlying, both precision values and ratio at one block',async()=>{
+  const {checkTestAsset}=await import('../ops/verify-vault.js');
+  const token='0xbD875FBC6048461f703691793049Da082CeF9e78';
+  const plain='0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc';
+  let bad='';
+  const client={readContract:async({address,blockNumber,functionName}:{address:string,blockNumber:bigint,functionName:string})=>{
+    assert.equal(blockNumber,42n);
+    if(functionName==='decimals')return bad===address?18:6;
+    assert.equal(address,token);
+    if(functionName==='underlying')return bad==='asset'?token:plain;
+    assert.equal(functionName,'rate');
+    return bad==='rate'?2n:1n;
+  }} as unknown as Parameters<typeof checkTestAsset>[0];
+  await checkTestAsset(client,token,42n);
+  await assert.rejects(checkTestAsset(client,plain,42n),/test wrapper/);
+  for(bad of [plain,token])await assert.rejects(checkTestAsset(client,token,42n),/token decimals/);
+  bad='asset';
+  await assert.rejects(checkTestAsset(client,token,42n),/underlying token/);
+  bad='rate';
+  await assert.rejects(checkTestAsset(client,token,42n),/wrapper rate/);
+});
+
+test('custody stays reconciled across overlapping savings, settlement and replayed collection', async () => {
+  const {a,b,deposit,request,check,skip,close,compute,settle,withdraw,bal,wallet,owed,q}=await pilot();
+  const amount=usd(40);
+  const fee=amount/256n;
+  await deposit(a,usd(100));
+  await request(a,amount);
+  await deposit(b,usd(400));
+  assert.deepEqual(await check(),[true,true]);
+  await skip(T.round);
+  await close();
+  await compute();
+  await skip(T.cooling);
+  await settle(1n,a);
+  assert.equal(await owed(a),amount-fee);
+  assert.deepEqual(await check(),[true,true]);
+  await withdraw(a);
+  await withdraw(a);
+  assert.equal(await owed(a),0n);
+  assert.equal(await bal(b),usd(400));
+  assert.equal(await bal(a),usd(60));
+  assert.equal(await wallet(q.address),usd(460)+fee);
+  assert.equal(await wallet(a.account.address),amount-fee);
+  assert.deepEqual(await check(),[true,true]);
+});
+
+test('activation: reject missing pins, changed proxy destinations and altered asset code',async()=>{
+  const {verifyVault,checkAssetCode}=await import('../ops/verify-vault.js');
+  const token='0xbD875FBC6048461f703691793049Da082CeF9e78';
+  const implementation={address:'0x1111111111111111111111111111111111111111',runtimeHash:keccak256('0x6001')} as const;
+  const plain={address:'0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc',runtimeHash:keccak256('0x6002')} as const;
+  const pointer='0x'+implementation.address.slice(2).padStart(64,'0');
+  let fault='';
+  const client={
+    async getChainId(){return 97;},
+    async getStorageAt({address,blockNumber,slot}:{address:string;blockNumber:bigint;slot:string}){
+      assert.equal(blockNumber,42n);
+      assert.equal(slot,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc');
+      if(fault==='unavailable')return undefined;
+      return address===token ? (fault==='upgrade'?zeroHash:pointer) : (fault==='proxy'?pointer:zeroHash);
+    },
+    async getCode({address,blockNumber}:{address:string;blockNumber:bigint}){
+      assert.equal(blockNumber,42n);
+      return fault===address?'0x6003':address===plain.address?'0x6002':'0x6001';
+    }
+  } as unknown as Parameters<typeof checkAssetCode>[0];
+  await assert.rejects(verifyVault(client,{chainId:97} as Parameters<typeof verifyVault>[1]),/missing independent/);
+  const run=()=>checkAssetCode(client,token,42n,implementation,plain);
+  await run();
+  for(fault of ['upgrade','proxy','unavailable'])await assert.rejects(run(),/implementation slot/);
+  for(fault of [implementation.address,plain.address])await assert.rejects(run(),/asset runtime hash/);
 });

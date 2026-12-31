@@ -1,7 +1,8 @@
+import {deleteDraft,type PlanState} from './goal-deletion'
 import {calculate,cash,fullCash,start,otherRequests} from './pool'
 import {useState} from 'react'
 import {Editor} from './Savings.tsx'
-import {Button,Icon,Panel,Round} from './ui'
+import {Button,Icon,Panel} from './ui'
 import {formatAmount} from './amount'
 import {progress,type Plan} from './savings'
 import type {View} from './Shell'
@@ -10,7 +11,7 @@ import {explorer} from './network'
 
 const units=(amount:bigint)=>formatAmount(amount,amount%10000n!==0n)
 type Go=(view:View)=>void
-export type Goal={plan:Plan;days:number}
+export type Goal=PlanState & {plan:Plan;days:number}
 
 export function GoalPanel({goals,selected,save,pick,go}:{
   goals:Goal[];selected:number;save:(next:Goal[],index:number)=>void;pick:(i:number)=>void;go:Go
@@ -20,13 +21,15 @@ export function GoalPanel({goals,selected,save,pick,go}:{
   const [ack,agree]=useState(false)
   const [error,tell]=useState('')
   const goal=goals[selected]
+  const [confirmed,confirmGoal]=useState<Goal>()
   const locked=days!==''
   const valid=!locked || (/^[1-9]\d{0,2}$/.test(days)&&Number(days)<=365)
   function startEdit(add:boolean){
     edit(add || !goal?.days?'':String(goal.days))
     agree(false);tell('');change(add?'add':'edit')
   }
-  if(mode==='edit'||mode==='add') return <Editor planning plan={mode==='edit'?goal.plan:null} balance={0n}
+  if(mode==='add'||(mode==='edit'&&goal?.kind==='draft')) return <Editor planning plan={mode==='edit'?goal.plan:null} balance={0n}
+    emergency={mode==='add'?()=>{edit('');agree(false);tell('')}:undefined}
     options={<>
       <div className="cadence" role="group" aria-label="Access to savings">
         <button type="button" aria-pressed={!locked} onClick={()=>{edit('');agree(false);tell('')}}>Flexible</button>
@@ -43,7 +46,7 @@ export function GoalPanel({goals,selected,save,pick,go}:{
     save={plan=>{
       if(!valid || (locked&&!ack))return tell('Check the term and acknowledge the lock conditions.')
       if(goals.some((g,i)=>(mode==='add'||i!==selected)&&g.plan.label.trim().toLowerCase()===plan.label.trim().toLowerCase()))return tell('Choose a different goal name.')
-      const next={plan,days:Number(days)}
+      const next={kind:'draft' as const,plan,days:Number(days)}
       if(mode==='add')save([...goals,next],goals.length)
       else save(goals.map((g,i)=>i===selected?next:g),selected)
       change('summary')
@@ -64,40 +67,38 @@ export function GoalPanel({goals,selected,save,pick,go}:{
       <div><dt>Contribution</dt><dd>{units(plan.contribution)} per {plan.cadence}</dd></div>
       <div><dt>Time to target</dt><dd>{stats.periods} {plan.cadence}{stats.periods===1n?'':'s'} from zero</dd></div>
     </dl>
-    <p className="goal-term"><Icon name={goal.days?'lock':'wallet'}/>{goal.days?'Planned lock · '+goal.days+' days from funding':'Flexible'} · No funds assigned</p>
-    {mode==='remove'?<>
-      <p role="alert">Remove this unfunded plan?</p>
-      <div className="plan-links"><Button onClick={()=>{save(goals.filter((_,i)=>i!==selected),0);change('summary')}}>Confirm removal</Button>
+    <p className="goal-term"><Icon name={goal.days?'lock':'wallet'}/>{goal.days?'Planned lock · '+goal.days+' days from funding':'Flexible'} · {goal.kind==='draft'?'No funds assigned':'Balance verification required'}</p>
+    {mode==='remove' && confirmed===goal && goal.kind==='draft'?<>
+      <p role="alert">Delete “{plan.label}”? This plan has no funds. You can’t undo this.</p>
+      <div className="plan-links"><Button onClick={()=>{const next=deleteDraft(goals,selected,confirmed);if(next)save(next,Math.max(0,Math.min(selected,next.length-1)));confirmGoal(undefined);change('summary')}}>Confirm deletion</Button>
       <Button onClick={()=>change('summary')}>Cancel</Button></div>
     </>:<>
       <div className="plan-links">
         <Button primary onClick={()=>go('Deposit')}>Preview funding <Icon name="arrow"/></Button>
-        <Button onClick={()=>startEdit(false)}>Edit goal</Button>
-        <details className="goal-more" key={selected}><summary>More <Icon name="down"/></summary>
-          <button onClick={()=>go('Ask to withdraw')}>Withdrawals</button>
-          <button onClick={()=>change('remove')}>Remove goal</button>
-        </details>
+        <Button disabled={goal.kind!=='draft'} onClick={()=>startEdit(false)}>Edit goal</Button>
+        <button disabled={goal.kind!=='draft'} onClick={()=>{confirmGoal(goal);change('remove')}}>Delete goal</button>
+        <button onClick={()=>go('Ask to withdraw')}>Withdrawals</button>
       </div>
     </>}
   </div>
 }
 
 export function PoolOverview({go}:{go:Go}){
-  const [loan,compare]=useState(false)
+  const [limited,compare]=useState(false)
   const total=otherRequests.reduce((sum,r)=>sum+r,start)
-  const liquid=loan?cash:fullCash
+  const liquid=limited?cash:fullCash
   const payout=calculate(liquid,[start,...otherRequests]).results[0]
   return <Panel className="planner pool-overview">
     <div className="goal-heading"><Icon name="round"/><h2>Technical example</h2></div>
-    <p>Compare ordinary savings with a separate loan scenario. The personal savings vault never lends. Each wallet can request only its own available funds.</p>
+    <p>Compare normal settlement with a simulated shortfall. The personal savings vault never lends. Each wallet can request only its own available funds.</p>
     <details className="price-check">
       <summary>How five members share a pool <Icon name="down"/></summary>
       <p>Sample only · Five deposits of 100, 60, 140, 200 and 500. Four members request {units(total)} in total.</p>
       <div className="cadence" role="group" aria-label="Sample pool">
-        <button aria-pressed={!loan} onClick={()=>compare(false)}>Savings vault</button>
-        <button aria-pressed={loan} onClick={()=>compare(true)}>Loan example</button>
+        <button aria-pressed={!limited} onClick={()=>compare(false)}>Savings vault</button>
+        <button aria-pressed={limited} onClick={()=>compare(true)}>Limited cash</button>
       </div>
-      <p>{loan?'Separate example. A loan delays repayment of '+units(fullCash-cash)+'.':'The savings vault does not lend. This example has no locks.'}</p>
+      <p>{limited?'Stress test only. Simulated unavailable cash: '+units(fullCash-cash)+'.':'The savings vault does not lend. This example has no locks.'}</p>
       <div aria-live="polite">
         <div className="goal-row"><span>Cash available</span><strong>{units(liquid)} of {units(fullCash)}</strong></div>
         <div className="goal-meter" aria-hidden="true"><span style={{width:Number(liquid*100n/fullCash)+'%'}}/></div>
@@ -113,51 +114,70 @@ export function PoolOverview({go}:{go:Go}){
 
 export function WithdrawalPanel({go,compact=false,goal}:{go:Go;compact?:boolean;goal?:Goal}) {
   const [index,select]=useState(0)
-  const [scenario,setScenario]=useState<'limited'|'full'|'empty'>('limited')
-  const phases=['Open','Closed','Checking time','Ready'] as const
-  const requests=[start,...otherRequests]
+  const [scenario,setScenario]=useState<'limited'|'full'|'empty'>('full')
+  const requests=scenario==='full'?[start]:[start,...otherRequests]
   const total=requests.reduce((a,b)=>a+b,0n)
-  const available=scenario==='full'?total:scenario==='empty'?0n:cash
-  const {results}=calculate(available,requests)
-  const result=results[0]
-  const notes=['Requests enter this round. Earlier requests get no priority.','Requests close. The pool applies the same fraction to each request.','The allocation is checked. Nothing has been collected yet.','Collect the net payout. The unpaid amount returns to available savings.']
+  const available=scenario==='full'?start:scenario==='empty'?0n:cash
+  const result=calculate(available,requests).results[0]
+  const payable=result.net>0n
+  const phases=['Open','Closed','Checking time',payable?'Ready':'Returned','Collected']
+  const notes=[
+    'A request reserves your available funds from one goal. A locked amount must mature and be released first.',
+    'New requests wait for the next round. The amount below is an estimate until the allocation is calculated.',
+    'The allocation is calculated. Settlement must wait until the checking period ends.',
+    payable?'Settlement records your payout. Any unpaid part returns to the same goal. Your wallet has not been credited yet.':
+      'The full request returns to the same goal. No fee is charged and there is nothing to collect.',
+    'The payout reaches your confidential wallet. Converting it to public USDCMock is a separate step.',
+  ]
+  const last=payable?4:3
+  const action=index===last?'Start over':['Close round','Check allocation','Settle request','Collect sample'][index]
   if(compact) return <aside><Panel className="round compact-round">
     <h2>Access to savings</h2><p>{goal?.days ? "Planned lock · "+goal.days+" days. No lock has started." : "No verified funds to withdraw."}</p>
-    <button className="unlock" onClick={()=>go('Ask to withdraw')}>Withdrawal terms <Icon name="arrow"/></button>
+    <button className="unlock" onClick={()=>go('Ask to withdraw')}>View withdrawals <Icon name="arrow"/></button>
   </Panel></aside>
   return <>
     <Panel className="form">
       <h2>Withdrawal access</h2>
-      {goal && <p>{goal.plan.label} · No funds assigned. {goal.days?'A funded lock must mature and be released before a request.':''}</p>}
+      {goal && <p>{goal.plan.label} · Unfunded plan. {goal.days?'Release the locked amount to this goal after maturity.':''}</p>}
       <p>No verified vault is connected. Requests and collection are closed.</p>
-      <div className="plan-intro"><ul>
-        <li><strong>Save</strong><p>Only your available savings can be requested. Other savers cannot withdraw your balance.</p></li>
-        <li><strong>Lock</strong><p>Release matured funds into available savings before requesting a withdrawal.</p></li>
-      </ul></div>
       <details className="price-check"><summary>Round status</summary>
-        <p>No verified round yet. In the reference contract a request reserves your money until settlement. Collection follows a checking period. The fee is about 0.39% of the gross payout. A confirmed receipt alone does not prove payment.</p>
+        <p>No verified round yet. You can request from one source per round, up to your available savings. Requests from the same source add up. The fee is 1/256 of the gross payout, rounded down.</p>
+        <p>Settlement returns any unallocated amount to its source. A voided round returns the full request at settlement. Collection pays all ready amounts together. If only part arrives, the rest stays owed.</p>
       </details>
       <button className="earn-shortcut" onClick={()=>go('Savings')}>Review my goals <Icon name="arrow"/></button>
     </Panel>
-    <details className="price-check">
+    <details className="withdraw-example">
       <summary>Try a sample withdrawal round</summary>
-      <div className="grid">
-        <Panel className="form">
-          <h2>Sample round · {index+1} of 4</h2>
-          <p>The savings vault does not lend. The separate loan example shows how delayed repayment can limit cash.</p>
-          <div className="plan-links">{(['limited','full','empty'] as const).map((s,i)=><button key={s} aria-pressed={scenario===s} onClick={()=>{setScenario(s);select(0)}}>{['Loan example','Full cash','No cash'][i]}</button>)}</div>
-          <p>Sample request · {units(start)} of {units(total)} requested across the pool. Available cash · {units(available)}.</p>
-          <p role="status">{phases[index]} · {notes[index]}</p>
-          {index>0 && <><p>Gross share {units(result.gross)} · Fee {units(result.fee)}</p>
-            <p>{index===3?'Ready to collect':'Estimated payout'} · {units(result.net)}</p>
-            <p>Back to savings · {units(result.returned)}</p></>}
-          <div className="choices">
-            <Button disabled={!index} onClick={()=>select(index-1)}>Previous</Button>
-            <Button primary onClick={()=>select((index+1)%4)}>{index===3?'Start over':'Next stage'}</Button>
+      <Panel className="account-card">
+        <div className="goal-heading"><Icon name="round"/><h2>{scenario==='full'?'Personal savings':'Liquidity comparison'}</h2></div>
+        <p>Sample only · No wallet activity</p>
+        <ol className="withdraw-steps" aria-label="Sample withdrawal stages">
+          {phases.slice(0,last+1).map((phase,i)=><li key={phase} aria-current={index===i?'step':undefined}>{phase}</li>)}
+        </ol>
+        <div role="status" aria-atomic="true">
+          <p>{notes[index]}</p>
+          <div className="goal-row"><span>Requested</span><strong>{units(start)} cUSDCMock</strong></div>
+          {index>0 && <>
+            <div className="goal-row"><span>Gross share</span><strong>{units(result.gross)}</strong></div>
+            <div className="goal-row"><span>Fee</span><strong>{units(result.fee)}</strong></div>
+            <div className="goal-row"><span>{index===4?'Collected':index===3?(payable?'Ready to collect':'Nothing to collect'):'Estimated payout'}</span><strong>{units(result.net)}</strong></div>
+            <p>{index<3?'Estimated · ':''}Back to savings · {units(result.returned)}</p>
+          </>}
+        </div>
+        <div className="withdraw-actions">
+          <Button disabled={!index} onClick={()=>select(index-1)}>Previous</Button>
+          <Button primary onClick={()=>select(index===last?0:index+1)}>{action}</Button>
+        </div>
+        <details className="price-check" onToggle={e=>{if(!e.currentTarget.open && scenario!=='full'){setScenario('full');select(0)}}}>
+          <summary>Compare liquidity scenarios</summary>
+          <p>The personal vault does not lend. These stress tests simulate unavailable cash.</p>
+          <div className="plan-links" role="group" aria-label="Sample liquidity">
+            {(['full','limited','empty'] as const).map((s,i)=><button key={s} aria-pressed={scenario===s}
+              onClick={()=>{setScenario(s);select(0)}}>{['Full cash','Limited cash','No cash'][i]}</button>)}
           </div>
-        </Panel>
-        <div><p>Sample only · No wallet activity</p><Round phase={phases[index]} people={requests.length} timing={index===0?'5 min from the first sample request':index===2?'Checking allocation':''}/></div>
-      </div>
+          {scenario!=='full' && <p>{units(total)} requested · {units(available)} available. Each request receives the same fraction before rounding and fees.</p>}
+        </details>
+      </Panel>
     </details>
   </>
 }

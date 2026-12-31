@@ -1,4 +1,4 @@
-# Blind Queue: agent guide
+# Blintra: agent guide
 
 This file is for the coding agent that works with one of the two builders. The PDF, `Blind-Queue-Blueprint.pdf`, explains the same project to a person. If the two disagree, stop and ask your human.
 
@@ -39,15 +39,15 @@ Written 23 December 2026. Deadline: **15 January 2027, 23:59 UTC**. Our own targ
 
 **Problem.** Savings pools lend out most of their money. In a rush, the pool pays in order of arrival until the cash is gone. Fast and large holders leave, small savers wait.
 
-**Product.** A withdrawal queue. Requests are collected for a round, then everyone gets the same share. Amounts, balances, cash and the share stay encrypted while the contract calculates.
+**Product.** Blintra is a privacy-first savings platform. Its core is a confidential withdrawal queue that applies a common fraction to requests in the same round. Goals and nicknames stay off-chain. Distinguish available savings, requests, returned money, ready payouts, fees and collection. See the local savings design in docs/SAVINGS.md. The sample UI sends no transactions. The reference contract computes on encrypted values.
 
 **Add-on (SHOULD).** A hidden freeze list for stolen accounts that expires and is disclosed afterwards.
 
-**The number we show.** The gap between the best and worst treated request in one round. Ordinary pool: up to 100 points. Blind Queue: 0 before rounding.
+**The number we show.** The gap between the best and worst treated request in one round. Ordinary pool: up to 100 points. Blintra: 0 before rounding.
 
-**The honest limit.** Fairness comes from the equal-share rule, not from encryption. Encryption hides big exits, stops watchers from tuning their requests, and keeps balances private. In our model hiding helped when one large exit started the panic and hurt when a crowd did. Keep this in the README, the app and the video.
+**The honest limit.** Fairness comes from the equal-share rule, not from encryption. Encryption is designed to hide exit sizes and balances. Observers still see which wallets acted and when. In our model hiding helped when one large exit started the panic and hurt when a crowd did. Keep this in the README, the app and the video.
 
-**What exists:** reference contract, 13 passing local tests, theorem checks, a simulation. **What does not:** any deployment, the ordinary pool, the web app, users, an audit.
+The reference contract has a recorded local test run. The web application, pool comparison and receipt checks use sample data. No deployment, production users or audit.
 
 ---
 
@@ -55,8 +55,10 @@ Written 23 December 2026. Deadline: **15 January 2027, 23:59 UTC**. Our own targ
 
 Keep this table current. It is the one place both builders look.
 
-**Now working on:** Stage 1.1
-**Last updated:** 23 December 2026
+**Current priority:** Application UI/UX on labelled sample data. The landing page is implemented separately. Review the sample dashboard, privacy views and receipt arithmetic.
+**Last updated:** 24 December 2026
+
+The owner has put the sample UI first. Until it builds and passes the full demo and saver flow checks on phone, laptop and keyboard, this work takes precedence over the stage order in section 0. The dates below are the original schedule, pending review. Resume outstanding stages after the UI checks. Sample screens do not satisfy live milestones. Not audited.
 
 | Stage | Name | Who | When | Level | Status | Evidence |
 |---|---|---|---|---|---|---|
@@ -64,7 +66,7 @@ Keep this table current. It is the one place both builders look.
 | 1.2 | Ask three real people | Both | 24 Dec | MUST | TODO | |
 | 1.3 | Settle eligibility and rules | B | 24 Dec | MUST | TODO | |
 | 2.1 | Install the tools | Each builder | 25 Dec | MUST | TODO | |
-| 2.2 | Run the reference tests | A | 25 Dec | MUST | TODO | |
+| 2.2 | Run the reference tests | A | 25 Dec | MUST | DONE | 23 Dec local verification recorded 13 passes in 71 seconds, seeds 1 and 2 only |
 | 2.3 | Make test wallets and get test BNB | Each builder, by hand | 25–26 Dec | MUST | TODO | |
 | 2.4 | Run the share calculation on BSC testnet | A | 26–28 Dec | MUST | TODO | |
 | 3.1 | Deploy the queue | A | 29 Dec | MUST | TODO | |
@@ -376,7 +378,7 @@ Do not hide these. Put them in the README.
 - **Test:** Compare the answer with the checklist in Part 12.
 - **Pass when:** Both builders are registered and no rule blocks the entry.
 
-> **Checkpoint 1.** You can explain Blind Queue to a stranger in one minute, without the word encryption, and then say what encryption adds.
+> **Checkpoint 1.** You can explain Blintra to a stranger in one minute, without the word encryption, and then say what encryption adds.
 
 ### Curriculum 2: Learn the engine and prove the hard part (25–28 Dec)
 
@@ -397,7 +399,7 @@ Do not hide these. Put them in the README.
 
 #### Stage 2.2: Run the reference tests
 
-- [ ] **Done** | MUST | A | 25 Dec
+- [x] **Done** | MUST | A | 25 Dec
 - **Goal:** Know that the starting point works on your machine.
 - **Input:** The contracts-reference folder.
 - **Steps:**
@@ -491,7 +493,7 @@ Do not hide these. Put them in the README.
   2. Run the same five requests through it, large holder first.
 - **Output:** A second deployed contract.
 - **Test:** Compare the two sets of payouts.
-- **Pass when:** The ordinary pool pays 300, 0, 0, 0 and Blind Queue pays everyone the same share.
+- **Pass when:** The ordinary pool pays 300, 0, 0, 0 and Blintra pays everyone the same share.
 
 #### Stage 3.5: Decide what stays
 
@@ -722,6 +724,8 @@ The human sets both values with `npx hardhat keystore set`. A public address we 
 
 ## 9. Web app notes (builder B)
 
+The sample privacy views separate public activity, a saver's allocation and a proposed reviewer statement. Check receipt arithmetic locally in six-decimal integers. A balanced total alone does not validate the fee. A live Zama input proof concerns encrypted input. It does not certify settlement, inclusion or transfer. Keep FHE essential to calculating the share. An optional Succinct SP1 receipt requires authenticated round evidence, a private proving design and organizer clarification before integration. Never decrypt a total for it or gate payment on it. No proof has been generated in the preview. Not audited.
+
 - React, Vite, `@zama-fhe/react-sdk`. The library exports `ZamaProvider`, `useEncrypt`, `useDecryptValues`, `useDecryptPublicValues`, `useHasPermit`, `useGrantPermit`, `useShield`, `useDelegateDecryption`, and a `bscTestnet` preset in `@zama-fhe/sdk/chains`. Read the docs for exact arguments.
 - Ask for the reading permission after a click, never on page load.
 - Screens: Home, Deposit, Request, Result, Withdraw, Judge mode, Guardian (only if the freeze stays).
@@ -853,7 +857,7 @@ import {IERC7984Receiver} from "@openzeppelin/confidential-contracts/interfaces/
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 
-/// @title  Blind Queue: a confidential, equal-share withdrawal queue (REFERENCE CODE, NOT AUDITED)
+/// @title  Blintra: a confidential, equal-share withdrawal queue (REFERENCE CODE, NOT AUDITED)
 /// @notice Savers deposit a confidential token. To leave, they file an encrypted request. When the round
 ///         closes, the contract compares total requests R with cash C, both encrypted, and gives every
 ///         request the same fraction j/J. Nothing is decrypted to work out the result.
@@ -1338,3 +1342,11 @@ contract ShareBench is BlindQueue {
     }
 }
 ```
+
+## Informed entry and withdrawal evidence
+
+Follow docs/PROTOCOL.md locally. Explain waiting, partial and zero payments, the fee and later requests before connection. Review the sample flow first. Verify encrypted inputs and collection separately. Optional receipt research is independent of payment.
+
+## Approved privacy priority
+
+Savings is the primary product, confidentiality its defining advantage and fair withdrawals its core innovation. A local draft can combine multiple amounts into one request. Editing does not reserve funds. Covering or leaving the form clears it. Public direct calls still reveal the wallet and block time. Follow the wallet and timing privacy section of the local privacy guide before changing the protocol. No claim of anonymity.

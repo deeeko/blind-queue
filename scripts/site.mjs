@@ -33,7 +33,7 @@ export function checkFiles(names) {
   for (const file of [...pages, 'dashboard.html']) assert.ok(files.has(file), 'Missing ' + file)
   for (const name of names) {
     assert.ok(pages.includes(name) || name === 'dashboard.html' ||
-      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1)-[\w-]+\.js|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
+      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:react-runtime|SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1)-[\w-]+\.js|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
     'Unexpected public file')
   }
 }
@@ -55,6 +55,9 @@ export function verifySite(root) {
   }
   visit('')
   checkFiles(files)
+  for (const file of files.filter(name => name.endsWith('.js'))) {
+    assert.ok(readFileSync(join(site, file)).length <= 500_000, 'Over 500 kB: ' + file)
+  }
   for (const file of pages) {
     assert.ok(readFileSync(join(root, 'landing', file)).equals(readFileSync(join(site, file))), 'Changed ' + file)
   }

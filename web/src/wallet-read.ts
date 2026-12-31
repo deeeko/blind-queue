@@ -63,7 +63,8 @@ function account(value: unknown) {
 }
 
 // One explicitly requested read. Never reuse a result after provider state changes.
-export function checkWallet(provider: Provider, update: (value: Status) => void, timeout = 60000, resume = false, connectFirst = false) {
+export function checkWallet(provider: Provider, update: (value: Status) => void, timeout = 60000, resume = false, connectFirst = false,
+  session?: { expected?: string; verified: (account:string)=>void }) {
   let active = true
   let prompting = false
   const events = ['chainChanged', 'disconnect', 'accountsChanged']
@@ -96,6 +97,7 @@ export function checkWallet(provider: Provider, update: (value: Status) => void,
     prompting = false
     if (Array.isArray(available) && !available.length && resume) return finish({ state: 'locked' })
     const selected = account(available)
+    if (session?.expected && selected !== session.expected) return changed()
     if (await read('eth_chainId') !== '0x61') return finish({state: 'wrong'})
     if (account(await read('eth_accounts')) !== selected)
       return changed()
@@ -106,6 +108,7 @@ export function checkWallet(provider: Provider, update: (value: Status) => void,
     clearTimeout(timer)
     const units = BigInt(amount).toString().padStart(19, '0')
     const fraction = units.slice(-18).replace(/0+$/, '')
+    if (active) session?.verified(selected)
     if (active) update({ state: 'ready', account: selected.slice(0, 6) + '…' + selected.slice(-4),
       gas: units.slice(0, -18) + (fraction ? '.' + fraction : ''),
       async funding(signal) {
@@ -149,6 +152,8 @@ export function checkWallet(provider: Provider, update: (value: Status) => void,
 
 export async function selectTestnet(provider: Provider, signal: AbortSignal,
   add?: { rpc: string; scan: string }) {
+  signal.throwIfAborted()
+  if (add && (add.rpc !== network.rpc || add.scan !== network.scan)) throw Error('Unexpected testnet settings')
   const client = createWalletClient({ transport: custom(provider, { retryCount: 0 }) })
   if (add) {
     await client.addChain({ chain: {
@@ -163,7 +168,9 @@ export async function selectTestnet(provider: Provider, signal: AbortSignal,
   for (const delay of [0, 100, 200, 400, 800, 1000, 1500]) {
     if (delay) await new Promise(resolve => setTimeout(resolve, delay))
     signal.throwIfAborted()
-    if (await provider.request({method: 'eth_chainId'}) === '0x61') return true
+    const chain = await provider.request({method: 'eth_chainId'})
+    signal.throwIfAborted()
+    if (chain === '0x61') return true
   }
   return false
 }

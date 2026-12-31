@@ -1,14 +1,77 @@
-# Blind Queue
+# Blintra
 
-**Plan private savings around your goals. Check what you can set aside before you withdraw.**
+**Plan your savings. Keep goals private.**
 
-**Testnet only. Not audited. Do not send funds.** The current app supports read-only BSC Testnet wallet checks. tBNB covers network fees and USDCMock is a public test token. Neither balance proves a private deposit. Goals are temporary plans. The browser Reserve Check uses local arithmetic on your inputs. Hiding numbers only masks the screen.
+**BSC Testnet · Read only · Not audited.** Create a goal, check how much you can set aside and see what a withdrawal would cost. Deposits, withdrawals and interest are unavailable on the hosted app.
+
+### Try Blintra in three steps
+
+1. Open **Savings**, choose a target and set a weekly or monthly contribution. You can start without a wallet.
+2. Use **Reserve Check** to see what would remain after bills and an emergency expense. A plan never moves funds.
+3. Open the emergency fund example on the landing page. A sample request for 40 leaves 60 in that goal and 400 in a separate goal. The 0.156250 fee leaves 39.843750 ready to collect. Collection and conversion to public tokens are separate actions.
+
+[Open Blintra](https://blintra.vercel.app) · [Dashboard](https://blintra.vercel.app/app) · [Run locally](#run-locally) · [Security limits](#security-review-status) · [Timeline](#progress-timeline)
+
+### What has been verified
+
+The [browser check](web/browser-proof.mjs) retrieved public Zama parameters and generated three encrypted sample inputs offline. It checked the network, token, account and input size. No proof was submitted. Contract acceptance, live private balance decryption and payout reconciliation still need a verified vault.
+
+| Blintra product | What you can verify |
+| --- | --- |
+| Blintra Savings | Plan multiple goals. With a connected wallet, choose **Savings → Keep plans on this device → Save copy**. After a refresh, reconnect the same wallet and choose **Restore copy** before creating new drafts. |
+| Blintra Vault | Local encrypted accounting, term locks and single collection. Public deposits are closed. |
+| Blintra Reserve | Check a proposed contribution against bills, a safety buffer and unexpected expenses locally. The encrypted contract is tested separately. |
+| Blintra Pay | Planned. No payments service is available. |
+| Blintra Business | Planned. No business accounts are available. |
+
+### What a judge can reproduce
+
+Run `node_modules\.bin\hardhat.cmd test nodejs test/wrapper.test.ts` from `contracts-reference` on Windows. The [conversion tests](contracts-reference/test/wrapper.test.ts) run on chain 31337. They use an encrypted input for the unwrap request and a signed public result for finalization. The simulator does not establish live network privacy.
+
+For the [OpenZeppelin wrapper](https://docs.openzeppelin.com/confidential-contracts/api/token) at a one-to-one rate, let H be public tokens held, C the total confidential balances in this fixture, P pending burned amounts awaiting settlement and S direct uncredited surplus. Check **H = C + P + S** in integer base units.
+
+| Operation | Change in H | Change in C | Change in P | Change in S |
+| --- | ---: | ---: | ---: | ---: |
+| Wrap x | +x | +x | 0 | 0 |
+| Request an accepted unwrap x | 0 | −x | +x | 0 |
+| Finalize x | −x | 0 | −x | 0 |
+| Direct donation x | +x | 0 | 0 | +x |
+
+Every row preserves the equation. Rejected or replayed settlements must leave all four values unchanged. This argument covers these transitions under the stated assumptions. It is not a formal verification of the Solidity implementation. The vault separately checks actual holdings against its ledger and tests whether both cover outstanding claims with zero lending.
+
+**Privacy boundary.** Public wrapping and final payouts disclose amounts. Wallet addresses, transaction timing and fees remain visible. Staying in confidential tokens between conversions limits repeated public disclosures. A public receipt cannot establish a private credit. Never send real funds.
+
+**Device storage.** Each manual snapshot uses AES-256-GCM with a fresh browser-generated non-exportable key and random IV. The wallet and chain identify the snapshot. The browser holds both the ciphertext and the key. Wallet selection is not cryptographic proof of ownership. Malicious same-origin scripts or access to the browser profile can compromise drafts. A saved copy survives disconnect. Save again after edits or erase the copy separately. Clearing site data loses it. No funds or authorization are restored.
+
+**Read-only operations.** From the repository root, `node scripts/vault-monitor.mjs --once` checks BSC Testnet. Use `--watch` for a foreground check every minute until stopped. Alerts go to standard error. A single check exits 2 while private reconciliation remains unverified. The first observation is a comparison baseline, not an approved runtime. This monitor cannot detect every proxy upgrade or independently decrypt private liabilities. No hosted monitor or external notifications are enabled.
+
+**Testnet only. Not audited. Do not send funds.** The current app supports read-only BSC Testnet wallet checks. tBNB covers network fees and USDCMock is a public test token. Neither balance proves a private deposit. Goals are drafts with optional encrypted browser backups. The browser Reserve Check uses local arithmetic on your inputs. Hiding numbers only masks the screen.
 
 | Where | What you can verify |
 | --- | --- |
-| Local app | Review wallet balances, plan goals and compare a proposed withdrawal with upcoming expenses. No deposit, investment or payout is enabled. |
+| Local app | Review wallet balances, plan goals and compare a proposed contribution with upcoming expenses. No deposit, investment or payout is enabled. |
 | Local contracts | Exercise encrypted accounting with the development simulator. No public vault has been verified. |
-| [Hosted preview](https://blind-queue.vercel.app) | May show an earlier sample. Its example balances and receipts have no cash value. |
+| [Hosted app](https://blintra.vercel.app) | Read-only BSC Testnet balances and savings planning. Examples have no cash value. |
+
+**Returning users.** Browser storage is specific to the site address. If you saved a plan on the [previous address](https://blind-queue.vercel.app), open it there in the original browser profile. Changing the address does not move a local plan or affect blockchain balances.
+
+## Savings and returns
+
+Blintra pays no interest on savings or locks. Savings Planner estimates the weekly or monthly contribution needed for a target, or the time needed at a chosen contribution. Entered progress is hypothetical. It cannot invest funds. Withdrawal allocations describe how much of a request can be paid, and collection is a separate step.
+
+## Test tokens for the BSC rehearsal
+
+Use a dedicated test wallet on BNB Smart Chain Testnet (97). [Zama’s event page](https://www.zama.org/post/zama-developer-program-mainnet-season-6-build-confidential-finance-on-bnb-chain) lists the two test contracts. Never send real funds or transfer tokens directly to the vault.
+
+| Token | Source | Role |
+| --- | --- | --- |
+| tBNB | [BNB Chain faucet](https://www.bnbchain.org/en/testnet-faucet) | Network fees |
+| USDCMock | [Public test token](https://testnet.bscscan.com/address/0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc#writeContract) | Wallet funds for testing |
+| cUSDCMock | [Confidential wrapper](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) | Wrap USDCMock at 1:1. Both tokens have six decimals. |
+
+The app can show the public wallet balance. A wrap makes the conversion amount public and reduces that balance. Wrapped funds are not a vault deposit. Wait for the verified funding flow before wrapping.
+
+The [BSC testnet candidate](contracts-reference/contracts/TestnetGoalVault.sol) shares the local accounting code. It requires chain 97, the designated asset pair and separate control addresses. Deposits start paused. No deployment or activation is implied by compilation. Verify code, permissions and initial pause at a finalized block before any council decision.
 
 ## How separate goals work
 
@@ -24,7 +87,7 @@ Goal IDs, addresses, actions and timing can be linked publicly. Never encode nam
 
 ## Security review status
 
-**Not audited.** Internal review started on the sample release. Current checks cover release contents, browser privacy controls, accounting, settlement and repeated actions. The calculator accepts hypothetical inputs without account data or transaction authority. These checks do not establish live confidentiality, custody safety or independent assurance.
+**Not audited.** Internal review started on the sample release. Current checks cover release contents, browser privacy controls, accounting, settlement and repeated actions. The planner can use a visible goal and has no transaction authority. These checks do not establish live confidentiality, custody safety or independent assurance.
 
 Before any live use, review the exact deployed code and permissions, key configuration, recovery procedures and end-to-end balance changes. Track findings privately until resolved and retested. An independent reviewer must identify the precise revision and scope of any published assessment.
 
@@ -39,7 +102,7 @@ Before any live use, review the exact deployed code and permissions, key configu
 | 24 Dec 2026 | Local accounting comparison | [Contract checks](contracts-reference/test/parity.test.ts) and [browser checks](web/tests/parity.test.mjs) compare the example across layers. Corrected when fees become available and how the sample treats a zero total. |
 | 24 Dec 2026 | Local custody rehearsal | [Seven tests](contracts-reference/test/custody.test.ts) cover pooled balances, restricted deposit controls, delayed role changes, reserves, unavailable cash and uncredited transfers. No live custody. |
 | 25 Dec 2026 | Crypto savings vault | [Vault tests](contracts-reference/test/vault.test.ts) exercise the separate savings contract, restricted approvals, reserve limits and private reconciliation on a simulated chain. |
-| 25 Dec 2026 | Verification workflow | [Local checks](scripts/verify.mjs) and [CI configuration](.github/workflows/verify.yml) use isolated contract measurements and check the website before browser tests. See [workflow runs](https://github.com/deeeko/blind-queue/actions/workflows/verify.yml) for hosted results. |
+| 25 Dec 2026 | Verification workflow | [Local checks](scripts/verify.mjs) and [CI configuration](.github/workflows/verify.yml) use isolated contract measurements and check the website before browser tests. See [workflow runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) for hosted results. |
 | 25 Dec 2026 | Optional savings planner and mobile review | [Save, Lock and Earn](web/src/SavingsBoard.tsx) plus [price scenarios and tests](web/tests/options.test.mjs). Sample preview only. No real tokens, investments or accrued earnings. |
 | 25 Dec 2026 | Savings accounting recheck | [Sample ledger](web/src/pool.ts) now checks the wallet debit, end of term and pool credit in sequence. [Browser tests](web/tests/options.test.mjs) follow a term through withdrawal and collection and check that concealed history omits term details. |
 | 25 Dec 2026 | Goal shortcut and mobile dashboard | [Goal and layout checks](web/tests/goals.test.mjs) cover progress, a manually confirmed contribution and separation of the mobile vault illustration from the description. |
@@ -49,7 +112,12 @@ Before any live use, review the exact deployed code and permissions, key configu
 | 25 Dec 2026 | [Sample term boundaries](web/tests/options.test.mjs) | Both Lock and Earn passed the second before expiry and the exact deadline for every duration from 1 to 365 days. Moving the principal requires a separate action and cannot be repeated. The clock is simulated. |
 | 27 Dec 2026 | [Interactive withdrawal comparison](web/src/Demo.tsx) | [Local tests](web/tests/rush.test.mjs) cover all 24 arrival orders, a liquid vault, partial liquidity, zero liquidity and collection. The hosted sample may be an earlier revision. |
 | 27 Dec 2026 | [Sample timing and overlapping withdrawals](web/tests/timing.test.mjs) | Countdown, one-round auto-collection, interrupted actions, repeated deposits, overlapping requests, delayed browser recovery and touch gestures. Local only. |
-| 27 Dec 2026 | [Testnet infrastructure checks](web/readiness.mjs) | Chain 97 returned seven nonempty runtimes at finalized block [150957921](https://testnet.bscscan.com/block/150957921). No verified Blind Queue address. [Offline browser test](web/tests/sdk-browser.test.mjs) checks runtime startup and refusal when key verification settings are absent. |
+| 27 Dec 2026 | [Testnet infrastructure checks](web/readiness.mjs) | Chain 97 returned seven nonempty runtimes at finalized block [150957921](https://testnet.bscscan.com/block/150957921). No verified Blintra address. [Offline browser test](web/tests/sdk-browser.test.mjs) checks runtime startup and refusal when key verification settings are absent. |
+| 30 Dec 2026 | Browser encryption | Three sample inputs, including zero and the largest unsigned 64-bit value, produced 18,794 bytes each using public Zama records. No proof upload or wallet signature. |
+| 31 Dec 2026 | Regression review | Local contract tests and offline monitoring cover interrupted reads, duplicate collection and separate goal balances. Live vault verification remains open. |
+
+<details>
+<summary>Historical liquidity research and simulated loans</summary>
 
 ## When does a queue help?
 
@@ -69,11 +137,13 @@ Choose **Try the saver journey** with a fresh sample wallet. Review the terms an
 
 ### Evidence and open questions
 
-The strongest documented fit is a pooled fund that approves only part of a redemption batch. [Centrifuge’s order process](https://docs.centrifuge.io/user/manager/vaults-and-orders/) scales orders proportionally and carries pending orders forward. [ERC-7540](https://eips.ethereum.org/EIPS/eip-7540) specifies proportional partial fulfillment within a shared nonzero request ID. Blind Queue restores the unpaid amount to savings and requires a new request. No standards compliance or integration is claimed.
+The strongest documented fit is a pooled fund that approves only part of a redemption batch. [Centrifuge’s order process](https://docs.centrifuge.io/user/manager/vaults-and-orders/) scales orders proportionally and carries pending orders forward. [ERC-7540](https://eips.ethereum.org/EIPS/eip-7540) specifies proportional partial fulfillment within a shared nonzero request ID. Blintra restores the unpaid amount to savings and requires a new request. No standards compliance or integration is claimed.
 
 [Lido’s queue](https://docs.lido.fi/guides/oracle-spec/accounting-oracle/) illustrates a different settlement delay and uses arrival order. [CARE’s savings group manual](https://www.care.org/wp-content/uploads/2026/01/CARE-VSLA-Manual.pdf#page=68) describes stopping new loans before share-out so borrowers can repay. A group that waits for full repayment may have no need for partial withdrawals.
 
 Operator and saver validation is pending. Ask operators to reconstruct a past shortfall without identifying anyone. Record the cutoff, cash actually available, outstanding assets, current allocation rule and treatment of unpaid claims. Ask savers to compare both orders and explain the fee, amount still saved, public information and next action unaided. If withdrawals are always fully funded or partial payouts are prohibited, exclude that use case. Confirm who can certify the cash available before considering an integration.
+
+</details>
 
 ## Milestones ahead
 
@@ -84,6 +154,10 @@ Next, verify receipt reconciliation and recovery before connecting goal funding 
 | 29 Dec 2026 | [Goal receipt comparison](web/src/goal-receipt.ts) | Offline checks only. No live transaction reader. |
 | 29 Dec 2026 | [Recovery checks](web/src/goal-recovery.ts) | Offline RPC fixtures cover interrupted and conflicting receipts. No automatic resubmission. |
 | 29 Dec 2026 | Goal discovery and Activity | Local vault position index, snapshot reader and session-only receipt handling. |
+| 30 Dec 2026 | Testnet currency and vault rehearsal | Verified the USDCMock and cUSDCMock pair at [block 151429253](https://testnet.bscscan.com/block/151429253). The goal vault rehearsal is local only. No live vault address or transfers. |
+
+<details>
+<summary>Earlier verification runs</summary>
 
 Local recovery verification covered 150 passing checks across two runs. The main runner passed 2 site guards, 8 readiness checks and 53 contract tests before timing out during browser verification. Running the complete web stage separately passed 83 simulation and accounting checks and 4 production checks. The read-only build was restored.
 
@@ -108,6 +182,8 @@ On 27 December the local suite passed **54 web tests, 32 simulated contract test
 
 The published sample at `a1c6f2b` passed **31 contract tests, 39 web tests and 2 release checks** locally. The savings walkthrough covers 320, 360 and 1280 pixel layouts. The mobile welcome layout was checked at eight widths from 320 to 640 pixels. That revision used sample data. The encrypted calculation on BSC Testnet remains open.
 
+</details>
+
 ## Check infrastructure without a wallet
 
 From the repository root with both locked dependency sets installed, run `node web/readiness.mjs` for the offline configuration report. Run `node --test scripts/readiness.test.mjs web/tests/sdk-browser.test.mjs` for isolated checks with Chrome. No key material is needed.
@@ -118,7 +194,7 @@ The 27 December snapshot reported 20,000,000 HCU and 5,000,000 depth per transac
 
 ## Confidential investment protocol
 
-**Planned only.** The dashboard’s Earn calculator works without a wallet. A typed rate is a scenario. It cannot authorize a transaction or create earnings. The sample term returns only its starting units. No investment provider has been approved.
+**Planned only.** Savings Planner works without a wallet. No investment provider has been approved.
 
 Milestone 6A would test one optional strategy separately from ordinary savings. The savings vault must never lend or invest a member’s funds automatically. A new investment would require a fresh decision using verified, time-stamped terms. Distinguish an indicative rate, current estimated value, realized gains or losses, fees and a confirmed wallet credit.
 
@@ -130,7 +206,7 @@ Evidence must cover gains, zero return, losses, delayed or partial redemption, p
 
 ### Try the optional planner
 
-Open [Savings locally](http://127.0.0.1:5180/savings) and use fictional amounts. A target, contribution schedule or calculator estimate cannot credit a vault. An annual rate is a hypothetical change over a year. Savings and locks pay no interest.
+Open [Savings locally](http://127.0.0.1:5180/savings) and use fictional amounts. A target, contribution schedule or planner estimate cannot credit a vault. Savings and locks pay no interest.
 
 ### What happens after 90 days?
 
@@ -162,6 +238,29 @@ Each group has separate addresses. Reviewers must check that different people ac
 
 The savings variant rejects reused encrypted request handles while accepting fresh requests for the same amount. Collection pays the caller only and uses Zama FHE operations to bound a payout by the amount owed, the reserve and tokens held. A partial collection leaves the unpaid debt intact. The custody check grants the requesting reviewer access to two encrypted answers about exact holdings and liquid coverage. It grants no access to individual balances. The original public health checks remain separate.
 
+### Testnet council rehearsal
+
+Keep solo demonstrations on the local chain with disposable test identities. For a supervised BSC Testnet pilot, recruit three independent reviewers. Each holds one distinct account in each group. A separate deployer holds no council seat. This minimum arrangement tolerates one unavailable reviewer, but the same two people could control all groups. Separate the teams before expanding access. Never share recovery material.
+
+1. Record the nine public addresses by group and verify who controls each. Rehearse with one person unavailable. Council changes also exclude the original deployer, vault, council and token pair from replacement seats.
+2. For opening, one deposit controller proposes resuming deposits. A second controller independently checks the vault, chain, proposal ID, intended state and payload hash before approving. Anyone can execute that exact approved payload. Check the resulting pause flag before displaying deposits as available.
+3. A proposal expires at the deadline. Approval starts a fresh execution window after any delay. If either deadline passes, check the current state and start a fresh proposal if still needed. Either voter can cancel before execution. Competing proposals in the same group go stale after execution.
+4. Rehearse a pause, collection during the pause and replacement of an unavailable member. Losing two administration accounts can prevent recovery. Stop the pilot if independent control cannot be confirmed.
+
+Suggested supervised rehearsal settings follow the existing local fixtures. These are review candidates only. No settings are applied automatically.
+
+| Setting | Seconds | Meaning |
+| --- | ---: | --- |
+| Round | 3600 | One hour for requests |
+| Cooling | 1800 | Thirty minutes after computation before payout eligibility |
+| Recovery | 7200 | Two hours from closing before stuck-round recovery |
+| Freeze | 14400 | Four hours per temporary list, renewable |
+| Lending delay | 1200 | Inherited parameter, lending disabled |
+| Rotation delay | 3600 | One hour after approval to review a replacement |
+| Council window | 1800 | Thirty minutes for approval and a separate thirty minutes for execution |
+
+These durations assume reviewers are present. Measure real response times before committing to a public test schedule. Eligibility never guarantees automatic payment.
+
 ### What can be verified on-chain?
 
 There is no reviewed public vault address yet. After an approved testnet release, compare independently reviewed contract code, actor addresses, timers and queue rules using the [read-only verifier](contracts-reference/ops/verify-vault.ts). It checks one finalized BSC Testnet block, checks its hash again and reports the deposit switch and request window. It stops if the review file is missing. Test the verifier against the in-memory chain with `node node_modules/hardhat/dist/src/cli.js test test/vault.test.ts` from `contracts-reference`.
@@ -170,7 +269,7 @@ Public events can establish the sequence of votes and actions. A code hash canno
 
 ## Follow one withdrawal
 
-In the [sample round](contracts-reference/results/worked-example.json), four savers request 700 test dollars. The pool has 300 available. Paying the largest request first would give that saver 60% and everyone else 0%. Blind Queue chooses the largest affordable fraction in steps of 1/256. Here that is **109/256**, or 42.578125%, for every request. The comparison is before fees. The ordinary pool is an arithmetic illustration.
+In the [sample round](contracts-reference/results/worked-example.json), four savers request 700 test dollars. The pool has 300 available. Paying the largest request first would give that saver 60% and everyone else 0%. Blintra chooses the largest affordable fraction in steps of 1/256. Here that is **109/256**, or 42.578125%, for every request. The comparison is before fees. The ordinary pool is an arithmetic illustration.
 
 Chen starts with 140 and asks for 40. The untouched 100 stays available.
 
@@ -216,6 +315,9 @@ $env:SEEDS = (3..20) -join ','
 $env:BLIND_QUEUE_RUN = node -e "console.log(require('node:path').basename(require('node:fs').mkdtempSync('cache/verify-')))"
 node node_modules/hardhat/dist/src/cli.js test --no-compile test/random.test.ts
 ```
+
+<details>
+<summary>Historical simulation and troubleshooting</summary>
 
 ## Where did my 50 go?
 
@@ -268,3 +370,32 @@ Each link below opens a separate local simulation. Loading a new page clears the
 If a check fails, record the screen, sample amount, steps and actual result before resetting. Keep private wallet details out of bug reports.
 
 The default contract tests use an in-memory network and simulated encryption. They require no live wallet. The separate public-parameter diagnostic is outside this test suite. The UI uses React and Vite. The reference implementation uses Zama FHEVM, OpenZeppelin confidential contracts, Hardhat and viem. See the [contract dependencies](contracts-reference/package.json), [web dependencies](web/package.json) and [font license](landing/fonts/OFL.txt).
+
+</details>
+
+### Offline vault activation review
+
+From `contracts-reference` after compilation, run `node --import tsx ops/prepare-vault.ts --template` for the public review fields. Running without arguments prints the candidate creation hash and exits with a blocked status. Compare it with an independently reviewed build. Supply only public information via standard input to `node --import tsx ops/prepare-vault.ts --check`. Keep the review local.
+
+- Confirm the deployer and its current decimal nonce (as a string). A changed nonce changes both predicted addresses.
+- Confirm three distinct administration, three deposit and three guardian addresses. Verify independent control separately. Unique addresses alone cannot prove this.
+- Agree on all seven durations in seconds. The proposal window limits approval time and starts again for execution after readiness. Member replacement adds the rotation delay. The inherited lending delay does not enable lending.
+- Check the wrapper runtime hash independently on chain 97. Offline validation checks its format only. Review the resulting role order, timings, predicted addresses and initialization hash together.
+
+A passing prediction cannot send a transaction. After separate authorization and deployment, verify the finalized code and initial pause, verify encryption records and rehearse recovery before considering a two-member deposit opening. Testnet only. Not audited.
+
+### Emergency savings walkthrough
+
+Reserve Check estimates a buffer. It does not create a funded goal. The local contract test named "emergency goal" wraps 500 sample units, sets aside 100 in a separate flexible goal and requests 40 from it. The other goal keeps 400. Settlement alone does not credit the wallet. Collection credits 39.843750 confidential units after a 0.156250 fee. Optional finalization converts them to public units. The emergency goal retains 60. Locked principal requires maturity and release. No emergency override exists.
+
+For an independent review, run `node scripts/review-manifest.mjs` on the exact checkout after compilation. Compare file digests with an independent rebuild, review permissions and token contracts separately, and record reviewer, scope, date and unresolved findings. Generating the manifest does not complete that review.
+
+### Private plan transfer and onboarding
+
+Open Savings, create a goal and choose the emergency preset for flexible access. A withdrawal still requires settlement. The public walkthrough uses a sample emergency fund of 100, a request of 40 and a separate goal of 400. The savings vault cannot lend. Liquidity shortfalls are technical stress tests only.
+
+The dashboard checklist counts a verified connected wallet, a successful public balance read and a draft goal independently. Funding and private balance verification remain unavailable until the verified vault supplies evidence. No sample receipt counts.
+
+For optional portable protection, connect a wallet and open Savings ? Keep plans on this device ? Move plans to another device. Export with a new passkey. Use the file on the same site with the same wallet and compatible synced passkey, before creating any new plans. No server receives the file. A passkey created on localhost cannot restore on a different domain. The passkey protects the exported copy only. Avoid saving a separate device-only copy on a shared browser.
+
+The portable file uses WebAuthn PRF and AES-GCM with an account and chain context. A connected address is not proof of wallet ownership. A compromised site can still access plaintext when opened. Losing the passkey or file may prevent recovery. The optional export never moves funds.

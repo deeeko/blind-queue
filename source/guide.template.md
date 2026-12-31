@@ -1,4 +1,4 @@
-# Blind Queue: agent guide
+# Blintra: agent guide
 
 This file is for the coding agent that works with one of the two builders. The PDF, `Blind-Queue-Blueprint.pdf`, explains the same project to a person. If the two disagree, stop and ask your human.
 
@@ -39,15 +39,15 @@ Written 23 December 2026. Deadline: **15 January 2027, 23:59 UTC**. Our own targ
 
 **Problem.** Savings pools lend out most of their money. In a rush, the pool pays in order of arrival until the cash is gone. Fast and large holders leave, small savers wait.
 
-**Product.** A withdrawal queue. Requests are collected for a round, then everyone gets the same share. Amounts, balances, cash and the share stay encrypted while the contract calculates.
+**Product.** Blintra is a privacy-first savings platform. Its core is a confidential withdrawal queue that applies a common fraction to requests in the same round. Goals and nicknames stay off-chain. Distinguish available savings, requests, returned money, ready payouts, fees and collection. See the local savings design in docs/SAVINGS.md. The sample UI sends no transactions. The reference contract computes on encrypted values.
 
 **Add-on (SHOULD).** A hidden freeze list for stolen accounts that expires and is disclosed afterwards.
 
-**The number we show.** The gap between the best and worst treated request in one round. Ordinary pool: up to 100 points. Blind Queue: 0 before rounding.
+**The number we show.** The gap between the best and worst treated request in one round. Ordinary pool: up to 100 points. Blintra: 0 before rounding.
 
-**The honest limit.** Fairness comes from the equal-share rule, not from encryption. Encryption hides big exits, stops watchers from tuning their requests, and keeps balances private. In our model hiding helped when one large exit started the panic and hurt when a crowd did. Keep this in the README, the app and the video.
+**The honest limit.** Fairness comes from the equal-share rule, not from encryption. Encryption is designed to hide exit sizes and balances. Observers still see which wallets acted and when. In our model hiding helped when one large exit started the panic and hurt when a crowd did. Keep this in the README, the app and the video.
 
-**What exists:** reference contract, 13 passing local tests, theorem checks, a simulation. **What does not:** any deployment, the ordinary pool, the web app, users, an audit.
+The reference contract has a recorded local test run. The web application, pool comparison and receipt checks use sample data. No deployment, production users or audit.
 
 ---
 
@@ -55,8 +55,8 @@ Written 23 December 2026. Deadline: **15 January 2027, 23:59 UTC**. Our own targ
 
 Keep this table current. It is the one place both builders look.
 
-**Now working on:** Stage 1.1
-**Last updated:** 23 December 2026
+**Current priority:** Owner review of the sample dashboard, privacy views and receipt arithmetic. Live work remains paused.
+**Last updated:** 24 December 2026
 
 {{TRACKER}}
 
@@ -323,6 +323,8 @@ The human sets both values with `npx hardhat keystore set`. A public address we 
 
 ## 9. Web app notes (builder B)
 
+The sample privacy views separate public activity, a saver's allocation and a proposed reviewer statement. Check receipt arithmetic locally in six-decimal integers. A balanced total alone does not validate the fee. A live Zama input proof concerns encrypted input. It does not certify settlement, inclusion or transfer. Keep FHE essential to calculating the share. An optional Succinct SP1 receipt requires authenticated round evidence, a private proving design and organizer clarification before integration. Never decrypt a total for it or gate payment on it. No proof has been generated in the preview. Not audited.
+
 - React, Vite, `@zama-fhe/react-sdk`. The library exports `ZamaProvider`, `useEncrypt`, `useDecryptValues`, `useDecryptPublicValues`, `useHasPermit`, `useGrantPermit`, `useShield`, `useDelegateDecryption`, and a `bscTestnet` preset in `@zama-fhe/sdk/chains`. Read the docs for exact arguments.
 - Ask for the reading permission after a click, never on page load.
 - Screens: Home, Deposit, Request, Result, Withdraw, Judge mode, Guardian (only if the freeze stays).
@@ -422,3 +424,11 @@ Use these only if you do not have the `blind-queue` folder. The test files are i
 ```solidity
 {{HARNESS}}
 ```
+
+## Informed entry and withdrawal evidence
+
+Follow docs/PROTOCOL.md locally. Explain waiting, partial and zero payments, the fee and later requests before connection. Review the sample flow first. Verify encrypted inputs and collection separately. Optional receipt research is independent of payment.
+
+## Approved privacy priority
+
+Savings is the primary product, confidentiality its defining advantage and fair withdrawals its core innovation. A local draft can combine multiple amounts into one request. Editing does not reserve funds. Covering or leaving the form clears it. Public direct calls still reveal the wallet and block time. Follow the wallet and timing privacy section of the local privacy guide before changing the protocol. No claim of anonymity.

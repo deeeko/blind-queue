@@ -67,6 +67,7 @@ export function Editor({
   save,
   cancel,
   planning = false,
+  emergency,
   options,
 }: {
   plan: Plan | null
@@ -74,6 +75,7 @@ export function Editor({
   save: (p: Plan) => void
   cancel: () => void
   planning?: boolean
+  emergency?: () => void
   options?:ReactNode
 }) {
   const [label, name] = useState(plan?.label ?? '')
@@ -98,7 +100,7 @@ export function Editor({
     <Panel className="goal-editor">
       <h2>{plan ? 'Edit your goal' : 'What are you saving for?'}</h2>
       <p>
-        {planning ? 'Plan only. Refreshing, changing accounts or disconnecting clears your plan.' :
+        {planning ? 'Plan only. Unsaved changes clear on refresh or disconnect.' :
           'Use sample details. Your plan stays in this tab and clears on refresh or disconnect.'}
       </p>
       <form
@@ -110,6 +112,10 @@ export function Editor({
           if (candidate) save(candidate)
         }}
       >
+        {emergency && <button type="button" className="earn-shortcut" onClick={()=>{
+          name('Emergency fund')
+          emergency()
+        }}>Use emergency fund preset</button>}
         <label htmlFor="purpose">Goal name</label>
         <input
           id="purpose"
@@ -120,6 +126,7 @@ export function Editor({
           onChange={(e) => name(e.target.value)}
           aria-invalid={attempted && invalidName}
         />
+        {planning && label.trim().toLowerCase()==='emergency fund' && <p>Keep this goal flexible. Requests still wait for settlement. A lock prevents early access, even in an emergency.</p>}
         <label htmlFor="target">Target in {planning ? "USDCMock" : "test dollars"}</label>
         <input
           id="target"

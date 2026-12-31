@@ -28,7 +28,7 @@ for (const directory of [contracts, web]) {
   assert.equal(json(join(directory, 'node_modules/viem/package.json')).version, '2.58.15')
 }
 run('site guard tests', root, '--test', 'scripts/verify.test.mjs')
-run('offline testnet readiness checks', root, '--test', 'scripts/readiness.test.mjs')
+run('offline testnet readiness checks', root, '--test', 'scripts/readiness.test.mjs', 'scripts/vault-monitor.test.mjs')
 // The freeze-cost test imports the compiled BlindQueue JSON during type checking.
 run('compile contracts', contracts, 'node_modules/hardhat/dist/src/cli.js', 'compile')
 run('contract types', contracts, 'node_modules/typescript/bin/tsc', '--noEmit')
@@ -43,7 +43,7 @@ const expected = json(join(contracts, 'results/worked-example.json'))
 // Execution gas varies. Compare every financial field independently of the cost report.
 for (const field of ['before', 'after', 'end', 'j', 'rows']) assert.deepEqual(example[field], expected[field])
 for (const seed of [1, 2]) assert.ok(json(join(output, 'random-' + seed + '.json')).checks > 0)
-for (const name of ['SavingsVault', 'VaultCouncil', 'GoalVault', 'ReserveCheck']) {
+for (const name of ['SavingsVault', 'VaultCouncil', 'GoalVault', 'TestnetGoalVault', 'ReserveCheck']) {
   const artifact = json(join(contracts, 'artifacts/contracts', name + '.sol', name + '.json'))
   const bytes = (artifact.deployedBytecode.length - 2) / 2
   assert.ok(bytes > 0 && bytes <= 24576, name + ' runtime size')

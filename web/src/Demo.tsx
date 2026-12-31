@@ -33,7 +33,7 @@ type Round = ReturnType<typeof compareRound>
 function Breakdown({ round }: { round: Round }) {
   return (
     <div className="rush-list">
-      <div><span>Arrival order</span><span>First come</span><span>Blind Queue</span></div>
+      <div><span>Arrival order</span><span>First come</span><span>Blintra</span></div>
       {round.people.map(p => (
         <div key={p.name}>
           <span>{p.name === 'Whale' ? 'Large holder' : p.name}<small>Asked {Number(p.request / 1000000n)}</small></span>
@@ -105,7 +105,7 @@ export function Demo({ connect, network }: { connect: (mode: SamplePool) => void
       <Panel className="rush-stage">
         <div className="rush-head">
           <div>
-            <h2>Does arriving first matter?</h2><p>Technical example only. This loan scenario is separate from the personal savings vault, which does not lend.</p>
+            <h2>Does arriving first matter?</h2><p>Technical example only. This stress test is separate from the personal savings vault, which does not lend.</p>
             <p>700 requested · {mode === 'vault' ? '1,000' : String(available / 1000000n)} available · 4 requests</p>
           </div>
           <Button primary onClick={() => {
@@ -113,13 +113,13 @@ export function Demo({ connect, network }: { connect: (mode: SamplePool) => void
             set(done ? 1 : step + 1)
           }}>
             <Icon name="play" />
-            {['Start the rush', 'Show Blind Queue', 'Compare results', 'Run it again'][step]}
+            {['Start the rush', 'Show Blintra', 'Compare results', 'Run it again'][step]}
           </Button>
         </div>
         <div className="rush-result">
           <strong>Amara asks for 100</strong> · Before fees
           <div className="rush-pair">
-            {(['First come', 'Blind Queue'] as const).map((label, i) => (
+            {(['First come', 'Blintra'] as const).map((label, i) => (
               <div key={label}>
                 <span>{label}</span>
                 <b>{step > i ? formatAmount(i ? a.gross : a.first) : '—'}</b>
@@ -134,7 +134,7 @@ export function Demo({ connect, network }: { connect: (mode: SamplePool) => void
             : step === 1 ? 'The large holder takes all 300. Amara gets nothing.'
             : available === 0n ? 'No cash this round. Both rules pay zero. A zero gap alone doesn’t mean people got paid.'
             : available !== cash ? 'There’s enough for everyone. Both rules cover every request before fees.'
-            : name + ' goes first. Blind Queue gives everyone the same fraction, whichever order they arrive in.'}
+            : name + ' goes first. Blintra gives everyone the same fraction, whichever order they arrive in.'}
         </p>
         {done && <p className="rush-note" aria-live="polite">
           {round.people.map(p => p.name === 'Whale' ? 'Large holder' : p.name).join(' → ')}
@@ -152,9 +152,9 @@ export function Demo({ connect, network }: { connect: (mode: SamplePool) => void
           onClick={() => { fund(value); choose(-1) }}>{poolNames[modeFor(value)]}</button>)}
       </div>}
       <p className="rush-note" aria-live="polite">
-        {mode === 'vault' ? 'No loans. All 1,000 test dollars stay in the savings vault. A rush alone doesn’t cause a shortage.'
-          : mode === 'delayed' ? 'Stress test only. All 1,000 test dollars are out on loan and repayment is delayed. No cash can be paid now.'
-          : 'Loan example · Of 1,000 test dollars saved, 700 are on loan. Only 300 can be paid now. The separate savings vault never lends.'}
+        {mode === 'vault' ? 'All 1,000 test dollars stay in the savings vault. A rush alone doesn’t cause a shortage.'
+          : mode === 'delayed' ? 'Stress test only. All 1,000 test dollars are temporarily unavailable. No cash can be paid now.'
+          : 'Limited cash · Of 1,000 test dollars saved, 700 are unavailable. Only 300 can be paid now. The separate savings vault never lends.'}
       </p>
       {done && <>
         <div className="rush-sections">

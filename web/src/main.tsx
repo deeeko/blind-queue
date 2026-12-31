@@ -51,10 +51,10 @@ const guide = [
   ['Collect', 'Move the payout to your wallet.'],
 ]
 
-function EarnShortcut({ open }: { open: () => void }) {
+function PlannerShortcut({ open }: { open: () => void }) {
   return (
     <button className="earn-shortcut" onClick={open}>
-      Earn calculator <Icon name="arrow" />
+      Savings Planner <Icon name="arrow" />
     </button>
   )
 }
@@ -83,7 +83,7 @@ function Welcome({ wallet, demo, earn }: { wallet: () => void; demo: () => void;
               Watch the demo
             </Button>
           </div>
-          <EarnShortcut open={earn} />
+          <PlannerShortcut open={earn} />
         </Panel>
       </div>
     </>
@@ -583,7 +583,7 @@ function App() {
             visible={visible}
             open={() => go('Savings goal')}
           />
-          <EarnShortcut open={openCalculator} />
+          <PlannerShortcut open={openCalculator} />
           <Round
             compact
             timing={countdown(unfinished ?? latest, now)}
@@ -1142,8 +1142,8 @@ function App() {
               payout. Avoid converting the exact amount.
             </p>
             <p>
-              The loan example fixes first-round cash at 300 because 700 is on loan.
-              No cash models a delayed repayment. In the savings vault every deposit
+              The limited cash stress test assumes 300 available out of 1,000.
+              No cash models a temporary shortfall. In the savings vault every deposit
               is available to cover requests. A rush alone creates no shortage.
               Your request joins three other sample requests. Later sample
               rounds use the remaining cash and new deposits, with no other

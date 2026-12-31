@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { Button, Icon, Panel } from './ui'
-import { checkInfrastructure, deployment, explorer, network, receiptState } from './network'
+import { checkInfrastructure, deployment, explorer, network, receiptRecord, receiptState } from './network'
 import { example as fixture } from './pool'
+import {describeReceipt} from './receipt-summary'
 import type { Round } from './pool'
 
 const Testnet = lazy(() => import('./Testnet'))
@@ -15,7 +16,7 @@ function Books() {
     <>
       <p>
         Sample round only. Compare claims with cash, reserved payouts and
-        outstanding loans.
+        unavailable sample funds.
       </p>
       <div className="choices">
         {(['before', 'after', 'end'] as const).map((s, i) => (
@@ -42,12 +43,13 @@ function Books() {
 export type Lookup = {hash:string; state:Awaited<ReturnType<typeof receiptState>>|'error'; checked:number}
 type LogProps = {record?:(item:Lookup)=>void}
 function Receipt({hash,record}: {hash:string} & LogProps) {
+  const [detail,describe]=useState('')
   const [lifetime] = useState(()=>new AbortController())
   useEffect(()=>()=>lifetime.abort(),[lifetime])
   const messages = {
     unknown: 'No receipt found. Check the hash and network before retrying. The request may still be pending.',
     pending: 'Included, awaiting finality. Check again before repeating the action.',
-    success: 'Finalized successfully. The amount received is still unconfirmed.',
+    success: 'Finalized successfully.',
     failed: 'Finalized with a failure. Gas may have been spent. Review the transaction before retrying.',
     error: 'Could not verify the receipt. Do not assume it failed.',
     loading: 'Checking receipt…',
@@ -56,12 +58,16 @@ function Receipt({hash,record}: {hash:string} & LogProps) {
   return <>
     <Button disabled={state === 'loading'} onClick={async () => {
       set('loading')
-      const result=await receiptState(hash).catch(()=>'error' as const)
+      describe('')
+      const result=await receiptRecord(hash,fetch).then(row=>({
+        state:row.state, detail:row.state==='success'?describeReceipt(row.receipt):''
+      })).catch(()=>({state:'error' as const,detail:''}))
       if (lifetime.signal.aborted || document.hidden) return
-      set(result)
-      record?.({hash,state:result,checked:Date.now()})
-    }}>{state ? 'Check again' : 'Check receipt'}</Button>
-    {state && <p role="status">{messages[state]}</p>}
+      set(result.state)
+      describe(result.detail)
+      record?.({hash,state:result.state,checked:Date.now()})
+    }}>{state==='loading'?'Checking...':state ? 'Check again' : 'Check receipt'}</Button>
+    {state && <p className="receipt-result" role="status">{messages[state]} {detail}</p>}
   </>
 }
 
@@ -153,7 +159,7 @@ export function Evidence({record}:LogProps) {
         <div className="summary-note">
           {deployment
             ? 'A testnet configuration is present. Check it before using your wallet.'
-            : 'Blind Queue has no verified testnet address configured. Deposits and withdrawals are unavailable.'}
+            : 'Blintra has no verified testnet address configured. Deposits and withdrawals are unavailable.'}
         </div>
       </Panel>
       <Panel>
@@ -219,7 +225,7 @@ export function Evidence({record}:LogProps) {
         </details>
         <p>
           The queue can check recorded holdings against its obligations. A
-          positive answer cannot guarantee repayment of loans or immediate
+          positive answer cannot guarantee immediate
           withdrawals.
         </p>
         <details>
@@ -229,7 +235,7 @@ export function Evidence({record}:LogProps) {
           </summary>
           <p>
             One compares recorded cash and reserved payouts with the token
-            balance. Another counts outstanding loans at face value. Neither
+            balance. Another checks whether assets cover claims. Neither
             shows the pool’s private balances.
           </p>
         </details>
@@ -265,7 +271,7 @@ export function Support({ round }: { round: Round }) {
   const [include, allow] = useState(false)
   const [copied, setCopied] = useState('')
   const text =
-    'Blind Queue · Sample only' +
+    'Blintra · Sample only' +
     (include ? ' · Round ' + round.id + ' · ' + round.phase : '')
   return (
     <Panel className="support">

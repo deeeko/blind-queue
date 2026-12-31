@@ -81,7 +81,7 @@ test('welcome actions stay aligned and follow keyboard order across breakpoints'
   assert.equal(await page.evaluate(() => document.activeElement.innerText.trim()), 'Watch the demo')
 })
 
-test('dashboard calculator opens directly without wallet data or an investment action', async t => {
+test('dashboard planner opens directly without wallet data or an investment action', async t => {
   const page = await offlinePage(t, 390)
   await page.goto('http://localhost/app')
   const press = name => page.getByRole('button', { name, exact: true }).press('Enter')
@@ -92,13 +92,14 @@ test('dashboard calculator opens directly without wallet data or an investment a
       await press('Agree and continue')
       await press('Use sample wallet')
     }
-    await press('Earn calculator')
-    const amount = page.getByLabel('Amount in USDCMock')
+    await press('Savings Planner')
+    const amount = page.getByLabel('Target in USDCMock')
     assert.equal(await amount.inputValue(), '')
     await amount.fill('100')
-    await page.getByLabel('Annual rate (%)').fill('20')
-    assert.equal(await page.locator('.projection').innerText(), '104.931506')
-    assert.match(await page.locator('main').innerText(), /No guaranteed return/)
+    await page.getByLabel('Number of months').fill('4')
+    assert.equal(await page.getByText('25.00 USDCMock per month for 4 months').count(),1)
+    assert.equal(await page.getByLabel('Annual rate (%)').count(),0)
+    assert.match(await page.locator('main').innerText(), /Blintra pays no interest/)
     assert.deepEqual(await page.evaluate(() => [
       location.search, location.hash, localStorage.length, sessionStorage.length
     ]), ['', '', 0, 0])
@@ -106,7 +107,7 @@ test('dashboard calculator opens directly without wallet data or an investment a
     assert.equal(await page.getByRole('button', { name: /Review choice|Start sample term/ }).count(), 0)
     await press('Back to dashboard')
     if (connected) {
-      assert.doesNotMatch(await page.locator('main').innerText(), /100\.00|104\.93/)
+      assert.doesNotMatch(await page.locator('main').innerText(), /100\.00|25\.00/)
       await press('Show my numbers')
       assert.match(await page.locator('.totals').innerText(), /100\.00/)
     }

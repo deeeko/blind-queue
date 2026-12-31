@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { configuration, inspect, versions } from '../web/readiness.mjs'
 import { keySource, verificationOptions } from '../web/key-source.mjs'
+import {createRequire} from 'node:module'
+const {encodeAbiParameters,toFunctionSelector}=createRequire(new URL('../web/package.json',import.meta.url))('viem')
 
 test('key authority is separate and configuration alone cannot certify records', () => {
   const source = configuration().externalKeySource
@@ -24,12 +26,18 @@ function fixture(change = () => {}) {
     const request = JSON.parse(options.body)
     requests.push(request)
     const { id, method } = request
-    let result = { eth_chainId: '0x61', eth_getBlockByNumber: { ...block },
+    let result = { eth_chainId: '0x61', eth_getBlockByNumber: { ...block }, eth_getStorageAt:'0x'+'0'.repeat(64),
       eth_getCode: '0x6001', eth_call: '0x' + '2a'.padStart(64, '0') }[method]
     if (method === 'eth_call') {
       const value = { '0x6f307dc3': configuration().targets.underlying.slice(2),
         '0x313ce567': '6', '0x2c4e722e': '1' }[request.params[0].data]
       if (value) result = '0x' + value.padStart(64, '0')
+    }
+    if(method==='eth_call' && request.params[0].data===toFunctionSelector('getVersion()')){
+      const {acl,inputVerifier,kmsVerifier}=configuration().targets
+      const name={[acl]:'ACL',[inputVerifier]:'InputVerifier',[kmsVerifier]:'KMSVerifier'}[request.params[0].to]
+      assert.ok(name)
+      result=encodeAbiParameters([{type:'string'}],[name+' v1.2.3'])
     }
     assert.ok(result, 'Only public reads permitted')
     const reply = { id, jsonrpc: '2.0', result }
@@ -38,6 +46,25 @@ function fixture(change = () => {}) {
   }
   return { call, requests }
 }
+
+test('implementation addresses and runtime code are bound to the same finalized block', async () => {
+  const address = '0x'+'ab'.repeat(20)
+  const proxy = configuration().targets.acl
+  const mock = (value,code='0x6001')=>fixture((reply,request)=>{
+    if(request.method==='eth_getStorageAt' && request.params[0]===proxy) reply.result=value
+    if(request.method==='eth_getCode' && request.params[0]===address) reply.result=code
+  })
+  const word='0x'+'0'.repeat(24)+address.slice(2)
+  const f=mock(word)
+  const report=await inspect(f.call)
+  assert.equal(report.implementations.acl,address)
+  assert.equal(report.codeHashes.aclImplementation,report.codeHashes.acl)
+  assert.ok(f.requests.filter(q=>q.method==='eth_getStorageAt').every(q=>q.params[2]===block.number))
+  assert.ok(f.requests.some(q=>q.params[0]===address && q.params[1]===block.number))
+  await assert.rejects(inspect(mock(word,'0x').call),/Missing implementation/)
+  await assert.rejects(inspect(mock('0x'+'f'.repeat(64)).call),/Malformed implementation/)
+  await assert.rejects(inspect(mock('0x'+'0'.repeat(24)+proxy.slice(2)).call),/Self-referencing/)
+})
 
 test('matched app and contract pins never enable encrypted submission', () => {
   assert.deepEqual(versions(), { '@fhevm/sdk': '0.14.10', viem: '2.58.15' })
@@ -58,15 +85,25 @@ test('only read configured contracts at one finalized block and check identity t
   assert.equal(requests.filter(r => r.method === 'eth_chainId').length, 2)
   assert.equal(Object.keys(report.codeHashes).length, 7)
   const reads = requests.filter(r => r.method === 'eth_call')
-  assert.equal(reads.length, 7)
+  assert.equal(reads.length, 10)
   assert.ok(reads.every(r => r.params[1] === block.number))
   const { token, underlying } = configuration().targets
-  assert.deepEqual(reads.slice(3).map(r => r.params[0].to), [token, token, underlying, token])
+  assert.deepEqual(reads.slice(3,7).map(r => r.params[0].to), [token, token, underlying, token])
+  assert.deepEqual(report.contractVersions,{acl:'ACL v1.2.3',inputVerifier:'InputVerifier v1.2.3',kmsVerifier:'KMSVerifier v1.2.3'})
   assert.deepEqual(report.tokenUnits, { decimals: 6, underlyingDecimals: 6, underlyingUnitsPerWrappedUnit: '1' })
   const calls = reads.slice(0, 3)
   assert.equal(new Set(calls.map(r => r.params[0].data)).size, 3)
   assert.ok(calls.every(r => r.params[0].to === configuration().targets.hcuLimit && r.params[1] === block.number))
   assert.deepEqual(report.limits, { hcu: 42, depth: 42, blockHcu: 42 })
+})
+
+test('reject malformed, swapped and padded contract versions',async()=>{
+  for(const bad of ['0x',encodeAbiParameters([{type:'string'}],['KMSVerifier v1.0.0']),
+    encodeAbiParameters([{type:'string'}],['ACL v1.2.3']).slice(0,-1)+'1']){
+    await assert.rejects(inspect(fixture((r,q)=>{
+      if(q.method==='eth_call' && q.params[0].data===toFunctionSelector('getVersion()'))r.result=bad
+    }).call),/version/)
+  }
 })
 
 test('reject mismatched underlying, incorrect decimals, bad rates and malformed token data', async () => {

@@ -1,0 +1,55 @@
+{
+  "chainId": 97,
+  "approved": false,
+  "observed": {
+    "block": "151556158",
+    "hash": "0x45a3a01487ed8615272d1578c9a70b5e01c47c60d129a7f3aca91ef1fe410710",
+    "targets": {
+      "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+      "underlying": "0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc",
+      "acl": "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36",
+      "inputVerifier": "0xDd378841F0125656b97818d9d371e1027Df4c424",
+      "kmsVerifier": "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB",
+      "protocolConfig": "0xC320dd3d4e15D8E4c20dff42fE09Aa936A88b3ED",
+      "hcuLimit": "0x7bDfa66E82659de3e47C6bc69E97B82f7142441E"
+    },
+    "contractVersions": {
+      "acl": "ACL v0.5.0",
+      "inputVerifier": "InputVerifier v0.2.0",
+      "kmsVerifier": "KMSVerifier v0.4.0"
+    },
+    "codeHashes": {
+      "token": "0x4dd1ec8423d73471628d29a7581964d9133e1b2ba7922f242d2a7466fc61af83",
+      "underlying": "0x30c5c5fee30da7c6725cffb2af65daaa880f21c0cb60d62ad7d8e34ad714ae45",
+      "acl": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+      "inputVerifier": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+      "kmsVerifier": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+      "protocolConfig": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+      "hcuLimit": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+      "tokenImplementation": "0x6d98842582269352d60edda8eb3537701b4efbbfcbbab4b4081e454d0a1908be",
+      "aclImplementation": "0x9353f86620bc1dc0a51bd0b9313d11646eca941da54c13628ccef4a751691559",
+      "inputVerifierImplementation": "0xf18b17909d2008ecfe01fe31a036319efcec349a121656969af0da734a91c265",
+      "kmsVerifierImplementation": "0xc58e91318114efa2788963f8feba71fbbd350f5d4711cc4bc6b20dc8d2256e8e",
+      "protocolConfigImplementation": "0x72db9bac5bf7b3814e901e7935601ab077a07bf76d6f52a096bd9adb993141f8",
+      "hcuLimitImplementation": "0x2e2869ad4326c03e4c0923d677be14522f98d69641a4179f1e7296385a865eca"
+    },
+    "implementations": {
+      "token": "0xc2200ccdb8900a7678f0223528536332c2496795",
+      "acl": "0x6f0148bfe0c2591cba9b2a4629cb478821ee9165",
+      "inputVerifier": "0x321335ff1eeb81d718d52cbc26708ec9ee29e211",
+      "kmsVerifier": "0x9ed4beec34db589892ae7198c1fde313d48d27ce",
+      "protocolConfig": "0xf2148ccaf514b12946ec29d3982c2c9cb3376061",
+      "hcuLimit": "0x420e8c868e8b304807e3aee3c78b08c07acf0d58"
+    },
+    "limits": {
+      "hcu": 20000000,
+      "depth": 5000000,
+      "blockHcu": 281474976710655
+    },
+    "tokenUnits": {
+      "decimals": 6,
+      "underlyingDecimals": 6,
+      "underlyingUnitsPerWrappedUnit": "1"
+    }
+  }
+}

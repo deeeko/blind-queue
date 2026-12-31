@@ -39,6 +39,23 @@ test('cancelled switch ignores a late wallet response',async()=>{
 })
 
 const user = '0x' + 'ab'.repeat(20)
+test('cancelled prompts and unreviewed network settings never reach a wallet', async () => {
+  const f = fixture()
+  await assert.rejects(selectTestnet(f.provider, AbortSignal.abort()), {name:'AbortError'})
+  await assert.rejects(selectTestnet(f.provider, new AbortController().signal,
+    {rpc:'https://example.invalid',scan:'https://testnet.bscscan.com'}), /Unexpected testnet/)
+  assert.deepEqual(f.calls, [])
+})
+
+test('cancelling during the final network read cannot confirm the switch', async () => {
+  const controller = new AbortController()
+  const f = fixture({wallet_switchEthereumChain:null, eth_chainId:()=>{
+    controller.abort()
+    return '0x61'
+  }})
+  await assert.rejects(selectTestnet(f.provider,controller.signal),{name:'AbortError'})
+  assert.deepEqual(f.calls,['wallet_switchEthereumChain','eth_chainId'])
+})
 function fixture(override = {}) {
   const calls = [], states = []
   const provider = Object.assign(new EventEmitter(), {
@@ -152,4 +169,20 @@ test('returning from another app never requests permission again or accepts a mi
   f.start()
   await flush()
   assert.deepEqual(f.states.at(-1), { state: 'busy' })
+})
+
+test('returning to the tab cannot silently adopt an account with the same displayed prefix and suffix',async()=>{
+  const other=user.slice(0,6)+'00'.repeat(16)+user.slice(-4)
+  for(const [override,state] of [[{eth_accounts:[other]},'changed'],[{eth_accounts:[]},'locked'],[{eth_chainId:'0x1'},'wrong']]){
+    const f=fixture(override)
+    let accepted=false
+    const stop=checkWallet(f.provider,v=>f.states.push(v),1000,true,true,{
+      expected:user,verified(){accepted=true},
+    })
+    await flush()
+    stop()
+    assert.equal(f.states.at(-1).state,state)
+    assert.equal(accepted,false)
+    assert.ok(f.calls.every(m=>['eth_accounts','eth_chainId'].includes(m)))
+  }
 })

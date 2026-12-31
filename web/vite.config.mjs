@@ -28,6 +28,15 @@ export default defineConfig(({ mode }) => ({
     'import.meta.env.VITE_WALLETCONNECT_PROJECT_ID': JSON.stringify(''),
   },
   envDir: false,
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-runtime'
+        },
+      },
+    },
+  },
   server: {
     fs: {
       allow: [

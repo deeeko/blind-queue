@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Blind Queue | Personal savings with privacy in mind</title>
+  <title>Blintra | Plan your savings. Keep goals private.</title>
   <meta name="description" content="Plan savings goals, compare flexible and locked terms and preview deposits on BSC Testnet. Read only.">
   <meta name="theme-color" content="#0D0B16">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Blind Queue | Personal savings with privacy in mind">
+  <meta property="og:title" content="Blintra | Plan your savings. Keep goals private.">
   <meta property="og:description" content="Plan savings goals, compare flexible and locked terms and preview deposits on BSC Testnet. Read only.">
   <!-- Needs the full web address once the site has one. -->
   <meta property="og:image" content="img/share.png">
@@ -77,7 +77,7 @@
   <header>
     <div class="wrap topbar">
       <a class="brand" href="#top">
-        <svg aria-hidden="true"><use href="#mark"/></svg>blind queue
+        <svg aria-hidden="true"><use href="#mark"/></svg>blintra
       </a>
       <nav id="navigation" aria-label="Main">
         <a href="#saving">Savings</a>
@@ -96,7 +96,7 @@
     <section class="hero wrap" aria-labelledby="headline">
       <div class="intro">
         <h1 id="headline"><span>Your goals.</span><br> Your terms.</h1>
-        <p>Plan personal savings, choose when to access your money and see how Zama could protect your balance.</p>
+        <p>Blintra helps you plan your savings and keep goals private. Explore the read-only testnet preview.</p>
         <div class="actions">
           <a href="/savings" class="button primary">Plan my savings</a>
           <a href="#how" class="button secondary">How it works<svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
@@ -343,7 +343,7 @@
           <dl class="saving-options">
             <div><dt>Save</dt><dd>Plan flexible contributions. No automatic payments.</dd></div>
             <div><dt>Lock</dt><dd>Plan a fixed term. No early access or interest.</dd></div>
-            <div><dt>Earn</dt><dd>Estimate possible gains or losses. Calculator only.</dd></div>
+            <div><dt>Plan</dt><dd>See how much to save each week or month.</dd></div>
           </dl>
 
           <a href="/savings" class="button primary">Create a goal</a>
@@ -366,13 +366,22 @@
       </div>
     </section>
     <section id="how" class="section personal-steps"><div class="wrap">
-      <h2>From goal to deposit</h2>
+      <h2>How Blintra works</h2>
       <ol>
-        <li><span>01</span><h3>Set your goal</h3><p>Choose a target and a weekly or monthly contribution. Start without a wallet.</p></li>
-        <li><span>02</span><h3>Choose access</h3><p>Keep your plan flexible or pick a lock of 1 to 365 days. Saving a plan starts no lock.</p></li>
-        <li><span>03</span><h3>Check your funds</h3><p>Connect a testnet wallet to preview a deposit. USDCMock is the test token. tBNB covers fees.</p></li>
+        <li><span>01 · Blintra Savings</span>
+          <svg aria-hidden="true" viewBox="0 0 120 56"><circle cx="60" cy="28" r="23"/><circle cx="60" cy="28" r="14"/><path d="M60 28 84 4m-10 0h10v10"/></svg>
+          <h3>Set a goal</h3><p>Start without a wallet. Choose a target and see what to save each week or month.</p>
+          <a href="/savings">Plan my savings →</a></li>
+        <li><span>02 · Blintra Reserve</span>
+          <svg aria-hidden="true" viewBox="0 0 120 56"><path d="M17 45h86M25 38V24h14v14M53 38V14h14v24M81 38V5h14v33"/></svg>
+          <h3>Leave room for bills</h3><p>Try a contribution against bills and an unexpected cost. This check stays on your device and moves no money.</p>
+          <a href="/savings#reserve">Check my reserve →</a></li>
+        <li><span>03 · Blintra Vault</span>
+          <svg aria-hidden="true" viewBox="0 0 120 56"><rect x="40" y="23" width="40" height="28" rx="6"/><path d="M48 23V16a12 12 0 0 1 24 0v7M60 34v6"/></svg>
+          <h3>Choose your access</h3><p>Keep emergency plans flexible or plan a lock for 1–365 days. Withdrawals take time. A plan alone never locks funds.</p>
+          <a href="/deposit">Preview a deposit →</a></li>
       </ol>
-      <a class="button secondary" href="/deposit">Preview a deposit</a>
+      <p class="note">Read-only testnet preview. Deposits and withdrawals are closed.</p>
     </div></section>
     <section id="hidden" class="section privacy" aria-labelledby="privacy-title">
       <div class="wrap">
@@ -411,7 +420,7 @@
           </ol>
           <span class="traveller code" aria-hidden="true"></span>
           <div class="sealing-foot">
-            <p class="note">Illustration only. No encryption runs on this page. Addresses, timing and public conversions can still be visible.</p>
+            <p class="note">Illustration only. No encryption runs on this page. Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts.</p>
             <button type="button" class="button secondary js-only" id="replay"><svg class="icon" aria-hidden="true"><use href="#retry"/></svg>Play again</button>
           </div>
         </div>
@@ -421,11 +430,11 @@
         <details><summary>Is my plan a real deposit?</summary><p>No. Goals stay in this tab and clear on refresh or disconnect. The wallet check is read-only. Deposits, withdrawals and investment are closed. Never send real funds.</p></details>
         <details><summary>Can someone else spend my savings?</summary><p>The reference vault keeps a separate balance per wallet and does not lend. Each request is capped at that wallet’s available savings. The reference withdrawal process uses rounds and charges about 0.39% of the gross payout. Instant access is not promised.</p></details>
         <details><summary>When would a lock end?</summary><p>The term would start at confirmed funding. No early withdrawal is allowed. At maturity the principal can be released into available savings. Withdrawal is a separate step.</p></details>
-        <details><summary>Does locking earn interest?</summary><p>No. The <a href="/savings?view=calculator">Earn calculator</a> explores assumptions, including losses. No investment is made and no return is guaranteed.</p></details>
+        <details><summary>Does locking earn interest?</summary><p>No. The <a href="/savings?view=calculator">Savings Planner</a> estimates contributions and time to your goal. Locking pays no interest.</p></details>
         <details><summary>Who sees my numbers?</summary><p>Hiding numbers covers the screen. It does not encrypt your plan. Wallet balances are public. The confidential vault is a local prototype. <a href="/privacy">Review privacy controls</a></p></details>
-        <details id="compare"><summary>Why is there a withdrawal queue demo?</summary><p>The separate demo explores delayed loan repayment. Four savers request 700 when only 300 is available. Each receives the same fraction before fees and rounding. This loan scenario is separate from personal savings.</p>
+        <details id="compare"><summary>Can I withdraw part of my emergency fund?</summary><p>In this example, 400 stays in a separate goal. Follow a request for 40 from a flexible emergency fund of 100. Live withdrawals are closed.</p>
           <div class="saving-example">
-          <div class="saving-cap"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Sample loan scenario · Test dollars</div>
+          <div class="saving-cap"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Sample emergency fund · Test dollars</div>
           <div class="saving-switch js-only" role="group" aria-label="Sample savings over time">
             <button aria-pressed="true" type="button">Saved</button>
             <button aria-pressed="false" type="button">Requested</button>
@@ -433,16 +442,16 @@
           </div>
           <div aria-live="polite">
             <p>Available savings</p>
-            <strong id="saved-total">140.000000</strong>
+            <strong id="saved-total">100.000000</strong>
             <div class="saving-track" aria-hidden="true"><div></div></div>
-            <p id="saved-explain">Chen has saved 140 test dollars. Follow a request for 40 to see what happens to the other 100.</p>
+            <p id="saved-explain">You have 100 in flexible savings. A separate goal holds 400.</p>
             <dl id="saved-split">
-              <div><dt>Untouched savings</dt><dd>100.000000</dd></div>
+              <div><dt>Other goal</dt><dd>400.000000</dd></div>
               <div><dt>Planned request</dt><dd>40.000000</dd></div>
             </dl>
           </div>
         </div>
-          <p><a href="/demo">Explore the technical demo</a></p>
+          <p><a href="/demo">See withdrawal stages</a></p>
         </details>
       </div></div>
     </section>
@@ -452,8 +461,8 @@
     <div class="wrap">
       <div class="footer-bar">
         <nav aria-label="On this site">
-          <h2>Blind Queue</h2>
-          <a href="#saving">Savings</a>
+          <h2>Blintra</h2>
+          <a href="#saving">Blintra Savings</a>
           <a href="#how">How it works</a>
           <a href="#hidden">Privacy</a>
           <a href="#questions">Questions</a>
@@ -469,9 +478,10 @@
           <a href="privacy.html">Privacy policy</a>
           <a href="risks.html">Risks</a>
         </nav>
-        <p class="note">Built for a test network, with test money. Not audited.<br>© 2026 Blind Queue</p>
+        <p class="note">Blintra Savings · Goal planning<br>Blintra Vault · Local prototype<br>Blintra Reserve · Local check<br>Blintra Pay and Blintra Business · Planned</p>
+        <p class="note">Built for a test network, with test money. Not audited.<br>© 2026 Blintra</p>
       </div>
-      <div class="signature"><svg aria-hidden="true"><use href="#mark"/></svg><span class="name" data-name="blind queue">blind queue</span></div>
+      <div class="signature"><svg aria-hidden="true"><use href="#mark"/></svg><span class="name" data-name="blintra">blintra</span></div>
     </div>
   </footer>
 

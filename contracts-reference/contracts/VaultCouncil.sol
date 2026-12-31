@@ -23,6 +23,9 @@ contract VaultCouncil {
     }
 
     IVaultControls public immutable vault;
+    address private immutable _deployer;
+    address private immutable _asset;
+    address private constant PLAIN = address(bytes20(hex"f468c93b4f9c5fc72698d0674b7c5c61ced124dc"));
     uint256 public immutable rotationDelay;
     uint256 public immutable window;
     address[9] public members;
@@ -41,9 +44,12 @@ contract VaultCouncil {
     event Executed(uint256 indexed id);
     event MemberChanged(uint8 indexed slot, address indexed previous, address indexed replacement);
 
-    constructor(address[9] memory signers, uint48 delaySeconds, uint48 windowSeconds) {
+    constructor(address[9] memory signers, uint48 delaySeconds, uint48 windowSeconds,
+        address deployer, address asset) {
         if (delaySeconds == 0 || windowSeconds == 0) revert InvalidConfiguration();
         vault = IVaultControls(msg.sender);
+        _deployer = deployer;
+        _asset = asset;
         rotationDelay = delaySeconds;
         window = windowSeconds;
         for (uint8 i; i < 9; ++i) _replace(i, signers[i]);
@@ -51,7 +57,8 @@ contract VaultCouncil {
 
     function _replace(uint8 slot, address replacement) private {
         if (slot >= 9 || replacement == address(0) || replacement == address(this) ||
-            replacement == address(vault)) revert InvalidConfiguration();
+            replacement == address(vault) || replacement == _deployer || replacement == _asset ||
+            replacement == PLAIN) revert InvalidConfiguration();
         for (uint8 i; i < 9; ++i) if (members[i] == replacement) revert InvalidConfiguration();
         emit MemberChanged(slot, members[slot], replacement);
         members[slot] = replacement;

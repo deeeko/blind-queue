@@ -24,8 +24,8 @@ export function Consent({
         Not audited.
       </p>
       {network ? <div className="conditions">
-        <h3>What your wallet shares</h3><p>Your address, network and test gas balance are public. You can request a USDCMock balance check. No private balance is decrypted.</p>
-        <h3>What stays local</h3><p>Plans clear on refresh or disconnect. Do not enter identifying details. Saving a plan never locks funds.</p>
+        <h3>What your wallet shares</h3><p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. Connecting shares your address and network to check test gas. You can request a USDCMock balance check. No private balance is decrypted.</p>
+        <h3>What stays local</h3><p>Unsaved plans clear on refresh or disconnect. Do not enter identifying details. Saving a plan never locks funds.</p>
         <h3>Access and risk</h3><p>Deposits and withdrawals are closed. USDCMock has no cash value. No interest is paid. A funded lock would prevent early access. Reference withdrawals use rounds, can be delayed and carry a fee of about 0.39%.</p>
       </div> : <div className="conditions">
         <h3>
@@ -41,8 +41,8 @@ export function Consent({
           What you may receive
         </h3>
         <p>
-          The savings vault doesn’t lend. The separate loan examples show
-          how waiting for repayment can limit withdrawals.
+          The savings vault doesn’t lend. The stress tests show
+          how a cash shortfall would affect withdrawals.
           Your share may be full, partial or zero. The pool keeps about 0.39% of
           the gross payout. Collect after checks, manually or with optional sample auto-collection.
         </p>
@@ -60,7 +60,7 @@ export function Consent({
             See a sample withdrawal
             <Icon name="down" />
           </summary>
-          <p>Loan example · 700 requested, 300 available.</p>
+          <p>Limited cash · 700 requested, 300 available.</p>
           <dl>
             {[
               ['Requested', row.request],
@@ -82,12 +82,12 @@ export function Consent({
         <p>
           Test dollars model a stablecoin with no cash value here. A real
           stablecoin can lose its dollar value. Encryption cannot prevent
-          losses. Earn is an illustration only. No interest is paid.
+          losses. No interest is paid.
         </p>
         <p>
-          Direct calls reveal the wallet and block time. Public conversions
+          Direct calls reveal the wallet, block time and gas fees. Public conversions
           reveal amounts. A freeze can delay collection. Unsent payouts stay
-          owed. Loans or software failures can cause losses. This is not a bank
+          owed. Software failures can cause losses. This is not a bank
           account.
         </p>
       </div>}
