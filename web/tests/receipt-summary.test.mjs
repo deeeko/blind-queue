@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {toEventSelector} from 'viem'
 import {network} from '../src/network.ts'
 import {describeReceipt} from '../src/receipt-summary.ts'
+import {conversionIn} from '../src/conversions.ts'
 const tx={transactionHash:'0x'+'ab'.repeat(32),blockHash:'0x'+'bc'.repeat(32),blockNumber:'0x1'}
 const addr=value=>'0x'+value.padStart(64,'0')
 const event={...tx,address:network.plain,removed:false,data:addr('3b9aca00'),
@@ -19,4 +20,18 @@ test('invalid, foreign and removed logs cannot establish a public credit',()=>{
  for(const change of [{address:network.token},{removed:true},{blockHash:'0x0'},{transactionHash:'0x0'},
    {blockNumber:'0x2'},{topics:[event.topics[0]]},{data:'0x1'}])
    assert.match(show({...event,...change}),/No verified/)
+})
+test('a conversion is picked up only from one exact event of the confidential token',()=>{
+ const id=addr('5a'.repeat(32))
+ const log={...tx,address:network.token.toLowerCase(),removed:false,data:id,
+  topics:[toEventSelector('UnwrapRequested(address,bytes32,bytes32)'),addr('ca'.repeat(20)),id]}
+ const find=(logs,status='0x1')=>conversionIn({...tx,status,logs})
+ assert.deepEqual(find([event,log]),{id,pays:'0x'+'ca'.repeat(20)})
+ assert.equal(find([log],'0x0'),undefined)
+ assert.equal(find([log,log]),undefined)
+ assert.equal(find([event]),undefined)
+ assert.equal(conversionIn(null),undefined)
+ for(const change of [{address:network.plain},{removed:true},{blockHash:'0x0'},{transactionHash:'0x0'},
+   {topics:log.topics.slice(0,2)},{topics:[...log.topics.slice(0,2),addr('0')]},{topics:[event.topics[0],...log.topics.slice(1)]},{topics:[log.topics[0],'0x'+'ca'.repeat(32),id]}])
+   assert.equal(find([{...log,...change}]),undefined)
 })

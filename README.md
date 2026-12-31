@@ -86,20 +86,16 @@ The app can show the public wallet balance. A wrap makes the conversion amount p
 | Who can finish a round or settle a request | Anyone |
 | Power of the deploying wallet | Pause new deposits for one day, then wait three days. Withdrawals carry on. |
 | Round and check | Five minutes, then one minute |
-| Largest single deposit | 10,000 USDCMock |
+| Largest single deposit | 1,000 USDCMock |
 | Exit fee | 1/256 of the payout. It stays in the vault. |
 
 The deposit limit is public and does not depend on other savers. An earlier version compared each deposit with a hidden total. A stranger could have used refused deposits to work out private amounts, or filled the vault with one huge deposit. [Tests](contracts-reference/test/open-vault.test.ts) now guard against both.
 
-**Known limit.** The vault accepts 100,000 deposits in its lifetime, so that its totals can never overflow. Empty deposits count too, because the contract cannot read an amount. Someone could close it to new deposits by paying for all of them, which is about 22 tBNB in fees at the local measurement of 2.2 million gas and 0.1 gwei. Withdrawals would carry on. A version for real money needs a different limit.
+**Known limit.** The vault accepts 1,000,000 deposits in its lifetime, so that its totals can never overflow. Empty deposits count too, because the contract cannot read an amount. Someone could close it to new deposits by paying for all of them, which is about 220 tBNB in fees at the local measurement of 2.2 million gas and 0.1 gwei. Withdrawals would carry on. A version for real money needs a different limit.
 
 To deploy it, run `node contracts-reference/ops/deploy/server.mjs` and open the address it prints. Approve one transaction in your own wallet. The tool checks the finalized code against the local build before it writes the deployment record. It never sees a private key.
 
 A [browser test](contracts-reference/test/live-journey.test.ts) drives the published screens against these contracts on a local chain. Encryption uses the development simulator, so a first run on the public testnet is still needed.
-
-### The council-controlled candidate
-
-The [BSC testnet candidate](contracts-reference/contracts/TestnetGoalVault.sol) shares the local accounting code. It requires chain 97, the designated asset pair and separate control addresses. Deposits start paused. No deployment or activation is implied by compilation. Verify code, permissions and initial pause at a finalized block before any council decision.
 
 ## How separate goals work
 
@@ -143,7 +139,7 @@ Before any live use, review the exact deployed code and permissions, key configu
 | 27 Dec 2026 | [Testnet infrastructure checks](web/readiness.mjs) | Chain 97 returned seven nonempty runtimes at finalized block [150957921](https://testnet.bscscan.com/block/150957921). No verified Blintra address. [Offline browser test](web/tests/sdk-browser.test.mjs) checks runtime startup and refusal when key verification settings are absent. |
 | 30 Dec 2026 | Browser encryption | Three sample inputs, including zero and the largest unsigned 64-bit value, produced 18,794 bytes each using public Zama records. No proof upload or wallet signature. |
 | 31 Dec 2026 | Regression review | Local contract tests and offline monitoring cover interrupted reads, duplicate collection and separate goal balances. Live vault verification remains open. |
-| 31 Dec 2026 | Vault rehearsal and continuity | [Council tests](contracts-reference/test/vault.test.ts) exercise all nine single-seat replacements. [Preparation tests](contracts-reference/test/prepare-vault.test.ts) cover shared dependencies, nonce changes and occupied addresses. Operator independence remains unverified. |
+| 31 Dec 2026 | Vault rehearsal and continuity | [Council tests](contracts-reference/test/vault.test.ts) exercise all nine single-seat replacements. Local only. Retired later that day. |
 | 31 Dec 2026 | Self-service vault | [Vault tests](contracts-reference/test/open-vault.test.ts), [deployment checks](contracts-reference/test/deploy-page.test.ts) and a [browser journey](contracts-reference/test/live-journey.test.ts) pass locally. Not yet deployed on that date. |
 
 <details>
@@ -181,8 +177,6 @@ Next, verify receipt reconciliation and recovery before connecting goal funding 
 | 29 Dec 2026 | Personal savings and Reserve Check | Local planning and a separate encrypted snapshot experiment. |
 | 29 Dec 2026 | Flexible goal accounting | Local contract only. Source-specific settlement and isolated balances. |
 | 29 Dec 2026 | Individual goal locks | Simulated chain time, independent maturities, protected principal and exact release. |
-| 29 Dec 2026 | [Goal receipt comparison](web/src/goal-receipt.ts) | Offline checks only. No live transaction reader. |
-| 29 Dec 2026 | [Recovery checks](web/src/goal-recovery.ts) | Offline RPC fixtures cover interrupted and conflicting receipts. No automatic resubmission. |
 | 29 Dec 2026 | Goal discovery and Activity | Local vault position index, snapshot reader and session-only receipt handling. |
 | 30 Dec 2026 | Testnet currency and vault rehearsal | Verified the USDCMock and cUSDCMock pair at [block 151429253](https://testnet.bscscan.com/block/151429253). The goal vault rehearsal is local only. No live vault address or transfers. |
 
@@ -254,9 +248,9 @@ The lending example can send available funds to a fixed test adapter. Both accou
 
 To run only the custody checks, enter `contracts-reference` after installing the dependencies and run `node node_modules/hardhat/dist/src/cli.js test test/custody.test.ts`. Two tests deliberately reproduce limitations in the reference design.
 
-### Crypto savings pilot
+### Retired council design
 
-The [savings vault](contracts-reference/contracts/SavingsVault.sol) is a separate local prototype. The fixed [council](contracts-reference/contracts/VaultCouncil.sol) has no lending, token transfer or arbitrary transaction function. No account retains the queue's default administrator role. The original reference pool remains available for liquidity experiments.
+The [savings vault](contracts-reference/contracts/SavingsVault.sol) is an earlier local prototype. It was replaced by the [self-service vault](#the-self-service-vault), and its contracts now refuse every public network. They remain only because their tests also cover the shared accounting. The fixed [council](contracts-reference/contracts/VaultCouncil.sol) has no lending, token transfer or arbitrary transaction function. No account retains the queue's default administrator role. The original reference pool remains available for liquidity experiments.
 
 | Group | Allowed action | Limits |
 | --- | --- | --- |
@@ -268,34 +262,11 @@ Each group has separate addresses. Reviewers must check that different people ac
 
 The savings variant rejects reused encrypted request handles while accepting fresh requests for the same amount. Collection pays the caller only and uses Zama FHE operations to bound a payout by the amount owed, the reserve and tokens held. A partial collection leaves the unpaid debt intact. The custody check grants the requesting reviewer access to two encrypted answers about exact holdings and liquid coverage. It grants no access to individual balances. The original public health checks remain separate.
 
-### Testnet council rehearsal
-
-Keep solo demonstrations on the local chain with disposable test identities. For a supervised BSC Testnet pilot, recruit three independent reviewers. Each holds one distinct account in each group. A separate deployer holds no council seat. This minimum arrangement tolerates one unavailable reviewer, but the same two people could control all groups. Separate the teams before expanding access. Never share recovery material.
-
-1. Record the nine public addresses by group and verify who controls each. Rehearse with one person unavailable. Council changes also exclude the original deployer, vault, council and token pair from replacement seats.
-2. For opening, one deposit controller proposes resuming deposits. A second controller independently checks the vault, chain, proposal ID, intended state and payload hash before approving. Anyone can execute that exact approved payload. Check the resulting pause flag before displaying deposits as available.
-3. A proposal expires at the deadline. Approval starts a fresh execution window after any delay. If either deadline passes, check the current state and start a fresh proposal if still needed. Either voter can cancel before execution. Competing proposals in the same group go stale after execution.
-4. Rehearse a pause, collection during the pause and replacement of an unavailable member. Losing two administration accounts can prevent recovery. Stop the pilot if independent control cannot be confirmed.
-
-Suggested supervised rehearsal settings follow the existing local fixtures. These are review candidates only. No settings are applied automatically.
-
-| Setting | Seconds | Meaning |
-| --- | ---: | --- |
-| Round | 3600 | One hour for requests |
-| Cooling | 1800 | Thirty minutes after computation before payout eligibility |
-| Recovery | 7200 | Two hours from closing before stuck-round recovery |
-| Freeze | 14400 | Four hours per temporary list, renewable |
-| Lending delay | 1200 | Inherited parameter, lending disabled |
-| Rotation delay | 3600 | One hour after approval to review a replacement |
-| Council window | 1800 | Thirty minutes for approval and a separate thirty minutes for execution |
-
-These durations assume reviewers are present. Measure real response times before committing to a public test schedule. Eligibility never guarantees automatic payment.
-
 ### What can be verified on-chain?
 
-There is no reviewed public vault address yet. After an approved testnet release, compare independently reviewed contract code, actor addresses, timers and queue rules using the [read-only verifier](contracts-reference/ops/verify-vault.ts). It checks one finalized BSC Testnet block, checks its hash again and reports the deposit switch and request window. It stops if the review file is missing. Test the verifier against the in-memory chain with `node node_modules/hardhat/dist/src/cli.js test test/vault.test.ts` from `contracts-reference`.
+There is no reviewed public vault address yet. The [deploy tool](contracts-reference/ops/deploy/verify.mjs) compares the finalized code with the local build before it writes the [record](web/src/deployment.json). The app checks the same code hash before it trusts any number or button.
 
-Public events can establish the sequence of votes and actions. A code hash cannot establish the independence of signers or verify the implementation behind a proxy. A receipt does not prove a transfer amount. Only an authorized, isolated balance comparison can establish what arrived. There is no requirement to give a reviewer access to collect.
+A code hash cannot verify the implementation behind a proxy, such as the token contracts. A receipt does not prove a transfer amount. Only an authorized, isolated balance comparison can establish what arrived. There is no requirement to give a reviewer access to collect.
 
 ## Follow one withdrawal
 
@@ -403,58 +374,9 @@ The default contract tests use an in-memory network and simulated encryption. Th
 
 </details>
 
-### Check a deployment wallet before choosing operators
-
-From `contracts-reference`, pipe a local JSON object containing only the public `deployer` address to `node --import tsx ops/preflight-vault.ts --wallet`. You may also include `administration`, `deposits` and `guardians` as three-slot arrays of public addresses, using `null` for vacancies. Keep the file outside Git. Never enter wallet credentials.
-
-This command queries only the deployer on BSC Testnet. It checks for deployed code, compares finalized, latest and pending transaction counts, and reports the smaller of the finalized and pending tBNB balances. Operator addresses stay local. It rejects duplicates, known infrastructure addresses and unstable evidence. This direct deployment flow requires a wallet with no deployed code.
-
-Exit 2 means a seat is missing or the wallet has no gas funds. Exit 1 means the check failed. Exit 0 means all seats have addresses and some tBNB is visible. Ownership, operator independence and fee coverage still require separate checks. Recheck the nonce before deployment.
-
-### Offline vault activation review
-
-The [preflight](contracts-reference/ops/preflight-vault.ts) extends the basic prediction below. From `contracts-reference`, run `node --import tsx ops/preflight-vault.ts --template`. Keep the completed file outside the repository. Provide independently reviewed addresses and runtime hashes for the wrapper implementation and underlying token. List the nine council addresses in administration, deposits and guardians order. For each seat, use local numeric labels from 1 to 9999 for the operator, device and recovery dependency. Reuse labels within each category for shared dependencies. Confirm each record only after checking with that operator. Never include credentials.
-
-Pass the completed JSON through standard input to the same command with `--offline` instead of `--template`. The [operator review](contracts-reference/ops/operator-review.ts) checks whether a single reported outage leaves two members in each group. Shared dependencies across groups need separate review. With one administrator left, fresh member rotations cannot be approved.
-
-The optional `--check` mode repeats those checks and sends public blockchain queries to BSC Testnet. It compares asset code, finalized evidence, pending and confirmed deployer counts, and both predicted destinations. No roster labels are sent. The check reserves no address and cannot authorize a deployment.
-
-From `contracts-reference` after compilation, run `node --import tsx ops/prepare-vault.ts --template` for the public review fields. Running without arguments prints the candidate creation hash and exits with a blocked status. Compare it with an independently reviewed build. Supply only public information via standard input to `node --import tsx ops/prepare-vault.ts --check`. Keep the review local.
-
-- Confirm the deployer and its current decimal nonce (as a string). A changed nonce changes both predicted addresses.
-- Confirm three distinct administration, three deposit and three guardian addresses. Verify independent control separately. Unique addresses alone cannot prove this.
-- Agree on all seven durations in seconds. The proposal window limits approval time and starts again for execution after readiness. Member replacement adds the rotation delay. The inherited lending delay does not enable lending.
-- Check the wrapper runtime hash independently on chain 97. Offline validation checks its format only. Review the resulting role order, timings, predicted addresses and initialization hash together.
-
-A passing prediction cannot send a transaction. After separate authorization and deployment, verify the finalized code and initial pause, verify encryption records and rehearse recovery before considering a two-member deposit opening. Testnet only. Not audited.
-
-### Estimate the deployment fee without signing
-
-After offline review, optionally pipe the same completed preflight JSON to `node --import tsx ops/preflight-vault.ts --quote` from `contracts-reference`. This mode sends the deployment bytecode, public council addresses, deployer and constructor settings to the BSC Testnet RPC for simulation. Keep the review offline if those details cannot be shared. The command sends no operator dependency labels and cannot sign or broadcast a transaction.
-
-The report identifies the reviewed constructor hash and finalized block. It multiplies estimated gas units by the observed gas price in integer wei and compares the result with the lower of the finalized and pending deployer balances. It excludes future approvals, deposits, retries and any wallet safety margin. A matching balance covers only this estimate. Check the actual wallet fee before any separately approved deployment.
-
-Exit 0 indicates the estimate is covered. Exit 2 reports a shortfall. Exit 1 means the estimate is unavailable or the checks failed. An RPC may reject simulation for insufficient funds before returning a gas estimate. Never interpret a failed estimate as zero cost. The tool rejects snapshots older than 90 seconds, changed gas prices and conflicting transaction counts. Repeat the check when the report expires or the plan changes.
-
-### Verify a deployed vault before opening deposits
-
-Use the [creation verifier](contracts-reference/ops/verify-creation.ts) only after a separately authorized direct deployment on BSC Testnet. No live deployment is claimed here. From `contracts-reference`, compile the reviewed contracts and pipe the original completed preflight JSON with three additional fields to `node --import tsx ops/verify-creation.ts --check`. Keep the file outside Git. Preserve the **original** deployment nonce.
-
-| Additional field | Required evidence |
-| --- | --- |
-| `transactionHash` | Public hash of the direct contract creation transaction |
-| `vaultRuntimeHash` | Independently reviewed Keccak-256 hash of the deployed vault code, including immutable values |
-| `councilRuntimeHash` | Equivalent independent runtime hash for the predicted council |
-
-Use lowercase, nonzero 32-byte hashes with the `0x` prefix. Never copy the hashes under inspection into the trusted fields. The command sends public lookups to the BSC Testnet RPC and keeps operator labels local. It rebuilds the constructor, checks the deployer, zero value, address, receipt and transaction position against the finalized chain, then checks the paused vault and council configuration. A failure stops the review. If finality is pending, wait and check the same transaction again.
-
-The report is a read-only observation from one RPC. Confirm it independently before any operational decision. It cannot authorize deposits, verify private balances or prove a withdrawal. See the [simulated acceptance and rejection cases](contracts-reference/test/prepare-vault.test.ts).
-
 ### Emergency savings walkthrough
 
 Reserve Check estimates a buffer. It does not create a funded goal. The local contract test named "emergency goal" wraps 500 sample units, sets aside 100 in a separate flexible goal and requests 40 from it. The other goal keeps 400. Settlement alone does not credit the wallet. Collection credits 39.843750 confidential units after a 0.156250 fee. Optional finalization converts them to public units. The emergency goal retains 60. Locked principal requires maturity and release. No emergency override exists.
-
-For an independent review, run `node scripts/review-manifest.mjs` on the exact checkout after compilation. Compare file digests with an independent rebuild, review permissions and token contracts separately, and record reviewer, scope, date and unresolved findings. Generating the manifest does not complete that review.
 
 ### Private plan transfer and onboarding
 

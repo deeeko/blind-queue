@@ -73,8 +73,7 @@ export async function receiptRecord(hash: string, call: typeof fetch) {
   if (canonical.number !== block || canonical.hash !== receipt.blockHash ||
       !Array.isArray(canonical.transactions) || !canonical.transactions.includes(receipt.transactionHash) ||
       await read('eth_chainId') !== '0x61') throw Error('Inconsistent receipt')
-  return {state:receipt.status === '0x1' ? 'success' : 'failed', receipt, canonical,
-    transaction: () => read('eth_getTransactionByHash', [hash])} as const
+  return {state:receipt.status === '0x1' ? 'success' : 'failed', receipt, canonical} as const
 }
 
 export async function checkInfrastructure(call = fetch) {

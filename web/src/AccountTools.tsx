@@ -185,8 +185,8 @@ export function WithdrawalPanel({go,compact=false,goal,steps,summary}:{go:Go;com
 }
 
 const statusLabels={success:'Finalized',failed:'Failed',pending:'Awaiting finality',unknown:'No receipt yet',error:'Check unavailable'}
-export function ActivityPanel({go,compact=false,items,record,clear}:{
-  go:Go;compact?:boolean;items:Lookup[];record:(item:Lookup)=>void;clear:()=>void
+export function ActivityPanel({go,compact=false,items,record,clear,owner}:{
+  go:Go;compact?:boolean;items:Lookup[];record:(item:Lookup)=>void;clear:()=>void;owner?:string
 }) {
   const summary=<Panel className="account-card">
     <div className="goal-heading"><Icon name="activity"/><h2>Your activity</h2></div>
@@ -204,5 +204,5 @@ export function ActivityPanel({go,compact=false,items,record,clear}:{
       </>}
     {compact && <div className="plan-links"><Button onClick={()=>go('Activity')}>{items.length?'View activity':'Check a transaction'} <Icon name="arrow"/></Button></div>}
   </Panel>
-  return compact ? summary : <div className="protocol">{summary}<TransactionLookup record={record}/></div>
+  return compact ? summary : <div className="protocol">{summary}<TransactionLookup record={record} owner={owner}/></div>
 }

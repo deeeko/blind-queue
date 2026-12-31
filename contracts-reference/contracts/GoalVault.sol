@@ -128,11 +128,7 @@ abstract contract GoalAccounting is SavingsCore {
 
 /// @notice Local fixtures only. Not audited.
 contract GoalVault is GoalAccounting, CouncilControl {
-    error LocalOnly();
-
     constructor(IERC7984 asset, address[9] memory members, uint48[5] memory times,
         uint48 delay, uint48 window) SavingsCore(asset, times)
-        CouncilControl(asset, members, delay, window) {
-        if (block.chainid != 31337) revert LocalOnly();
-    }
+        CouncilControl(asset, members, delay, window) {}
 }

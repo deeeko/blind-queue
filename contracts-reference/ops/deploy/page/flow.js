@@ -49,6 +49,14 @@ export function codeOf(error) {
     if (typeof e.code === 'number') return e.code
   return error?.code
 }
+// The wallet's own words, short and shown as plain text only.
+export function reasonOf(error) {
+  let words = ''
+  for (let e = error, depth = 0; e && depth < 5 && !words; e = e.cause ?? e.data?.originalError, depth++)
+    if (typeof e.message === 'string') words = e.message.replace(/\s+/g, ' ').trim().slice(0, 160)
+  const code = codeOf(error)
+  return [words, code === undefined ? '' : '(' + String(code).slice(0, 24) + ')'].filter(Boolean).join(' ')
+}
 
 async function quantity(provider, method, params) {
   const value = await provider.request(params ? { method, params } : { method })
@@ -125,10 +133,14 @@ export function notebook(storage) {
   }
 }
 
-async function transactions(provider, account) {
-  const [latest, pending] = [await quantity(provider, 'eth_getTransactionCount', [account, 'latest']),
-    await quantity(provider, 'eth_getTransactionCount', [account, 'pending'])]
-  return String(latest > pending ? latest : pending)
+// Only helps to settle an unclear outcome later. Some wallets refuse this or never answer, and that must not stop a deployment.
+async function transactions(provider, account, limit = 4000) {
+  const count = tag => quantity(provider, 'eth_getTransactionCount', [account, tag])
+  let timer
+  const late = new Promise(done => { timer = setTimeout(done, limit, null) })
+  const both = Promise.all([count('latest'), count('pending')])
+    .then(([latest, pending]) => String(latest > pending ? latest : pending)).catch(() => null)
+  return Promise.race([both, late]).finally(() => clearTimeout(timer))
 }
 
 // These answers mean the wallet refused before it signed anything.
@@ -153,7 +165,7 @@ export function sendOnce({ provider, account, plan, notes, api, locks }) {
     } catch (error) {
       if (!REFUSED.includes(codeOf(error))) return { outcome: 'unknown' }
       notes.clear()
-      return { outcome: codeOf(error) === 4001 || codeOf(error) === 'ACTION_REJECTED' ? 'declined' : 'refused' }
+      return codeOf(error) === 4001 || codeOf(error) === 'ACTION_REJECTED' ? { outcome: 'declined' } : { outcome: 'refused', reason: reasonOf(error) }
     }
     if (typeof hash !== 'string' || !HASH.test(hash)) return { outcome: 'unknown' }
     hash = hash.toLowerCase()
@@ -184,7 +196,8 @@ export async function sentByMe(provider, hash) {
 export async function movedSince(provider, note) {
   if (!note?.from || !/^\d+$/.test(note.count ?? '')) return 'unclear'
   if (await chainOf(provider) !== CHAIN) return 'wrong'
-  return BigInt(await transactions(provider, note.from)) > BigInt(note.count) ? 'yes' : 'no'
+  const count = await transactions(provider, note.from)
+  return count === null ? 'unclear' : BigInt(count) > BigInt(note.count) ? 'yes' : 'no'
 }
 
 export function amount(wei) {

@@ -121,14 +121,16 @@ abstract contract SavingsCore is BlindQueue, CustodyReader {
     }
 }
 
-/// @notice Nine-seat control module. Only the council can call the operator functions
+/// @notice Nine-seat control module for local tests. It cannot be created on any public network. Only the council can call the operator functions
 ///         and it exposes no lending method. Knows roles and two encrypted checks, never a ledger.
 abstract contract CouncilControl is AccessControl, ReentrancyGuardTransient, CustodyReader {
     VaultCouncil public immutable council;
     error ReviewerOnly();
+    error LocalOnly();
     event Reconciled(ebool exactHoldings, ebool liquidCoverage);
 
     constructor(IERC7984 asset, address[9] memory members, uint48 rotationDelay, uint48 approvalWindow) {
+        if (block.chainid != 31337) revert LocalOnly();
         council = new VaultCouncil(members, rotationDelay, approvalWindow, msg.sender, address(asset));
         _grantRole(keccak256("OPERATOR_ROLE"), address(council));
         _grantRole(keccak256("GUARDIAN_ROLE"), address(council));
@@ -146,7 +148,7 @@ abstract contract CouncilControl is AccessControl, ReentrancyGuardTransient, Cus
     }
 }
 
-/// @notice Testnet prototype. Not audited.
+/// @notice Local fixture only. Not audited.
 contract SavingsVault is SavingsCore, CouncilControl {
     constructor(IERC7984 asset, address[9] memory members, uint48[5] memory times,
         uint48 rotationDelay, uint48 approvalWindow)

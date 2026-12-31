@@ -5,7 +5,7 @@ import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { network } from 'hardhat';
-import { keccak256, stringToHex, toEventSelector, zeroHash } from 'viem';
+import { encodeDeployData, keccak256, stringToHex, toEventSelector, toFunctionSelector, zeroHash } from 'viem';
 
 // The deployment page is plain JavaScript, so it runs with node alone.
 const load = (file: string): Promise<any> => import(new URL('../ops/deploy/' + file, import.meta.url).href);
@@ -125,6 +125,29 @@ test('deploy page: a cancelled request sends nothing and can be tried again', as
   b.world.answerWallet = straight;
   assert.equal((await b.send()).outcome, 'sent');
   assert.equal(b.world.sent, 1);
+  await b.stop();
+});
+
+test('deploy page: a wallet that cannot count transactions still gets the request, and an unclear outcome stays unclear', async () => {
+  for (const odd of [async () => { throw { code: -32000, message: 'missing trie node' }; }, async () => 4, async () => '0x04', async () => null, () => new Promise<never>(() => {})]) {
+    const b = await bench({ answerWallet: (m, _p, next) => m === 'eth_getTransactionCount' ? odd() : next() });
+    assert.equal((await b.send()).outcome, 'sent');
+    assert.equal(b.world.sent, 1);
+    await b.stop();
+  }
+  const b = await bench({ answerWallet: async (m, _p, next) => {
+    if (m === 'eth_getTransactionCount' || m === 'eth_sendTransaction') throw { code: -32603, message: 'internal' };
+    return next();
+  } });
+  assert.equal((await b.send()).outcome, 'unknown');
+  assert.equal(await flow.movedSince(b.provider, b.notes.read()), 'unclear');
+  assert.equal((await b.send()).outcome, 'unknown', 'still never repeated');
+  b.notes.clear();
+  b.world.answerWallet = async (m, _p, next) => { if (m === 'eth_sendTransaction') throw { code: -32602, message: 'Bad  field\n' + 'x'.repeat(300) }; return next(); };
+  const { outcome, reason } = await b.send();
+  assert.equal(outcome, 'refused');
+  assert.match(reason, /^Bad field x+ \(-32602\)$/);
+  assert.ok(reason.length < 180);
   await b.stop();
 });
 
@@ -382,6 +405,17 @@ test('deploy page: damaged local files stop it instead of being guessed at', asy
   assert.equal(createSite(options).status().phase, 'ready');
   writeFileSync(b.stateFile, '{"hash":"0x12"}');
   assert.throws(() => createSite(options), /cannot be read/);
+});
+
+test('the retired council vaults cannot be created on chain 97', async () => {
+  const seats = Array.from({ length: 9 }, (_, i) => '0x' + String(i + 1).padStart(40, 'c'));
+  const refusal = toFunctionSelector('LocalOnly()');
+  for (const [file, name] of [['SavingsVault', 'SavingsVault'], ['GoalVault', 'GoalVault']]) {
+    const { abi, bytecode } = JSON.parse(readFileSync(new URL('../artifacts/contracts/' + file + '.sol/' + name + '.json', import.meta.url), 'utf8'));
+    const data = encodeDeployData({ abi, bytecode, args: [TOKEN, seats, [300, 60, 3600, 86400, 86400], 3600, 1800] });
+    await assert.rejects(rpc('eth_call', [{ from: accounts[0], data, gas: '0xf42400' }, 'latest']), (error: any) =>
+      JSON.stringify([error.message, error.data, error.cause?.message]).match(/LocalOnly/) !== null || JSON.stringify(error.data ?? '').includes(refusal));
+  }
 });
 
 test('deploy page: a build with unknown or filled fixed values is refused', () => {

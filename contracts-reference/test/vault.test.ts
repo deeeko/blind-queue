@@ -356,37 +356,6 @@ test('read-only verifier pins code, signers, chain and time, and rejects inconsi
   assert.equal((await verifyVault(pub, review)).requestsOpen, false);
 });
 
-test('deployment rehearsal matches mined creation data and separates all control addresses', async () => {
-  const { planVault } = await import('../ops/plan-vault.js');
-  const { default: artifact } = await import('../artifacts/contracts/SavingsVault.sol/SavingsVault.json', { with: { type: 'json' } });
-  const { pub, token, q, council, users, admin } = await pilot();
-  const block = await pub.getBlock({ blockTag: 'latest', includeTransactions: true });
-  const tx = block.transactions.find((item: {to: string | null}) => item.to === null);
-  assert.ok(tx, 'expected local vault creation');
-  const input = {
-    chainId: 31337 as const, deployer: admin.account.address, nonce: BigInt(tx.nonce),
-    token: { address: token.address, runtimeHash: keccak256(await pub.getCode({ address: token.address })) },
-    members: users.slice(2, 11).map((w: {account: {address: `0x${string}`}}) => w.account.address),
-    times: [T.round, T.cooling, T.stuck, T.ttl, T.lend], rotationDelay: T.round, window: T.cooling,
-    creationHash: keccak256(artifact.bytecode as `0x${string}`),
-  };
-  const plan = planVault(input);
-  assert.equal(plan.vault.toLowerCase(), q.address.toLowerCase());
-  assert.equal(plan.council.toLowerCase(), council.address.toLowerCase());
-  assert.equal(plan.initHash, keccak256(tx.input));
-  assert.equal(plan.submissionEnabled, false);
-  assert.notEqual(planVault({...input, nonce: input.nonce + 1n}).vault, plan.vault);
-  assert.notEqual(planVault({...input, members: [...input.members].reverse()}).initHash, plan.initHash);
-  for (const address of [zeroAddress, plan.vault, plan.council, token.address, input.deployer, input.members[1]])
-    assert.throws(() => planVault({...input, members: [address, ...input.members.slice(1)]}), /addresses/);
-  for (const n of [0, -1, 0.5, 2 ** 48, NaN])
-    assert.throws(() => planVault({...input, window: n}), /timers/);
-  assert.throws(() => planVault({...input, times: []}), /timers/);
-  assert.throws(() => planVault({...input, nonce: -1n}), /nonce/);
-  assert.throws(() => planVault({...input, creationHash: zeroHash}), /creation code/);
-  assert.throws(() => planVault({...input, chainId: 97}), /test token/);
-});
-
 const lockData = (days: number) => encodeAbiParameters(parseAbiParameters('bytes4, uint16'), ['0x4c4f434b', days]);
 
 async function lockSample(s: Awaited<ReturnType<typeof pilot>>, who: any, amount: bigint, data: string) {

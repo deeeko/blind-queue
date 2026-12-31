@@ -1,4 +1,4 @@
-import { amount, cleanHash, codeOf, connect, findWallets, movedSince, notebook, report, sendOnce, sentByMe,
+import { amount, cleanHash, codeOf, connect, findWallets, movedSince, notebook, reasonOf, report, sendOnce, sentByMe,
   survey, switchNetwork } from '/flow.js'
 
 const area = document.getElementById('action')
@@ -68,7 +68,7 @@ async function work(words, job) {
     const code = codeOf(error)
     message = code === 4001 ? 'You cancelled in your wallet. Nothing was sent.' :
       code === -32002 ? 'Your wallet already has a window open. Finish or close it first.' :
-        'That did not work. Check your wallet and connection, then try again.'
+        'That did not work. Check your wallet and connection, then try again. Reason: ' + (reasonOf(error) || 'none given')
   }
   busy = null
   say(message)
@@ -103,7 +103,7 @@ function send() {
     if (answer.outcome === 'newPlan') { await start(); return 'The contract on this computer changed. Read the new fingerprint, then try again.' }
     if (answer.outcome === 'changed') { await look(); return 'Your wallet changed. Check the details, then try again.' }
     return { declined: 'You cancelled in your wallet. Nothing was sent.',
-      refused: 'Your wallet refused this request. Nothing was sent.',
+      refused: 'Your wallet refused this request. Nothing was sent. Reason: ' + (answer.reason || 'none given'),
       busy: 'Another tab of this page is already asking your wallet. Finish there.',
       known: 'A transaction is already being checked.' }[answer.outcome] ?? ''
   })

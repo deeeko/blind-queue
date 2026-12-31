@@ -27,11 +27,11 @@ function fixture(opts={}) {
 }
 test('goal deposits accept only the testnet or a local chain, valid goals and amounts within the public limit',()=>{
   for(const change of [{chain:56},{chain:1},{goal:word('0')},{amount:0n},{amount:-1n},
-    {amount:10_000_000_001n},{token:ctx.vault},{owner:addr('0')}])
+    {amount:1_000_000_001n},{token:ctx.vault},{owner:addr('0')}])
     assert.throws(()=>goalDeposit({...intent,...change},{}),/Invalid deposit/)
 })
 test('the deployed testnet vault uses the same rules',()=>{
-  assert.ok(goalDeposit({...intent,chain:97,amount:10_000_000_000n},{}))
+  assert.ok(goalDeposit({...intent,chain:97,amount:1_000_000_000n},{}))
 })
 test('changed wallet, chain, goal or pause during encryption prevents sending',async()=>{
   for(const change of [{owner:addr('7')},{vault:addr('8')},{chain:97},{goal:word('8')},{paused:true}]){

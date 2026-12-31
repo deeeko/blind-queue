@@ -5,6 +5,7 @@ import { network, type Address, type Target } from './network'
 import { depositLimit, goalDeposit } from './goal-deposit'
 import { positions } from './goal-positions'
 import type { Cipher, Pair } from './cipher'
+import { keep, notes, sentOff, waiting } from './conversions'
 import type { Provider } from './wallet-read'
 
 const vaultAbi = parseAbi([
@@ -51,6 +52,7 @@ export type Vault = ReturnType<typeof openVault>
 
 const cancelled = 'You cancelled in your wallet.'
 const unsure = 'We can’t tell yet whether this went through. Check your wallet’s activity before you try again.'
+const lostConversion = 'We can’t tell yet whether the conversion started. If your wallet’s activity shows it, check its transaction hash in Activity to finish it.'
 const refusals: Record<string, string> = {
   Paused: 'New deposits are paused for now. Withdrawals still work.', VaultFull: 'The vault has reached its deposit count.',
   MixedSources: 'You already asked from another goal in this round. Use that goal or wait for the next round.',
@@ -72,17 +74,6 @@ const zero = (handle: Hex) => BigInt(handle) === 0n
 const code = (error: unknown) => {
   for (let e = error as { code?: unknown; cause?: unknown } | undefined, i = 0; e && i < 8; e = e.cause as typeof e, i++)
     if (typeof e.code === 'number') return e.code
-}
-// Conversion numbers, and conversions whose number is not known yet because the network had not answered.
-const waiting = 'blintra.conversions', sentOff = 'blintra.conversions.sent'
-function notes(list: string): Hex[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(list) ?? '[]')
-    return Array.isArray(saved) ? saved.filter(id => typeof id === 'string' && /^0x[\da-f]{64}$/i.test(id)).slice(-20) : []
-  } catch { return [] }
-}
-function keep(list: string, ids: Hex[]) {
-  try { localStorage.setItem(list, JSON.stringify([...new Set(ids)].slice(-20))) } catch { /* Private windows may refuse. */ }
 }
 
 /** One wallet, one verified vault. Values and the reading key stay in memory and go when it is closed. */
@@ -272,6 +263,9 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
       if (!start.open) throw new Stop(refusals.Paused)
       if (amount <= 0n || amount > depositLimit || amount > start.plain + start.wallet) throw new Stop('Your balance changed. Enter the amount again.')
       const missing = amount > start.wallet ? amount - start.wallet : 0n
+      // Zama's service has to accept the encrypted amount first, so an outage stops here, before any money moves.
+      tell(locking)
+      const ready = await sealed(token, amount)
       if (missing) {
         const allowed = await client.readContract({ address: plain, abi: plainAbi, functionName: 'allowance', args: [owner, token] })
         if (allowed < missing) await act({ address: plain, abi: plainAbi, functionName: 'approve', args: [token, missing] }, tell, 'Step 1 of 3: allow this amount only.')
@@ -300,10 +294,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
           await guard()
           return { ...context, paused: !await client.readContract({ address: vault, abi: vaultAbi, functionName: 'depositsOpen' }) }
         },
-        async encrypt() {
-          tell(last + ' ' + locking)
-          try { return await sealed(token, amount) } catch (error) { refused = error as Stop; throw error }
-        },
+        async encrypt() { return ready },
         async transfer([to, handle, proof, data]) {
           try {
             const hash = await send({ address: token, abi: tokenAbi, functionName: 'confidentialTransferAndCall', args: [to, handle, proof, data] }, tell, last, leaving)
@@ -377,6 +368,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
       const [handle, proof] = await sealed(token, amount)
       const first = 'Step 1 of 2: ask to convert.'
       let hash = await send({ address: token, abi: tokenAbi, functionName: 'unwrap', args: [owner, owner, handle, proof] }, tell, first)
+        .catch(error => { throw error instanceof Stop && error.maybe ? new Stop(lostConversion, false, true) : error })
       keep(sentOff, [...notes(sentOff), hash])
       tell(first + ' Waiting for the network…', hash)
       const receipt = await settled(hash, next => { keep(sentOff, notes(sentOff).map(other => other === hash ? next : other)); hash = next })

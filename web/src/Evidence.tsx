@@ -3,6 +3,7 @@ import { Button, Icon, Panel } from './ui'
 import { checkInfrastructure, deployment, explorer, network, receiptRecord, receiptState } from './network'
 import { example as fixture } from './pool'
 import {describeReceipt} from './receipt-summary'
+import {conversionIn, keep, notes, waiting} from './conversions'
 import type { Round } from './pool'
 
 const Testnet = lazy(() => import('./Testnet'))
@@ -40,9 +41,20 @@ function Books() {
   )
 }
 
+// A conversion can be picked up again from its receipt, for example after this browser's site data was cleared.
+function explain(receipt:unknown, owner?:string) {
+  const found=deployment && conversionIn(receipt)
+  if(!found)return describeReceipt(receipt)
+  const said='This started a conversion to USDCMock. '
+  if(!owner)return said+'Connect the wallet it pays, then check again to finish it.'
+  if(found.pays!==owner.toLowerCase())return said+'It pays another wallet, so it cannot be finished from this one.'
+  return said+(keep(waiting,[...notes(waiting),found.id])?'If it is unfinished, you can finish it in Withdrawals.':
+    'This browser does not keep site data. Allow it for this site, then check again to finish it.')
+}
+
 export type Lookup = {hash:string; state:Awaited<ReturnType<typeof receiptState>>|'error'; checked:number}
-type LogProps = {record?:(item:Lookup)=>void}
-function Receipt({hash,record}: {hash:string} & LogProps) {
+type LogProps = {record?:(item:Lookup)=>void; owner?:string}
+function Receipt({hash,record,owner}: {hash:string} & LogProps) {
   const [detail,describe]=useState('')
   const [lifetime] = useState(()=>new AbortController())
   useEffect(()=>()=>lifetime.abort(),[lifetime])
@@ -60,7 +72,7 @@ function Receipt({hash,record}: {hash:string} & LogProps) {
       set('loading')
       describe('')
       const result=await receiptRecord(hash,fetch).then(row=>({
-        state:row.state, detail:row.state==='success'?describeReceipt(row.receipt):''
+        state:row.state, detail:row.state==='success'?explain(row.receipt,owner):''
       })).catch(()=>({state:'error' as const,detail:''}))
       if (lifetime.signal.aborted || document.hidden) return
       set(result.state)
@@ -71,7 +83,7 @@ function Receipt({hash,record}: {hash:string} & LogProps) {
   </>
 }
 
-export function TransactionLookup({record}:LogProps) {
+export function TransactionLookup({record,owner}:LogProps) {
   const [hash, enter] = useState('')
   useEffect(() => {
     const clear = () => {
@@ -100,7 +112,7 @@ export function TransactionLookup({record}:LogProps) {
             onChange={(e) => enter(e.target.value)}
           />
         </label>
-        {link && <Receipt key={hash} hash={hash.trim()} record={record} />}
+        {link && <Receipt key={hash} hash={hash.trim()} record={record} owner={owner} />}
         {link ? (
           <a href={link} target="_blank" rel="noreferrer">
             Open on BscScan
@@ -121,11 +133,21 @@ export function TransactionLookup({record}:LogProps) {
             activity overlaps, leave the outcome unconfirmed.
           </p>
         </details>
+        {deployment && <details>
+          <summary>
+            Is a conversion missing?
+            <Icon name="down" />
+          </summary>
+          <p>
+            Copy the transaction hash of the conversion from your wallet’s activity
+            and check it here. Then show your numbers in Withdrawals to finish it.
+          </p>
+        </details>}
       </Panel>
   )
 }
 
-export function Evidence({record}:LogProps) {
+export function Evidence({record,owner}:LogProps) {
   const [status, setStatus] = useState('idle')
   async function check() {
     setStatus('pending')
@@ -227,7 +249,7 @@ export function Evidence({record}:LogProps) {
               : ''}
         </p>
       </Panel>
-      <TransactionLookup record={record} />
+      <TransactionLookup record={record} owner={owner} />
       <Panel>
         <h2>Pool accounting</h2>
         <p>Token coverage · Unavailable</p>

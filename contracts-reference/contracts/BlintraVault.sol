@@ -3,9 +3,14 @@ pragma solidity ^0.8.27;
 
 import {SavingsCore} from "./SavingsVault.sol";
 import {GoalAccounting} from "./GoalVault.sol";
-import {ITestnetAsset} from "./TestnetGoalVault.sol";
 import {FHE, ebool, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
+
+interface ITestnetAsset {
+    function underlying() external view returns (address);
+    function decimals() external view returns (uint8);
+    function rate() external view returns (uint256);
+}
 
 /// @notice Savings that run themselves. Not audited.
 /// @dev No administrator, operator, guardian, upgrade, lending or freeze. Every step of a
@@ -14,8 +19,8 @@ import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984
 abstract contract OpenVault is GoalAccounting {
     uint48 public constant PAUSE = 1 days;
     uint48 public constant PAUSE_GAP = 3 days;
-    uint64 public constant DEPOSIT_LIMIT = 10_000e6; // 10,000 test dollars in one deposit
-    uint32 public constant MAX_DEPOSITS = 100_000; // DEPOSIT_LIMIT * MAX_DEPOSITS = CAP
+    uint64 public constant DEPOSIT_LIMIT = 1_000e6; // 1,000 test dollars in one deposit
+    uint32 public constant MAX_DEPOSITS = 1_000_000; // DEPOSIT_LIMIT * MAX_DEPOSITS = CAP
     address public immutable steward;
     uint32 public depositCount;
     uint48 public pausedUntil;
@@ -57,7 +62,7 @@ abstract contract OpenVault is GoalAccounting {
     /// @dev Public limits only. Comparing with the hidden total would let a stranger learn what others
     ///      hold by watching which deposits come back, and one huge deposit could shut everyone out.
     ///      Every deposit counts, even an empty one, because an amount cannot be read here. Someone who pays
-    ///      for 100,000 deposits can therefore close the vault to new ones. Withdrawals never depend on it.
+    ///      for 1,000,000 deposits can therefore close the vault to new ones. Withdrawals never depend on it.
     function _fits(euint64 amount) internal override returns (ebool) {
         if (depositCount == MAX_DEPOSITS) revert VaultFull();
         ++depositCount;

@@ -38,7 +38,7 @@ async function bench() {
   const owner = saver.account.address.toLowerCase();
   const swap: [string, string][] = [[TOKEN, token.address], [PLAIN, plain.address], ['0x' + '1'.repeat(40), vault.address],
     ['0x' + '2'.repeat(64), keccak256(await pub.getCode({ address: vault.address }))]];
-  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, hush: false, data: [] as string[], late: 0, outside: [] as string[], errors: [] as string[] };
+  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, mute: false, hush: false, data: [] as string[], late: 0, outside: [] as string[], errors: [] as string[] };
   async function answer(method: string, params: any[] = []) {
     if (method === 'eth_chainId') return world.chain;
     if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [owner];
@@ -82,6 +82,7 @@ async function bench() {
   });
   await context.exposeFunction('rehearse', async (name: string, a: string[]) => {
     if (name === 'encrypt') {
+      if (world.mute) throw Error('service unavailable');
       const r = await fhevm.helpers.encryptUint64({ contractAddress: a[0], userAddress: a[1], value: BigInt(a[2]) });
       return [r.externalEuint64, r.inputProof];
     }
@@ -110,7 +111,7 @@ async function bench() {
     await click('Show my numbers');
     await page.getByRole('button', { name: 'Hide my numbers' }).first().waitFor({ timeout: 20000 });
   };
-  return { world, page, click, says, at, reveal, vault, token, plain, owner, saver, pub, fhevm,
+  return { world, page, click, says, at, reveal, vault, token, plain, owner, saver, helper, pub, fhevm,
     async connect() {
       await page.goto(HOME + '/app');
       await page.locator('header').getByRole('button', { name: 'Connect wallet' }).click();
@@ -263,6 +264,16 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   await says(/This step could not finish/);
   world.down = false;
   assert.equal(world.prompts.length, quiet);
+  // An encryption outage is found before the first approval, so no money becomes private and stays behind.
+  await reveal();
+  await page.locator('#amount').fill('100');
+  world.mute = true;
+  await submit.click();
+  await says('Encryption is not available right now. Nothing was sent.');
+  world.mute = false;
+  assert.equal(world.prompts.length, quiet);
+  assert.equal(await plain.read.balanceOf([owner]), usd(500));
+  assert.equal(await plain.read.allowance([owner, s.token.address]), 0n);
   await at('Savings');
   assert.ok(await page.getByRole('button', { name: 'Edit goal' }).isEnabled());
 
@@ -306,6 +317,58 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   await says(/Your wallet or network changed/);
   assert.equal(world.prompts.length, before);
   world.chain = '0x61';
+
+  // The wallet never answers a conversion and the browser forgets everything. Its public receipt is enough.
+  await plain.write.approve([s.token.address, usd(40)]);
+  await s.token.write.wrap([owner, usd(40)]);
+  const coins = await plain.read.balanceOf([owner]);
+  await s.connect();
+  await at('Withdrawals');
+  await reveal();
+  world.lose = true;
+  await click('Convert to USDCMock');
+  await says(/We can’t tell yet whether the conversion started/);
+  world.lose = false;
+  const hash = (await s.pub.getBlock()).transactions[0];
+  await page.evaluate(() => localStorage.clear());
+  await s.connect();
+  await at('Withdrawals');
+  await reveal();
+  assert.equal(await page.getByRole('button', { name: 'Finish conversion' }).count(), 0);
+  await at('Activity');
+  await page.getByText('Is a conversion missing?').click();
+  await page.getByLabel('Transaction hash').fill(hash);
+  await click('Check receipt');
+  await says(/This started a conversion to USDCMock/);
+  await s.picture('12-recovered');
+  await s.fits();
+  await at('Withdrawals');
+  await reveal();
+  await click('Finish conversion');
+  await says('Converted.');
+  assert.equal(await plain.read.balanceOf([owner]), coins + usd(40), 'paid once and in full');
+  await at('Activity');
+  // Another saver's conversion is named as such and never stored here.
+  await plain.write.mint([s.helper.account.address, usd(5)]);
+  await plain.write.approve([s.token.address, usd(5)], { account: s.helper.account });
+  await s.token.write.wrap([s.helper.account.address, usd(5)], { account: s.helper.account });
+  const e = await s.fhevm.helpers.encryptUint64({ contractAddress: s.token.address, userAddress: s.helper.account.address, value: usd(5) });
+  const other = await s.token.write.unwrap([s.helper.account.address, s.helper.account.address, e.externalEuint64, e.inputProof], { account: s.helper.account });
+  await page.getByLabel('Transaction hash').fill(other);
+  await click('Check receipt');
+  await says(/It pays another wallet/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('blintra.conversions') ?? '[]').length), 0);
+  await at('Withdrawals');
+  await reveal();
+  assert.equal(await page.getByRole('button', { name: 'Finish conversion' }).count(), 0);
+  // A finished conversion found again offers nothing to repeat.
+  await at('Activity');
+  await page.getByLabel('Transaction hash').fill(hash);
+  await click('Check receipt');
+  await says(/This started a conversion to USDCMock/);
+  await at('Withdrawals');
+  await reveal();
+  assert.equal(await page.getByRole('button', { name: 'Finish conversion' }).count(), 0);
   await s.end();
 });
 

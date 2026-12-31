@@ -13,7 +13,7 @@ type Ports = {
   inspect(hash: Hex): Promise<Evidence>
 }
 // The vault returns anything larger. Public, so a refusal says nothing about other savers.
-export const depositLimit = 10_000_000_000n
+export const depositLimit = 1_000_000_000n
 const word = (v: string) => /^0x[0-9a-f]{64}$/i.test(v) && BigInt(v) !== 0n
 const uint = (v: bigint) => typeof v === 'bigint' && v >= 0n && v < 1n << 64n
 

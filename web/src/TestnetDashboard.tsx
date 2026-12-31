@@ -287,7 +287,7 @@ function TestnetDashboard() {
           }}/>}
         </>}
         {note}
-        <p>{live?'You approve each step in your wallet. One deposit can be up to 10,000 USDCMock.':'Deposits are closed until the vault is verified.'}</p>
+        <p>{live?'You approve each step in your wallet. One deposit can be up to 1,000 USDCMock.':'Deposits are closed until the vault is verified.'}</p>
         <button className="earn-shortcut" onClick={()=>go('Dashboard')}>Back to dashboard <Icon name="arrow"/></button>
       </Panel><Panel className="planner pool-overview"><div className="goal-heading"><Icon name="goal"/><h2>Deposit destination</h2></div>
         {position && <div className="goal-row"><span>Saved</span><strong>{units(position.flexible+position.locked)} USDCMock</strong></div>}
@@ -301,7 +301,7 @@ function TestnetDashboard() {
         {note}
         {account && <WithdrawSteps live={live} account={account} goals={hidden?[]:goals}/>}
       </>:undefined}/> :
-      view === 'Activity' ? <ActivityPanel key={revision} go={go} items={items} record={record} clear={()=>{cover();historyItems([])}}/> :
+      view === 'Activity' ? <ActivityPanel key={revision} go={go} items={items} record={record} owner={session.account} clear={()=>{cover();historyItems([])}}/> :
       view === 'Savings' && !calculator ? <>
         <Panel className="planner savings-home">
           <div className="planner-head"><h2>Plan your savings</h2>{controls}</div>
@@ -351,7 +351,7 @@ function TestnetDashboard() {
           <a href="/risks.html#currency">Currency and savings risks</a>
           <button onClick={() => go('On-chain checks')}>On-chain checks</button>
         </div>
-      </Panel><PoolOverview go={go}/></> : <Evidence key={revision} record={record} />}
+      </Panel><PoolOverview go={go}/></> : <Evidence key={revision} record={record} owner={session.account} />}
     {session.open && <InstalledWallets session={session} />}
   </Shell>
 }
