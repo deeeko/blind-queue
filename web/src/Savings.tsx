@@ -27,19 +27,22 @@ export function GoalCard({
   visible,
   open,
   manual=false,
-}: Props & { open: () => void; manual?:boolean }) {
+  named=visible,
+  count=1,
+  unit='test dollars',
+}: Props & { open: () => void; manual?:boolean; named?:boolean; count?:number; unit?:string }) {
   const result = plan && visible ? progress(balance, plan) : null
   return (
     <Panel className="goal-card">
       <div className="goal-heading">
         <Icon name="goal" />
-        <h2>{plan && visible ? plan.label : 'Savings goal'}</h2>
+        <h2>{plan && named ? plan.label : 'Savings goal'}</h2>
       </div>
       {manual && plan && visible ? <p>Target · {units(plan.target)} USDCMock. No funds assigned.</p> : result && plan ? (
         <>
           <Meter percent={result.percent} />
           <p>
-            {manual && "Manual plan · "}{units(balance)} of {units(plan.target)} {manual ? "USDCMock" : "test dollars"}
+            {manual && "Manual plan · "}{units(balance)} of {units(plan.target)} {manual ? "USDCMock" : unit}
           </p>
           <strong>
             {result.remaining === 0n
@@ -47,15 +50,15 @@ export function GoalCard({
               : units(result.remaining) + ' to go'}
           </strong>
         </>
-      ) : (
+      ) : (<>
         <p>
           {plan
             ? 'Show your numbers to see your progress.'
             : 'Choose what you’re saving for and plan your next deposit.'}
         </p>
-      )}
+      </>)}
       <Button onClick={open}>
-        {plan ? 'View savings goal' : 'Set a savings goal'}
+        {plan ? count > 1 ? 'See all ' + count + ' goals' : 'View savings goal' : 'Set a savings goal'}
         <Icon name="arrow" />
       </Button>
     </Panel>

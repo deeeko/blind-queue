@@ -8,6 +8,7 @@ import {progress,type Plan} from './savings'
 import type {View} from './Shell'
 import {TransactionLookup,type Lookup} from './Evidence'
 import {deployment,explorer} from './network'
+import {steps} from './activity-history'
 
 const units=(amount:bigint)=>formatAmount(amount,amount%10000n!==0n)
 type Go=(view:View)=>void
@@ -184,24 +185,30 @@ export function WithdrawalPanel({go,compact=false,goal,steps,summary}:{go:Go;com
   </>
 }
 
-const statusLabels={success:'Finalized',failed:'Failed',pending:'Awaiting finality',unknown:'No receipt yet',error:'Check unavailable'}
-export function ActivityPanel({go,compact=false,items,record,clear,owner}:{
-  go:Go;compact?:boolean;items:Lookup[];record:(item:Lookup)=>void;clear:()=>void;owner?:string
+const statusLabels={success:'Finalized',failed:'Failed',pending:'Awaiting finality',unknown:'No receipt yet',replaced:'Cancelled or replaced',error:'Check unavailable'}
+// A step is confirmed once it is in a block. Finality is only claimed after a separate check.
+const stepLabels={...statusLabels,success:'Confirmed',pending:'Waiting for the network'}
+export function ActivityPanel({go,compact=false,items,record,clear,owner,stuck}:{
+  go:Go;compact?:boolean;items:Lookup[];record:(item:Lookup)=>void;clear:()=>void;owner?:string;stuck?:boolean
 }) {
   const summary=<Panel className="account-card">
     <div className="goal-heading"><Icon name="activity"/><h2>Your activity</h2></div>
-    {!items.length ? <p>{deployment?'No transactions in this tab yet.':'No receipt checks in this tab. Vault history is unavailable.'}</p> :
-      compact ? <p>{items.length} checked in this tab · Latest check: {statusLabels[items[0].state]}</p> :
+    {!items.length ? <p>{deployment?'Nothing here yet. Every step you approve in your wallet appears here.':'No receipt checks in this tab. Vault history is unavailable.'}</p> :
+      compact ? <p>{items[0].own?<>Latest: {steps[items[0].kind!]} · {stepLabels[items[0].state]}</>:<>{items.length} checked in this tab · Latest check: {statusLabels[items[0].state]}</>}</p> :
       <>
-        <p>Last 10 public hashes checked in this tab. These may belong to any wallet. A finalized call alone cannot confirm an amount received.</p>
-        <ul className="receipt-log">{items.map(({hash,state,checked})=>
+        <p>{deployment?'Every step this wallet took in Blintra on this browser. The list is encrypted here and never holds amounts. Anyone who can use this browser can open it. Anything you look up also shows until you leave the tab. A finalized step alone cannot confirm an amount received.':
+          'Last 10 public hashes checked in this tab. These may belong to any wallet. A finalized call alone cannot confirm an amount received.'}</p>
+        <ul className="receipt-log">{items.map(({hash,state,checked,own,kind,sent})=>
           <li key={hash}>
+            {own && <strong>{steps[kind!]}</strong>}
             <a href={explorer('tx',hash)!} target="_blank" rel="noreferrer" title={hash} aria-label={'View '+hash+' on BscScan'}>{hash.slice(0,8)}…{hash.slice(-6)} <Icon name="request"/></a>
-            <strong>{statusLabels[state]}</strong>
-            <time dateTime={new Date(checked).toISOString()}>Checked {new Date(checked).toLocaleTimeString()}</time>
+            {own?<span>{stepLabels[state]}</span>:<strong>{statusLabels[state]}</strong>}
+            {own?<time dateTime={new Date(sent!).toISOString()}>{new Date(sent!).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}</time>:
+              <time dateTime={new Date(checked).toISOString()}>Checked {new Date(checked).toLocaleTimeString()}</time>}
           </li>)}</ul>
         <button className="earn-shortcut" onClick={clear}>Clear history</button>
       </>}
+    {stuck && !compact && <p role="alert">This browser did not confirm that its stored copy was deleted. Clear this site’s data in your browser settings to be sure.</p>}
     {compact && <div className="plan-links"><Button onClick={()=>go('Activity')}>{items.length?'View activity':'Check a transaction'} <Icon name="arrow"/></Button></div>}
   </Panel>
   return compact ? summary : <div className="protocol">{summary}<TransactionLookup record={record} owner={owner}/></div>

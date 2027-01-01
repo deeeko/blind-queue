@@ -14,13 +14,13 @@
 
 ### What has been verified
 
-**Deposit status.** Deposits of test money are open. The [vault](#the-self-service-vault) is on BSC Testnet at [`0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad`](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), and the app checks its code against the published [record](web/src/deployment.json). No public deposit or withdrawal has been confirmed yet. The [deposit controller](web/src/goal-deposit.ts) accepts BSC Testnet and the local chain 31337. It routes already wrapped test funds to a specific goal. The [wrapper rehearsal](contracts-reference/test/wrapper.test.ts) exercises that controller against local contracts. The controller checks the account, network, token, goal, vault and pause state before handing off an encrypted request. Repeated confirmations within the same operation share one transfer. When a hash is available, another check reads the result without sending again.
+**Deposit status.** Deposits of test money are open. The [vault](#the-self-service-vault) is on BSC Testnet at [`0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad`](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), and the app checks its code against the published [record](web/src/deployment.json). The first public [deposit](https://testnet.bscscan.com/tx/0x85db3e695244c838a2db40bf88a099a58c7a0faf3052f3e8cd21271a0723f811) went through the app on 31 December 2026. The first public withdrawal was collected the same evening. No conversion back to public USDCMock has been done on the public network yet. The [deposit controller](web/src/goal-deposit.ts) accepts BSC Testnet and the local chain 31337. It routes already wrapped test funds to a specific goal. The [wrapper rehearsal](contracts-reference/test/wrapper.test.ts) exercises that controller against local contracts. The controller checks the account, network, token, goal, vault and pause state before handing off an encrypted request. Repeated confirmations within the same operation share one transfer. When a hash is available, another check reads the result without sending again.
 
 A receipt alone cannot confirm a deposit. The confidential wallet must decrease and the chosen goal must increase by the same amount, with no change to the locked position. The local test reads the simulator ledger. A browser reload or unknown broadcast still requires separate recovery. The app reads both balances in the blocks before and after the transfer. It says “Deposited” only when they match. Do not transfer tokens directly to a contract address.
 
 Open [On-chain checks](https://blintra.vercel.app/network) and expand **What did the vault rehearsal prove?** No wallet is required. The [local rehearsal](contracts-reference/test/wrapper.test.ts) follows one saver through a closed vault, two approvals, confidential funding, a deposit pause, withdrawal and interrupted conversion. Of 10.000000 sample tokens, 9.960938 reached the saver and 0.039062 remained as the fee. The test rejected a changed payout and a duplicate finalization, then checked both encrypted custody results. This used a local wrapper and simulated decryption.
 
-The [browser check](web/browser-proof.mjs) retrieved public Zama parameters and generated three encrypted sample inputs offline. It checked the network, token, account and input size. No proof was submitted. Contract acceptance, live private balance decryption and payout reconciliation still need a verified vault.
+The [browser check](web/browser-proof.mjs) retrieved public Zama parameters and generated three encrypted sample inputs offline. It checked the network, token, account and input size. No proof was submitted. That check came before the vault. The vault has since accepted encrypted inputs on BSC Testnet and one saver has read their own balance there. No independent reconciliation of payouts has been done.
 
 | Blintra product | What you can verify |
 | --- | --- |
@@ -47,6 +47,10 @@ Every row preserves the equation. Rejected or replayed settlements must leave al
 
 **Privacy boundary.** Public wrapping and final payouts disclose amounts. Wallet addresses, transaction timing and fees remain visible. Staying in confidential tokens between conversions limits repeated public disclosures. A public receipt cannot establish a private credit. Never send real funds.
 
+**Encryption beside the page.** All encryption and decryption runs in [background workers](web/src/cipher-worker.ts) on up to four processor cores. On one 4-core Windows laptop with Chrome, a first encryption took about 20 seconds and later ones between 8 and 20, and the page never paused for more than 0.08 seconds. One run on a fully loaded processor was stopped after 60 seconds without finishing. The earlier version took 47.7 and 36.1 seconds and froze the page for 39. These times stop where Zama’s service takes over and leave out the 4.6 MB key download, which came from a local copy. Browsers without cross-origin isolation use one core in the background and take longer. Phones have not been measured.
+
+**Activity.** Every transaction a wallet approves in the app is [listed by name](web/src/activity-history.ts) for that wallet. The list is [stored in the browser](web/src/activity-store.ts) with AES-256-GCM and a non-exportable key, padded so its size does not show the number of steps. It holds no amounts or goal names. It does not move between devices. An earlier step can be added again from its transaction hash. The same limits as below apply.
+
 **Device storage.** Each manual snapshot uses AES-256-GCM with a fresh browser-generated non-exportable key and random IV. The wallet and chain identify the snapshot. The browser holds both the ciphertext and the key. Wallet selection is not cryptographic proof of ownership. Malicious same-origin scripts or access to the browser profile can compromise drafts. A saved copy survives disconnect. Save again after edits or erase the copy separately. Clearing site data loses it. No funds or authorization are restored.
 
 **Read-only operations.** From the repository root, `node scripts/vault-monitor.mjs --once` checks BSC Testnet. Use `--watch` for a foreground check every minute until stopped. Alerts go to standard error. A single check exits 2 while private reconciliation remains unverified. The first observation is a comparison baseline, not an approved runtime. This monitor cannot detect every proxy upgrade or independently decrypt private liabilities. No hosted monitor or external notifications are enabled.
@@ -57,7 +61,7 @@ Every row preserves the equation. Rejected or replayed settlements must leave al
 | --- | --- |
 | Local app | Review wallet balances, plan goals and compare a proposed contribution with upcoming expenses. No investment is offered. |
 | Local contracts | Exercise encrypted accounting with the development simulator. A browser test takes a saver through deposit, withdrawal and conversion. |
-| [Hosted app](https://blintra.vercel.app) | BSC Testnet balances and savings planning. Deposits stay closed until a verified vault is recorded. Nothing here has cash value. |
+| [Hosted app](https://blintra.vercel.app) | Savings goals, encrypted deposits, withdrawal rounds and conversion on BSC Testnet. Not audited. Nothing here has cash value. |
 
 **Returning users.** Browser storage is specific to the site address. If you saved a plan on the [previous address](https://blind-queue.vercel.app), open it there in the original browser profile. Changing the address does not move a local plan or affect blockchain balances.
 
@@ -91,15 +95,15 @@ The app can show the public wallet balance. A wrap makes the conversion amount p
 
 The deposit limit is public and does not depend on other savers. An earlier version compared each deposit with a hidden total. A stranger could have used refused deposits to work out private amounts, or filled the vault with one huge deposit. [Tests](contracts-reference/test/open-vault.test.ts) now guard against both.
 
-**Known limit.** The vault accepts 1,000,000 deposits in its lifetime, so that its totals can never overflow. Empty deposits count too, because the contract cannot read an amount. Someone could close it to new deposits by paying for all of them, which is about 220 tBNB in fees at the local measurement of 2.2 million gas and 0.1 gwei. Withdrawals would carry on. A version for real money needs a different limit.
+**Known limit.** The vault accepts 1,000,000 deposits in its lifetime, so that its totals can never overflow. Empty deposits count too, because the contract cannot read an amount. Someone could close it to new deposits by paying for all of them, which is about 150 tBNB in fees at the cost of the first public deposit (1,279,026 gas at 0.12 gwei). Repeat deposits may cost less. Withdrawals would carry on. A version for real money needs a different limit.
 
 To deploy it, run `node contracts-reference/ops/deploy/server.mjs` and open the address it prints. Approve one transaction in your own wallet. The tool checks the finalized code against the local build before it writes the deployment record. It never sees a private key.
 
-A [browser test](contracts-reference/test/live-journey.test.ts) drives the published screens against these contracts on a local chain. Encryption uses the development simulator, so a first deposit and withdrawal on the public testnet are still needed.
+A [browser test](contracts-reference/test/live-journey.test.ts) drives the published screens against these contracts on a local chain. That test uses the development simulator for encryption. The first public deposit used Zama’s testnet service. So did the first public withdrawal, from request to collection. Converting a payout back to public USDCMock is tested locally and not yet on the public network.
 
 ## How separate goals work
 
-In Savings, create your first goal, then choose **+ Add goal**. Use the selector to switch plans. The current browser plans are temporary and hold no funds. Multiple goals can have separate locks in the local contract. A withdrawal round still accepts one source per wallet.
+In Savings, create your first goal, then choose **+ Add goal**. Use the selector to switch plans. A plan holds no funds until a deposit is confirmed. Multiple goals can have separate locks in the local contract. A withdrawal round still accepts one source per wallet.
 
 The [goal vault](contracts-reference/contracts/GoalVault.sol) runs only on local chain 31337. Each wallet has unassigned savings and separate flexible goal balances. Moving funds between them changes the allocation once. It cannot increase the wallet’s total claim.
 
@@ -142,6 +146,8 @@ Before any live use, review the exact deployed code and permissions, key configu
 | 31 Dec 2026 | Vault rehearsal and continuity | [Council tests](contracts-reference/test/vault.test.ts) exercise all nine single-seat replacements. Local only. Retired later that day. |
 | 31 Dec 2026 | Self-service vault | [Vault tests](contracts-reference/test/open-vault.test.ts), [deployment checks](contracts-reference/test/deploy-page.test.ts) and a [browser journey](contracts-reference/test/live-journey.test.ts) pass locally. |
 | 31 Dec 2026 | Vault on BSC Testnet | [Created](https://testnet.bscscan.com/tx/0x6f05ffb665bc52a1a8b7d926c31fd3a4b7ce23154f398c113edac4e5c949c0cb) in block 151762161. The code on the network matches the local build. Not audited. |
+| 31 Dec 2026 | First public deposit | An encrypted [deposit](https://testnet.bscscan.com/tx/0x85db3e695244c838a2db40bf88a099a58c7a0faf3052f3e8cd21271a0723f811) from the app reached the vault in block 151765150, 11 seconds after the first wallet step was recorded. The fee was about 0.00015 tBNB. The amount is encrypted in the vault. One wallet. |
+| 31 Dec 2026 | First public withdrawal | The same wallet [asked](https://testnet.bscscan.com/tx/0x8dae444505c41422592f9af0290b2d4dad1c9c0eaa9566a53ad5c8d563eac06d), the round was [finished](https://testnet.bscscan.com/tx/0x70bc47cf29111e4c72515cde86e112c44f6062f58b4807b589d7d3569ed17e1e) after five minutes, and the payout was [collected](https://testnet.bscscan.com/tx/0xab943274011b923e2d1b3ba8335da7e5dc1f06594693694691e56b7b0be88e11) 71 seconds later. The payout is still encrypted. One wallet, so this shows no shared round. |
 
 <details>
 <summary>Historical liquidity research and simulated loans</summary>

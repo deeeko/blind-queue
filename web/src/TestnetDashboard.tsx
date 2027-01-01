@@ -1,4 +1,5 @@
-import {recordReceipt} from './activity-history'
+import {ended,listed,listFor,recordReceipt} from './activity-history'
+import {forget,recall,remember} from './activity-store'
 import {ReserveCheck} from './ReserveCheck'
 import {PlanCopy} from './PlanCopy'
 import { useEffect, useState } from 'react'
@@ -6,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import {GoalCard} from './Savings.tsx'
 import {PoolOverview,GoalPanel,WithdrawalPanel,ActivityPanel,type Goal} from './AccountTools'
 import {Profile} from './Profile'
-import { balanceSession, type Display } from './private-account'
+import { balanceSession, liveReading, type Display } from './private-account'
 import { formatAmount } from './amount'
 import { Shell, type View } from './Shell'
 import { AmountField, Button, Panel, Icon } from './ui'
@@ -19,7 +20,7 @@ import vaults from 'virtual:vaults'
 import './style.css'
 import './dashboard.css'
 import './account-tools.css'
-import { deployment } from './network'
+import { deployment, receiptState } from './network'
 import { depositLimit } from './goal-deposit'
 import { LockControl, nameOf, StepNote, units, useLive, WithdrawSteps } from './Live'
 import type { Account } from './vault-client'
@@ -56,8 +57,7 @@ function TestnetDashboard() {
   const session = useInstalledWallet()
   const ready = session.status?.state === 'ready' ? session.status : undefined
   const [shown,setShown]=useState<Display<bigint | Account>>('hidden')
-  // A private reading waits for a signature, so it gets more time and stays up for longer.
-  const [reader]=useState(()=>deployment?balanceSession<bigint | Account>(setShown,180000,300000):balanceSession<bigint | Account>(setShown))
+  const [reader]=useState(()=>deployment?balanceSession<bigint | Account>(setShown,liveReading.timeout,liveReading.lifetime):balanceSession<bigint | Account>(setShown))
   const account=typeof shown==='object'?shown:undefined
   const numbers=typeof shown==='object'?shown.plain:shown
   const visible=typeof numbers==='bigint'
@@ -66,18 +66,59 @@ function TestnetDashboard() {
     if(!session.account)setChecked(undefined)
     else if(visible)setChecked(session.account)
   },[visible,session.account])
-  useEffect(()=>{reader.hide(); return reader.discard},[ready,view,reader])
+  // Opening a page hides the numbers. The convert link is about a number on screen, so it reads them again on arrival.
+  const carry=useRef(false)
+  useEffect(()=>{
+    reader.hide()
+    if(carry.current){carry.current=false;reveal()}
+    return reader.discard
+  },[ready,view,reader])
   const [revision, reset] = useState(0)
   const [goals,setGoals]=useState<Goal[]>([])
   const [selected,pick]=useState(0)
   const goal=goals[selected]
   function saveGoals(next:Goal[],index:number){setGoals(next);pick(index)}
   const [alias,saveAlias]=useState('')
-  const [hidden,conceal]=useState(false)
+  // 'left' hides the plan because the tab was left. 'chosen' stays until the saver shows it again.
+  const [covered,conceal]=useState<'left'|'chosen'>()
+  const hidden=!!covered
   const [items,historyItems]=useState<Lookup[]>([])
-  function record(item:Lookup) {
-    historyItems(old=>recordReceipt(old,item))
+  const [stuck,jam]=useState(false)
+  const connected=useRef(session.account)
+  connected.current=session.account
+  /** `known` marks the result of a step already listed. It never brings back a list that was cleared meanwhile. */
+  function record(item:Lookup,known=false) {
+    const own=item.own??items.find(row=>row.hash.toLowerCase()===item.hash.toLowerCase())?.own
+    if(own)void remember(own,item,known)
+    // A late answer for another wallet is kept for that wallet and never shown here.
+    if(!own||own===connected.current)historyItems(old=>known && !listed(old,item)?old:recordReceipt(old,item))
   }
+  async function clearHistory(){
+    cover()
+    const owners=new Set(items.flatMap(row=>row.own??[]))
+    if(session.account)owners.add(session.account)
+    const done=await Promise.all([...owners].map(forget))
+    historyItems([])
+    jam(done.includes(false))
+  }
+  // A connected wallet gets its own list back. Steps that were still open are checked again when Activity is shown.
+  useEffect(()=>{
+    const owner=session.account
+    if(!deployment||!owner)return
+    let left=false
+    void recall(owner).then(rows=>{
+      if(left)return
+      historyItems(old=>listFor(owner,old,rows))
+      if(view==='Activity')for(const row of rows.filter(r=>!ended(r.state)).slice(0,5))
+        void receiptState(row.hash).then(state=>{
+          if(state===row.state)return
+          const next={...row,state,checked:Date.now()}
+          void remember(owner,next,true)
+          if(!left)historyItems(old=>listed(old,next)?recordReceipt(old,next):old)
+        }).catch(()=>{})
+    })
+    return()=>{left=true}
+  },[session.account,view])
   const looking=useRef(false)
   looking.current=visible||numbers==='loading'
   const live=useLive(session,record,()=>{if(looking.current)reveal()})
@@ -114,9 +155,14 @@ function TestnetDashboard() {
     if(outcome==='done')setGoals(old=>old.map(g=>g.id===id?{...g,kind:'linked'}:g))
     if(outcome==='nothing' && fresh)setGoals(old=>old.map(g=>g.id===id && g.kind!=='linked'?{kind:'draft',plan:g.plan,days:g.days}:g))
   }
-  function clearPlan(){choose('');mark(false);saveGoals([],0);saveAlias('');conceal(false);historyItems([])}
+  function clearPlan(){choose('');mark(false);saveGoals([],0);saveAlias('');conceal(undefined);jam(false);historyItems([])}
+  // Drafts go when a wallet leaves. A connection that was declined never had one, so it takes nothing away.
+  const used=useRef(false)
+  if(session.account)used.current=true
   useEffect(()=>{
-    if (session.status?.state==='changed'||(!session.status && !session.choice)) clearPlan()
+    if (!used.current || session.status?.state!=='changed' && (session.status || session.choice)) return
+    used.current=false
+    clearPlan()
   },[session.status,session.choice])
   useEffect(()=>{
     document.querySelector<HTMLElement>('main h1')?.focus({preventScroll:true})
@@ -130,6 +176,8 @@ function TestnetDashboard() {
       }
     }
   },[view,calculator])
+  /** From the dashboard, a deposit goes to the goal its card shows. */
+  function fund(){choose('');if(goals.length)pick(goals.length-1);go('Deposit')}
   const cover = () => {reader.hide();reset(n => n + 1)}
   function wallet() { cover(); session.show(true) }
   function go(next: View, planning=false) {
@@ -141,7 +189,7 @@ function TestnetDashboard() {
   }
   useEffect(() => {
     const pop = () => { session.show(false); setView(current()); plan(location.search==='?view=calculator') }
-    const hide = () => { if (document.hidden) { cover();conceal(true);historyItems([]) } }
+    const hide = () => { if (document.hidden) { cover();conceal(old=>old??'left');historyItems(old=>old.filter(row=>row.own)) } }
     window.addEventListener('popstate', pop)
     document.addEventListener('visibilitychange', hide)
     return () => {
@@ -149,12 +197,17 @@ function TestnetDashboard() {
       document.removeEventListener('visibilitychange', hide)
     }
   }, [])
-  const controls=<button className="plan-toggle" aria-pressed={!hidden} onClick={()=>{cover();conceal(!hidden)}}>
+  const controls=<button className="plan-toggle" aria-pressed={!hidden} onClick={()=>{cover();conceal(hidden?undefined:'chosen')}}>
     <Icon name={hidden?'eye':'lock'}/>{hidden?'Show plan':'Hide plan'}
   </button>
   const goalCard=<GoalPanel key={'goal-'+revision} goals={goals} selected={selected} pick={i=>{choose('');pick(i)}} save={saveGoals} go={go}
     funding={live?{saved:position && !chosen?position.flexible+position.locked:undefined,unlockAt:position && !chosen?position.unlockAt:0,
       extra:goal && position && !chosen && <LockControl live={live} position={position} days={goal.days} label={goal.plan.label}/>}:undefined}/>
+  // The dashboard shows the goal created last. Its plan appears at once, its balance only with revealed numbers.
+  const last=goals.at(-1)
+  const lastPosition=last?.id?account?.positions.find(p=>p.id===last.id):undefined
+  const newest=<GoalCard manual={!lastPosition} plan={last?.plan??null} balance={lastPosition?lastPosition.flexible+lastPosition.locked:0n}
+    visible={visible && !hidden} named={!hidden} count={goals.length} unit="USDCMock" open={()=>go('Savings')}/>
   const note=live && <StepNote live={live} again={()=>void live.run(v=>v.recheck())}/>
   const steps=[
     {label:'Connect your wallet',done:!!ready},
@@ -171,7 +224,7 @@ function TestnetDashboard() {
     <p>Start with a goal or connect to check your test funds. {live?'Then deposit and check your private balance.':'A preview never funds a goal.'}</p>
     {!ready?<button className="unlock" onClick={wallet}>Choose a wallet</button>:
       !steps[1].done?<button className="unlock" disabled={numbers==='loading'} onClick={reveal}>{live?'Show my numbers':'Check public funds'}</button>:
-      !goal?<button className="unlock" onClick={()=>go('Savings')}>Start a goal</button>:live?<button className="unlock" onClick={()=>go('Deposit')}>Deposit</button>:null}
+      !goal?<button className="unlock" onClick={()=>go('Savings')}>Start a goal</button>:live?<button className="unlock" onClick={fund}>Deposit</button>:null}
   </details>
   return <Shell testnet cover={cover} connected={!!ready} canCollect={false} mode="vault" account="A"
     view={view} go={go} wallet={wallet}>
@@ -210,11 +263,15 @@ function TestnetDashboard() {
               <h2>Wallet balance</h2>
               <div className="amount" aria-live="polite">{visible?<span className="vault-state">{formatAmount(numbers,true)}</span>:mask}</div>
               <p>USDCMock · Public balance</p>
+              {account && account.wallet>0n && <div className="private-wallet">
+                <p><strong>+ {units(account.wallet)}</strong> more in your private wallet balance, hidden from others.</p>
+                <button className="earn-shortcut" onClick={()=>{carry.current=true;go('Ask to withdraw')}}>Keep it private or convert it <Icon name="arrow"/></button>
+              </div>}
               <div className="reveal">
                 <button className="unlock" aria-pressed={visible} onClick={()=>{
                   if (!ready) return wallet()
                   if (visible || numbers==='loading') reader.hide()
-                  else reveal()
+                  else { conceal(old=>old==='left'?undefined:old); reveal() }
                 }}><Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':ready?'Show my numbers':'Choose wallet'}</button>
               </div>
               {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
@@ -226,17 +283,17 @@ function TestnetDashboard() {
             </div>
             <div className="next">
               <strong>Your next step</strong>
-              <p>{!goal?'Choose a savings target and a weekly or monthly contribution.':numbers===0n && !live?'Your wallet has no USDCMock. You can still plan contributions.':!live?'Preview a contribution to your goal. Deposits are closed.':account?.asks.length?'Your withdrawal is in progress. Open Withdrawals to follow it.':'Deposit into your goal. You approve each step in your wallet.'}</p>
-              {ready && visible && <p>{ready.account} · {ready.gas} tBNB for fees</p>}
+              <p>{account?.asks.length?'Your withdrawal is in progress. Open Withdrawals to follow it.':account && account.owed>0n?'A payout is ready. Open Withdrawals to collect it.':account?.conversions.length?'A conversion is waiting for its last step. Open Withdrawals to finish it.':!goal?'Choose a savings target and a weekly or monthly contribution.':numbers===0n && !live?'Your wallet has no USDCMock. You can still plan contributions.':!live?'Preview a contribution to your goal. Deposits are closed.':'Deposit into your goal. You approve each step in your wallet.'}</p>
+              {ready && visible && <p>{ready.account} · {ready.gas.replace(/(\.\d{6})\d+$/,'$1')} tBNB for fees</p>}
             </div>
             <div className="actions">
-              <Button primary onClick={()=>go('Deposit')}>Deposit <Icon name="arrow"/></Button>
+              <Button primary onClick={fund}>Deposit <Icon name="arrow"/></Button>
               <Button onClick={()=>go('Ask to withdraw')}>{live?'Withdraw':'Check access'}</Button>
             </div>
           </Panel>
         </div>
         <div className="goal-stack">
-          <GoalCard manual={!position||!!chosen} plan={goal?.plan??null} balance={position && !chosen?position.flexible+position.locked:0n} visible={visible && !hidden} open={()=>go('Savings')}/>
+          {newest}
           <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Savings Planner <Icon name="arrow"/></button>
           <WithdrawalPanel compact go={go} goal={visible && !hidden?goal:undefined} summary={live?account?account.asks.length?'A request is in progress.':units(saved-fixed)+' USDCMock available to withdraw.':'Show your numbers to see what you can withdraw.':undefined}/>
           {guide}
@@ -250,7 +307,7 @@ function TestnetDashboard() {
         <h2>{live?'Deposit':'Preview a deposit'}</h2>
         <p>Use USDCMock on BSC Testnet. Keep tBNB for fees. <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks</a></p>
         <details className="price-check"><summary><Icon name="lock"/>What others can see <Icon name="down"/></summary>
-          <p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. {live?'What you hold in each goal stays encrypted.':'This preview sends no transaction.'}</p>
+          <p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. {live?'What you hold in each goal stays encrypted. If you make money private and deposit it straight away, anyone can work out that deposit. How many goals you have, which one you use and any lock dates are public. Goal names and targets are not.':'This preview sends no transaction.'}</p>
         </details>
         {(chosen || strangers.length>0 || goal && !hidden) && <div className="plan-links"><label>Goal <select value={chosen?.id??selected} onChange={e=>{
           if(e.target.value.startsWith('0x'))return choose(e.target.value)
@@ -266,6 +323,7 @@ function TestnetDashboard() {
             <Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}
           </button>
           {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
+          {live && Number(ready.gas)<0.0005 && <p role="status">You need a little tBNB for network fees. <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get free tBNB from BNB Chain</a>, then come back to this tab.</p>}
           {numbers===0n && !(account && account.wallet) && <p>Your wallet has no USDCMock. tBNB only covers network fees.</p>}
           {live && account && spendable===0n && <Button primary disabled={live.busy} onClick={()=>live.run((v,tell)=>v.mint(tell))}>Get 1,000 test USDCMock</Button>}
           {account && account.wallet>0n && <p>{units(account.wallet)} is already private in your wallet and is used first.</p>}
@@ -301,7 +359,7 @@ function TestnetDashboard() {
         {note}
         {account && <WithdrawSteps live={live} account={account} goals={hidden?[]:goals}/>}
       </>:undefined}/> :
-      view === 'Activity' ? <ActivityPanel key={revision} go={go} items={items} record={record} owner={session.account} clear={()=>{cover();historyItems([])}}/> :
+      view === 'Activity' ? <ActivityPanel key={revision} go={go} items={items} record={record} owner={session.account} stuck={stuck} clear={()=>void clearHistory()}/> :
       view === 'Savings' && !calculator ? <>
         <Panel className="planner savings-home">
           <div className="planner-head"><h2>Plan your savings</h2>{controls}</div>
@@ -315,7 +373,7 @@ function TestnetDashboard() {
             {hidden && <p>Show your plan to see or edit your goals.</p>}
             <ul>
               <li><strong>Save</strong><p>Choose a contribution schedule without a fixed term. No interest.</p></li>
-              <li><strong>Lock</strong><p>Plan a fixed term. A funded lock would allow no early withdrawal or interest.</p></li>
+              <li><strong>Lock</strong><p>Plan a fixed term. {live?'A funded lock allows no early withdrawal and pays no interest.':'A funded lock would allow no early withdrawal or interest.'}</p></li>
               <li><strong>Plan</strong><p>Check how much to set aside each week or month. <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Savings Planner <Icon name="arrow"/></button></p></li>
             </ul>
           </div>
@@ -326,11 +384,9 @@ function TestnetDashboard() {
       view === 'Savings' ? <Suspense fallback={<p role="status">Loading planner…</p>}><SavingsBoard key={revision} calculator pool={null} plan={hidden ? null : goal?.plan ?? null} lockDays={hidden ? 0 : goal?.days}
         visible toggle={null} connect={wallet} update={() => {}} deposit={() => {}} go={go} /></Suspense> :
       view === 'Privacy & help' ? <><Panel className="plan-help">
-        <Profile key={revision} alias={alias} save={saveAlias} visible={!hidden}/>
-        {controls}
         <h2>Protect your savings</h2>
-        <p>Your plan stays in this tab. Hiding the screen masks it. It does not encrypt the plan.</p>
-        <details className="price-check"><summary>How private balances would work</summary>
+        <p>Your plan stays in this tab. Hide plan, in Savings, covers it on screen. It does not encrypt the plan.</p>
+        <details className="price-check"><summary>{live?'How private balances work':'How private balances would work'}</summary>
           <p>{live?'The testnet vault keeps an encrypted amount for each goal. Reading yours needs a free signature from your wallet. A proof of savings is not available.':'The local Zama prototype tracks encrypted amounts for each wallet. Reading a private balance requires authorization. The testnet vault and proof of savings are not available here.'}</p>
           <p>A future eligibility check could confirm a threshold without revealing a full balance. No proof or third-party disclosure is needed to withdraw.</p>
         </details>

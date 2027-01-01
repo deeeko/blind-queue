@@ -29,9 +29,9 @@
 .workspace .account-card .price-check summary::after {content:'+';color:var(--accent)}
 .workspace .account-card .price-check[open] summary::after {content:'-'}
 .workspace .account-card summary .icon {display:none}
-.workspace .plan-help .saver-head {max-width:100%}
 .receipt-log {list-style:none;padding:0}
-.receipt-log li {display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.receipt-log li {display:flex;flex-direction:row;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);text-align:left}
+.receipt-log li:not(:last-child)::after {content:none}
 .receipt-log time {font-size:14px;color:var(--quiet)}
 @media(max-width:850px) {
   .workspace .savings-overview dl,.workspace .round-steps {grid-template-columns:minmax(0,1fr);gap:0;margin:10px 0}
@@ -158,3 +158,8 @@
   .workspace .withdraw-actions {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
   .workspace main .withdraw-actions button:is(.primary,.secondary) {width:100%;height:100%;padding:8px 6px}
 }
+.workspace .private-wallet {margin-top:10px;max-width:min(100%,18rem)}
+.workspace .private-wallet p {margin:0;overflow-wrap:anywhere}
+.workspace .private-wallet .earn-shortcut {margin:0}
+.workspace .form > .price-check:not(:first-of-type),.workspace form+.price-check,.workspace .plan-help > p+.price-check {margin-top:18px}
+.workspace .form .row+button.primary {margin-top:12px}

@@ -1,6 +1,6 @@
 {
  "setFreezeList": {
-  "gas": 686553,
+  "gas": 686541,
   "hcu": 0,
   "depth": 0
  },
@@ -9,5 +9,5 @@
   "hcu": 1526064,
   "depth": 589000
  },
- "deployGas": 3422692
+ "deployGas": 3443849
 }

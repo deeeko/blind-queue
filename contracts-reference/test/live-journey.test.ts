@@ -38,7 +38,7 @@ async function bench() {
   const owner = saver.account.address.toLowerCase();
   const swap: [string, string][] = [[TOKEN, token.address], [PLAIN, plain.address], ['0x' + '1'.repeat(40), vault.address],
     ['0x' + '2'.repeat(64), keccak256(await pub.getCode({ address: vault.address }))]];
-  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, mute: false, hush: false, data: [] as string[], late: 0, outside: [] as string[], errors: [] as string[] };
+  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, outside: [] as string[], errors: [] as string[] };
   async function answer(method: string, params: any[] = []) {
     if (method === 'eth_chainId') return world.chain;
     if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [owner];
@@ -72,7 +72,7 @@ async function bench() {
     const prompt = /^(eth_sendTransaction|eth_signTypedData)/.test(method);
     if (prompt) world.prompts.push(method);
     if (method === 'eth_sendTransaction') world.data.push(params[0].data);
-    if (prompt && world.refuse && method.startsWith(world.refuse)) return { error: { code: 4001, message: 'declined' } };
+    if (prompt && (world.refuse && method.startsWith(world.refuse) || method === 'eth_sendTransaction' && world.allow-- <= 0)) return { error: { code: 4001, message: 'declined' } };
     try {
       if (method.startsWith('eth_signTypedData')) return { result: '0x' + '11'.repeat(65) };
       if (world.drop && method === 'eth_sendTransaction') return { error: { code: -32603, message: 'connection lost' } };
@@ -147,9 +147,14 @@ async function bench() {
       await page.setViewportSize({ width: 1280, height: 900 });
     },
     async fits() {
-      for (const width of [360, 1280]) {
+      for (const width of [320, 360, 430, 768, 1024, 1920, 1280]) {
         await page.setViewportSize({ width, height: 900 });
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sideways scroll at ' + width);
+        const out = await page.evaluate(() => [...(document.documentElement.scrollWidth > innerWidth ? ['the page'] : []),
+          ...[...document.querySelectorAll('main button, main a, main input, main select, main p, main strong')].filter(e => {
+            const box = e.getBoundingClientRect();
+            return box.width > 0 && (box.right > innerWidth + 1 || box.left < -1);
+          }).map(e => (e as HTMLElement).innerText || e.tagName)]);
+        assert.deepEqual(out, [], 'Too wide at ' + width);
       }
     },
     async end() {
@@ -214,7 +219,18 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await s.picture('7-ready');
   await click('Collect');
   await says('99.609375 cUSDCMock');
+  await says(/its amount is still hidden/);
   await s.picture('8-collected');
+  // Money that was collected but not converted is never missing from the dashboard.
+  await at('Dashboard');
+  await reveal();
+  await says('+ 99.609375');
+  await s.picture('8b-dashboard-private');
+  await s.fits();
+  // The link leads straight to the choice, without showing the numbers a second time by hand.
+  await click(/Keep it private or convert it/);
+  await page.getByRole('heading', { level: 1, name: 'Withdrawals' }).waitFor();
+  await page.getByRole('button', { name: 'Convert to USDCMock' }).waitFor();
   assert.equal(world.prompts.filter((p: string) => p.startsWith('eth_sign')).length, 1, 'one signature covers the whole visit');
   // The page is reloaded before the network answers. The conversion must still be there to finish.
   const stored = (name: string) => page.evaluate((n: string) => JSON.parse(localStorage.getItem(n) ?? '[]').length, name);
@@ -222,6 +238,7 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await click('Convert to USDCMock');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('blintra.conversions.sent') ?? '[]').length === 1);
   assert.equal(await stored('blintra.conversions'), 0);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('blintra.conversions.sent')!)[0].owner), owner);
   await s.connect();
   world.hush = false;
   await at('Withdrawals');
@@ -232,7 +249,55 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   assert.equal(await plain.read.balanceOf([owner]), usd(1000) - 250_500_000n + net(usd(100)));
   assert.deepEqual([await stored('blintra.conversions'), await stored('blintra.conversions.sent')], [0, 0]);
   await at('Activity');
+  // Every transaction the wallet approved is listed by name, also after reloads and a look at another tab.
+  const listed = () => page.locator('.receipt-log li').evaluateAll((rows: any[]) => rows.map(r => r.innerText.split('\n')[0]));
+  const sent = world.prompts.filter(p => p === 'eth_sendTransaction').length;
+  await page.waitForFunction((n: number) => document.querySelectorAll('.receipt-log li').length === n, sent);
+  const all = await listed();
+  for (const name of ['Get test money', 'Allow USDCMock', 'Make private', 'Deposit', 'Ask to withdraw', 'Finish round', 'Collect', 'Convert to USDCMock', 'Receive USDCMock'])
+    assert.ok(all.includes(name), name + ' in ' + all);
+  await page.getByLabel('Transaction hash').fill('0x' + 'ab'.repeat(32));
+  await click('Check receipt');
+  await page.waitForFunction((n: number) => document.querySelectorAll('.receipt-log li').length === n + 1, sent);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete (document as any).hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForFunction((n: number) => document.querySelectorAll('.receipt-log li').length === n, sent);
+  assert.deepEqual(await listed(), all);
+  await s.connect();
+  await at('Activity');
+  await page.waitForFunction((n: number) => document.querySelectorAll('.receipt-log li').length === n, sent);
+  assert.deepEqual(await listed(), all);
   await s.picture('9-activity');
+  // What is stored cannot be read without the browser's key, and names neither the wallet nor a step.
+  const saved = await page.evaluate(async () => {
+    const db: any = await new Promise(done => { const r = indexedDB.open('blintra-activity'); r.onsuccess = () => done(r.result); });
+    const rows: any[] = await new Promise(done => { const r = db.transaction('steps').objectStore('steps').getAll(); r.onsuccess = () => done(r.result); });
+    db.close();
+    return { count: rows.length, extractable: rows[0].key.extractable, size: rows[0].data.byteLength,
+      text: new TextDecoder().decode(rows[0].data), local: JSON.stringify(localStorage) };
+  });
+  assert.deepEqual([saved.count, saved.extractable, saved.size], [1, false, 131072 + 16]);
+  // Random bytes contain any two letters by chance, so this looks for the real contents.
+  const secrets = await page.locator('.receipt-log a').evaluateAll((links: any[]) => links.map(a => a.title.slice(2, 18)));
+  assert.equal(secrets.length, sent);
+  for (const secret of [...secrets, owner.slice(2, 18), '"hash"', 'confidentialTransferAndCall', 'requestGoal', 'success'])
+    assert.ok(!saved.text.includes(secret), secret + ' is readable in storage');
+  assert.ok(!saved.local.includes(owner.slice(2)));
+  // A cleared list stays empty, and an earlier step comes back by name from its hash.
+  const old = await page.locator('.receipt-log a').last().getAttribute('title');
+  // Clearing works even while the wallet is being checked again, and a late answer cannot undo it.
+  await click('Clear history');
+  await says('Nothing here yet.');
+  await s.connect();
+  await at('Activity');
+  await says('Nothing here yet.');
+  await page.getByLabel('Transaction hash').fill(old);
+  await click('Check receipt');
+  await page.locator('.receipt-log li').getByText('Get test money').waitFor();
   await s.end();
 });
 
@@ -344,6 +409,11 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   await s.fits();
   await at('Withdrawals');
   await reveal();
+  // Cancelling the second half says the conversion is waiting, not that nothing happened.
+  world.allow = 0;
+  await click('Finish conversion');
+  await says('You cancelled in your wallet. Your conversion is still waiting for this step. Finish it in Withdrawals.');
+  world.allow = Infinity;
   await click('Finish conversion');
   await says('Converted.');
   assert.equal(await plain.read.balanceOf([owner]), coins + usd(40), 'paid once and in full');
@@ -369,6 +439,29 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   await at('Withdrawals');
   await reveal();
   assert.equal(await page.getByRole('button', { name: 'Finish conversion' }).count(), 0);
+
+  // Stopping partway through a deposit says where the money is, and trying again picks up at the step that is left.
+  await at('Deposit');
+  await reveal();
+  await page.locator('.deposit-board select').first().selectOption({ index: 1 });
+  const sentSoFar = world.data.length;
+  world.allow = 1;
+  await page.locator('#amount').fill('30');
+  await submit.click();
+  await says('You cancelled in your wallet. Your money did not move.');
+  assert.equal(await plain.read.balanceOf([owner]), coins + usd(40));
+  world.allow = 1;
+  await page.locator('#amount').fill('30');
+  await submit.click();
+  await says(/^You cancelled in your wallet. Your money is already private and safe in your wallet. Enter the same amount to finish/);
+  assert.equal(await plain.read.balanceOf([owner]), coins + usd(10));
+  world.allow = Infinity;
+  await page.locator('#amount').fill('30');
+  await submit.click();
+  await says(/^Deposited\./);
+  assert.equal((await s.held()).flexible, usd(130));
+  // Allow, make private and deposit went out once each. Two more prompts were declined.
+  assert.equal(world.data.length, sentSoFar + 5);
   await s.end();
 });
 
@@ -417,6 +510,115 @@ test('live screens: a lock, a fresh visit and other people’s rounds keep every
   await says('300.00 USDCMock');
   await click('Confirm request');
   await says('Request sent.');
+  await s.fits();
+  assert.equal((await s.held()).flexible, 0n);
+
+  // A round that closes and is never calculated is cancelled. Everything goes back to the goal, and the screen says so.
+  await s.skip(301);
+  await s.vault.write.close({ account: s.helper.account });
+  await s.skip(3601);
+  await s.vault.write.voidRound({ account: s.helper.account });
+  await reveal();
+  await click('Return to savings');
+  await says('The full amount is back in your goal and no fee was taken.');
+  assert.equal((await s.held()).flexible, usd(300));
+  assert.equal(await page.getByRole('button', { name: 'Convert to USDCMock' }).count(), 0);
+
+  // A result that arrives after the list was cleared does not bring the list back.
+  await page.locator('#amount').fill('10');
+  await page.locator('form button[type=submit]').click();
+  world.hush = true;
+  await click('Confirm request');
+  await says('Waiting for the network');
+  await at('Activity');
+  await page.locator('.receipt-log li').first().waitFor();
+  await click('Clear history');
+  await says('Nothing here yet.');
+  await at('Withdrawals');
+  world.hush = false;
+  await s.skip(1);
+  await says('Request sent.');
+  await at('Activity');
+  await says('Nothing here yet.');
+  assert.equal(await page.locator('.receipt-log li').count(), 0);
+  await s.end();
+});
+
+test('live screens: the dashboard shows the newest goal at once and leads to the rest', async () => {
+  const s = await bench();
+  const { page, click, at, reveal } = s;
+  const card = page.locator('.goal-card');
+  await page.goto(HOME + '/app');
+  await s.goal('Laptop');
+  await at('Dashboard');
+  // Without a wallet the dashboard shows no goal at all.
+  await page.getByRole('button', { name: 'My goals' }).waitFor();
+  assert.equal(await card.count(), 0);
+  assert.equal(await page.getByText('Laptop').count(), 0);
+  await s.picture('13-goal-without-wallet');
+  // Declining the wallet takes nothing away.
+  await page.evaluate(() => { (window as any).ask = (window as any).ethereum.request;
+    (window as any).ethereum.request = async () => { throw Object.assign(Error('declined'), { code: 4001 }); }; });
+  await page.locator('header').getByRole('button', { name: 'Connect wallet' }).click();
+  await page.getByRole('checkbox').check();
+  await click('Agree and continue');
+  await click('Browser wallet');
+  await page.getByText('Request declined.').waitFor();
+  await click('Close');
+  await at('Savings');
+  await page.locator('.goal-stats').waitFor();
+  // Connecting afterwards brings the same draft along.
+  await page.evaluate(() => { (window as any).ethereum.request = (window as any).ask; });
+  await page.locator('header').getByRole('button', { name: 'Connect wallet' }).click();
+  await page.getByRole('checkbox').check();
+  await click('Agree and continue');
+  await click('Browser wallet');
+  await page.getByRole('button', { name: 'Connected', exact: true }).waitFor();
+  await at('Dashboard');
+  await card.getByRole('heading', { name: 'Laptop' }).waitFor();
+  await s.connect();
+  await s.goal('Laptop');
+  await at('Dashboard');
+  await card.getByRole('heading', { name: 'Laptop' }).waitFor();
+  assert.equal(await card.getByRole('button').innerText(), 'View savings goal');
+  await s.goal('Rent');
+  await at('Dashboard');
+  await card.getByRole('heading', { name: 'Rent' }).waitFor();
+  assert.equal(await page.getByText('Laptop').count(), 0);
+  // The name shows. Every amount waits for revealed numbers.
+  await card.getByText('Show your numbers to see your progress.').waitFor();
+  assert.doesNotMatch(await card.innerText(), /\d[\d,]*\.\d\d/);
+  await s.picture('14-newest-goal');
+  await card.getByRole('button', { name: 'See all 2 goals' }).click();
+  assert.deepEqual(await page.getByLabel('Selected savings goal').locator('option').allInnerTexts(), ['Laptop', 'Rent']);
+  await page.getByLabel('Selected savings goal').selectOption({ label: 'Laptop' });
+  await at('Dashboard');
+  await card.getByRole('heading', { name: 'Rent' }).waitFor();
+  // Deposit goes to the goal on the card, not to the one last opened in Savings.
+  await page.locator('.actions').getByRole('button', { name: 'Deposit' }).click();
+  assert.equal(await page.locator('.deposit-board select option:checked').innerText(), 'Rent');
+  // A plan the saver hid stays hidden when the numbers are shown.
+  await at('Savings');
+  await click('Hide plan');
+  await at('Dashboard');
+  await reveal();
+  await card.getByRole('heading', { name: 'Savings goal' }).waitFor();
+  assert.equal(await page.getByText('Rent').count(), 0);
+  await at('Savings');
+  await click('Show plan');
+  await at('Dashboard');
+  // Leaving the tab covers the plan. Showing the numbers brings the goal back with them.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete (document as any).hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await card.getByRole('heading', { name: 'Savings goal' }).waitFor();
+  await page.getByRole('button', { name: 'Connected', exact: true }).waitFor();
+  await reveal();
+  await card.getByRole('heading', { name: 'Rent' }).waitFor();
+  await card.getByText('No funds assigned.').waitFor();
   await s.fits();
   await s.end();
 });

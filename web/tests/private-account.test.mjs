@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
-import {balanceSession} from '../src/private-account.ts'
+import {readFileSync} from 'node:fs'
+import {balanceSession,liveReading} from '../src/private-account.ts'
+
+test('numbers stay up for longer than a whole withdrawal round',()=>{
+  const code=readFileSync('../contracts-reference/contracts/BlintraVault.sol','utf8')
+  const [,round,check]=code.match(/return \[uint48\((\d+) minutes\), (\d+) minutes,/)
+  assert.ok(liveReading.lifetime>=2*(Number(round)+Number(check))*60000)
+})
 
 test('hide cancels reads, blocks duplicate prompts and discards late amounts', async()=>{
   const states=[]

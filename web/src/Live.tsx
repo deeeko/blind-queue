@@ -14,7 +14,7 @@ export type Outcome = 'done' | 'nothing' | 'maybe'
 type Step = { text: string; hash?: string; state: 'working' | 'done' | 'stopped'; again?: boolean }
 
 /** Null while no verified vault is recorded, so the app stays a read-only planner. */
-export function useLive(session: ReturnType<typeof useInstalledWallet>, record: (item: Lookup) => void, refresh: () => void) {
+export function useLive(session: ReturnType<typeof useInstalledWallet>, record: (item: Lookup, known?: boolean) => void, refresh: () => void) {
   const [step, show] = useState<Step>()
   const [busy, work] = useState(false)
   const held = useRef<{ account: string; provider: Provider; vault: Promise<Vault> } | undefined>(undefined)
@@ -41,7 +41,7 @@ export function useLive(session: ReturnType<typeof useInstalledWallet>, record: 
     drop()
     const target = deployment
     const vault = import('./vault-client').then(m => m.openVault(choice.provider, account as Address, target,
-      (hash, state) => latest.current.record({ hash, state, checked: Date.now() })))
+      (hash, state, kind, was) => latest.current.record({ hash, state, checked: Date.now(), sent: Date.now(), own: account, kind, was }, state !== 'pending')))
     held.current = { account, provider: choice.provider, vault }
     vault.catch(() => { if (held.current?.vault === vault) held.current = undefined })
     return vault
@@ -131,7 +131,7 @@ export function WithdrawSteps({ live, account, goals }: { live: Live; account: A
         <div className="goal-row"><span>Round {String(r.id)} · {nameOf(goal, goals)}</span><strong>{units(amount)} USDCMock</strong></div>
         <div className="row"><span role="timer">{s.text}</span><Status phase={s.phase} /></div>
         {s.next === 'finish' ? finish : s.next === 'collect' &&
-          <Button primary disabled={live.busy} onClick={() => live.run((v, tell) => v.collect(r.id, tell))}>{r.phase === 'Void' ? 'Return to savings' : 'Collect'}</Button>}
+          <Button primary disabled={live.busy} onClick={() => live.run((v, tell) => v.collect(r.id, r.phase === 'Void', tell))}>{r.phase === 'Void' ? 'Return to savings' : 'Collect'}</Button>}
       </div>
     })}
     {account.owed > 0n && <>

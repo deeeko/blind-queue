@@ -3,7 +3,8 @@ import { Button, Icon, Panel } from './ui'
 import { checkInfrastructure, deployment, explorer, network, receiptRecord, receiptState } from './network'
 import { example as fixture } from './pool'
 import {describeReceipt} from './receipt-summary'
-import {conversionIn, keep, notes, waiting} from './conversions'
+import {conversionIn, keep, waiting} from './conversions'
+import {stepIn} from './own-step'
 import type { Round } from './pool'
 
 const Testnet = lazy(() => import('./Testnet'))
@@ -48,11 +49,13 @@ function explain(receipt:unknown, owner?:string) {
   const said='This started a conversion to USDCMock. '
   if(!owner)return said+'Connect the wallet it pays, then check again to finish it.'
   if(found.pays!==owner.toLowerCase())return said+'It pays another wallet, so it cannot be finished from this one.'
-  return said+(keep(waiting,[...notes(waiting),found.id])?'If it is unfinished, you can finish it in Withdrawals.':
+  return said+(keep(waiting,owner,found.id)?'If it is unfinished, you can finish it in Withdrawals.':
     'This browser does not keep site data. Allow it for this site, then check again to finish it.')
 }
 
-export type Lookup = {hash:string; state:Awaited<ReturnType<typeof receiptState>>|'error'; checked:number}
+export type Lookup = {hash:string; state:Awaited<ReturnType<typeof receiptState>>|'replaced'|'error'; checked:number;
+  /** Set for steps a wallet sent from Blintra: that wallet, the contract function, when, and the hash it replaced. */
+  own?:string; kind?:string; sent?:number; was?:string}
 type LogProps = {record?:(item:Lookup)=>void; owner?:string}
 function Receipt({hash,record,owner}: {hash:string} & LogProps) {
   const [detail,describe]=useState('')
@@ -71,13 +74,16 @@ function Receipt({hash,record,owner}: {hash:string} & LogProps) {
     <Button disabled={state === 'loading'} onClick={async () => {
       set('loading')
       describe('')
-      const result=await receiptRecord(hash,fetch).then(row=>({
-        state:row.state, detail:row.state==='success'?explain(row.receipt,owner):''
-      })).catch(()=>({state:'error' as const,detail:''}))
+      const result=await receiptRecord(hash,fetch).then(async row=>{
+        // An earlier step of the connected wallet joins its list again, with its name and time.
+        const kind=row.transaction && stepIn(await row.transaction().catch(()=>undefined),owner)
+        const step=row.transaction && kind?{own:owner,kind,sent:Number(row.canonical.timestamp)*1000}:{}
+        return {state:row.state,detail:row.state==='success'?explain(row.receipt,owner):'',step}
+      }).catch(()=>({state:'error' as const,detail:'',step:{}}))
       if (lifetime.signal.aborted || document.hidden) return
       set(result.state)
       describe(result.detail)
-      record?.({hash,state:result.state,checked:Date.now()})
+      record?.({hash,state:result.state,checked:Date.now(),...result.step})
     }}>{state==='loading'?'Checking...':state ? 'Check again' : 'Check receipt'}</Button>
     {state && <p className="receipt-result" role="status">{messages[state]} {detail}</p>}
   </>
@@ -195,8 +201,7 @@ export function Evidence({record,owner}:LogProps) {
             receipt to resume the conversion and rejected a second payout.
           </p>
           <p>
-            This example shows no activity from your wallet. Live deposits,
-            private balance checks and payouts still need testnet verification.
+            This example shows no activity from your wallet. On BSC Testnet, one wallet has completed a deposit, a round and a collection. Converting back is not proven there yet. Not audited.
           </p>
         </details>
       </Panel>

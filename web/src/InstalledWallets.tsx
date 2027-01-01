@@ -198,7 +198,7 @@ export function InstalledWallets({ session }: { session: ReturnType<typeof useIn
     </div>
     {ready ? <>
       <p>{choice?.name} · {status.account}</p>
-      <p>{status.gas} tBNB · BSC Testnet</p>
+      <p>{status.gas.replace(/(\.\d{6})\d+$/,'$1')} tBNB · BSC Testnet</p>
       <FundingBalance read={status.publicBalance} inspect={status.funding} />
       <Button onClick={clear}>Disconnect from this page</Button>
       <p>Disconnecting clears this page’s session. Revoke site access in your wallet.</p>

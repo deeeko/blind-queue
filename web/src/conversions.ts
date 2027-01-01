@@ -5,16 +5,25 @@ type Hex = `0x${string}`
 // Conversion numbers, and conversions whose number is not known yet because the network had not answered.
 export const waiting = 'blintra.conversions', sentOff = 'blintra.conversions.sent'
 const word = (v: unknown): v is Hex => typeof v === 'string' && /^0x[\da-f]{64}$/i.test(v)
-export function notes(list: string): Hex[] {
+type Note = { id: Hex; owner?: string }
+function saved(list: string): Note[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(list) ?? '[]')
-    return Array.isArray(saved) ? saved.filter(word).slice(-20) : []
+    const rows = JSON.parse(localStorage.getItem(list) ?? '[]')
+    // Entries from before wallets were recorded are a bare number. Every wallet may still finish those.
+    return Array.isArray(rows) ? rows.map(row => typeof row === 'string' ? { id: row } : row)
+      .filter(row => row && word(row.id) && (row.owner === undefined || typeof row.owner === 'string')) : []
   } catch { return [] }
 }
-/** False when this browser refuses to keep it, for example in a private window. */
-export function keep(list: string, ids: Hex[]) {
-  try { localStorage.setItem(list, JSON.stringify([...new Set(ids)].slice(-20))); return true } catch { return false }
+function save(list: string, rows: Note[]) {
+  try { localStorage.setItem(list, JSON.stringify(rows.slice(-100))); return true } catch { return false }
 }
+/** Only this wallet's own entries, so the network is never asked about two wallets together. */
+export const notes = (list: string, owner: string) =>
+  saved(list).filter(row => row.owner === undefined || row.owner === owner.toLowerCase()).slice(-20).map(row => row.id)
+/** False when this browser refuses to keep it, for example in a private window. */
+export const keep = (list: string, owner: string, id: Hex) =>
+  save(list, [...saved(list).filter(row => row.id !== id), { id, owner: owner.toLowerCase() }])
+export const drop = (list: string, id: Hex) => save(list, saved(list).filter(row => row.id !== id))
 
 const started = toEventSelector('UnwrapRequested(address,bytes32,bytes32)')
 /** The conversion that a finalized receipt started: its number and the wallet it pays. */

@@ -28,6 +28,17 @@ export default defineConfig(({ mode }) => ({
     'import.meta.env.VITE_WALLETCONNECT_PROJECT_ID': JSON.stringify(''),
   },
   envDir: false,
+  // Encryption runs in a module worker that loads its engine only when needed.
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/\/node_modules\/(viem|ox|abitype|@noble)\//.test(id)) return 'worker-chain'
+        },
+      },
+    },
+  },
   build: {
     rollupOptions: {
       output: {

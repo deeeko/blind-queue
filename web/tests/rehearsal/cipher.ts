@@ -3,7 +3,7 @@ import type { Address } from '../../src/network'
 
 // Never part of the published site. The test page answers with the local simulator's encryption.
 const ask = (name: string, ...args: string[]): Promise<any> => (window as any).rehearse(name, args)
-export function openCipher(owner: Address, _scope: readonly Address[], _client: unknown, signer: any): Cipher {
+export function openCipher(owner: Address, _scope: readonly Address[], signer: any): Cipher {
   let signed = false
   return {
     encrypt: (contract, amount) => ask('encrypt', contract, owner, String(amount)),
@@ -19,5 +19,6 @@ export function openCipher(owner: Address, _scope: readonly Address[], _client: 
       const { value, proof } = await ask('publish', handle)
       return { value: BigInt(value), proof }
     },
+    close() {},
   }
 }

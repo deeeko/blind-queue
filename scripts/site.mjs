@@ -19,6 +19,9 @@ export function checkPolicy(config) {
   assert.equal(headers.get('referrer-policy'), 'no-referrer')
   assert.equal(headers.get('x-frame-options'), 'DENY')
   assert.equal(headers.get('x-content-type-options'), 'nosniff')
+  // Together these let encryption use several processor cores. Without them it takes about four times as long.
+  assert.equal(headers.get('cross-origin-opener-policy'), 'same-origin')
+  assert.equal(headers.get('cross-origin-embedder-policy'), 'credentialless')
   const csp = headers.get('content-security-policy').split(';').map(s => s.trim())
   for (const directive of ["frame-src 'none'", "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "object-src 'none'",
     "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
@@ -35,7 +38,7 @@ export function checkFiles(names) {
   for (const file of [...pages, 'dashboard.html']) assert.ok(files.has(file), 'Missing ' + file)
   for (const name of names) {
     assert.ok(pages.includes(name) || name === 'dashboard.html' ||
-      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:react-runtime|SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1|vault-client|cipher|wasmBaseUrl|(?:kms_lib|tfhe)(?:_bg\.wasm\.base64)?)-[\w-]+\.js|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
+      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:react-runtime|SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1|vault-client|cipher|cipher-worker|worker-chain|wasmBaseUrl|(?:kms_lib|tfhe)(?:_bg\.wasm\.base64)?)-[\w-]+\.js|tfhe_bg-[\w-]+\.wasm|tfhe-worker-[\w-]+\.mjs|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
     'Unexpected public file')
   }
 }

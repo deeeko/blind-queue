@@ -250,7 +250,7 @@ export function AmountField({
         </>
       )}
       <p className="exposure-note">
-        {preview ? 'No tokens will move.' : live ? (deposit ? 'Your wallet, the time and the fee are public. The part you make private shows its amount once.' : 'Your wallet, the time and the fee are public. The amount you ask for is encrypted.') : 'On a public network, a direct transaction shows the wallet and block time. This sample sends nothing to the network.'}
+        {preview ? 'No tokens will move.' : live ? (deposit ? 'Your wallet, the time and the fee are public. Any part made private in this step shows its amount, so others can work out this deposit.' : 'Your wallet, the time and the fee are public. The amount you ask for is encrypted.') : 'On a public network, a direct transaction shows the wallet and block time. This sample sends nothing to the network.'}
       </p>
       <Button
         primary

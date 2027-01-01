@@ -5,7 +5,7 @@ import { network, type Address, type Target } from './network'
 import { depositLimit, goalDeposit } from './goal-deposit'
 import { positions } from './goal-positions'
 import type { Cipher, Pair } from './cipher'
-import { keep, notes, sentOff, waiting } from './conversions'
+import { drop, keep, notes, sentOff, waiting } from './conversions'
 import type { Provider } from './wallet-read'
 
 const vaultAbi = parseAbi([
@@ -51,6 +51,9 @@ export type Tell = (text: string, hash?: Hex) => void
 export type Vault = ReturnType<typeof openVault>
 
 const cancelled = 'You cancelled in your wallet.'
+const unsent = ' Nothing was sent.'
+/** Stopping partway: "nothing was sent" is only true of the first step, so later steps say where the money is. */
+const partway = (stop: Stop, where: string) => new Stop(stop.message.replace(unsent, '') + ' ' + where, stop.again, stop.maybe)
 const unsure = 'We can’t tell yet whether this went through. Check your wallet’s activity before you try again.'
 const lostConversion = 'We can’t tell yet whether the conversion started. If your wallet’s activity shows it, check its transaction hash in Activity to finish it.'
 const refusals: Record<string, string> = {
@@ -60,6 +63,7 @@ const refusals: Record<string, string> = {
   NothingToDo: 'There is nothing left to do here. Show your numbers again.', InvalidTerm: 'This goal already has a lock.',
   InvalidGoal: 'This goal changed. Show your numbers again.', TermUnavailable: 'This lock has not ended yet.',
 }
+const kept = 'Collected. The money is now in your private wallet balance and its amount is still hidden. Keep it private, or convert it below to spend it.'
 const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
 /** Zama's service learns about a new amount a few seconds after the chain does. A refusal by the saver is never repeated. */
 async function patient<T>(job: () => Promise<T>) {
@@ -77,7 +81,7 @@ const code = (error: unknown) => {
 }
 
 /** One wallet, one verified vault. Values and the reading key stay in memory and go when it is closed. */
-export function openVault(provider: Provider, owner: Address, target: Target, seen: (hash: Hex, state: 'pending' | 'success' | 'failed') => void) {
+export function openVault(provider: Provider, owner: Address, target: Target, report: (hash: Hex, state: 'pending' | 'success' | 'failed' | 'replaced', kind?: string, was?: Hex) => void) {
   const vault = target.queue, token = network.token, plain = network.plain
   const client = createPublicClient({ chain: bscTestnet, pollingInterval: 1500,
     transport: http(network.rpc, { batch: { batchSize: 40 }, timeout: 15000,
@@ -85,6 +89,8 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
   const signer = createWalletClient({ account: owner, chain: bscTestnet, transport: custom(provider, { retryCount: 0 }) })
   const known = new Map<Hex, bigint>()
   const past = new Set<bigint>()
+  const kinds = new Map<string, string>()
+  const seen = (hash: Hex, state: 'pending' | 'success' | 'failed' | 'replaced', was?: Hex) => report(hash, state, kinds.get((was ?? hash).toLowerCase()), was)
   let closed = false
   let trusted: Promise<void> | undefined
   let engine: Promise<Cipher> | undefined
@@ -103,7 +109,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
     }).catch(error => { trusted = undefined; throw error })
   }
   function cipher() {
-    return engine ??= import('./cipher').then(m => m.openCipher(owner, [vault, token], client, signer))
+    return engine ??= import('./cipher').then(m => m.openCipher(owner, [vault, token], signer))
       .catch(error => { engine = undefined; throw error })
   }
   async function reveal(pairs: Pair[], now: number) {
@@ -130,8 +136,9 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
   /** Reads a conversion's number from its receipt and stores it, so a reload or a slow network cannot lose it. */
   function file(hash: Hex, receipt: TransactionReceipt) {
     const [event] = parseEventLogs({ abi: tokenAbi, eventName: 'UnwrapRequested', logs: receipt.logs.filter(l => l.address.toLowerCase() === token.toLowerCase()) })
-    if (event) keep(waiting, [...notes(waiting), event.args.id])
-    keep(sentOff, notes(sentOff).filter(other => other !== hash))
+    // The conversion belongs to the wallet it pays, whoever is connected when its receipt is read.
+    if (event) keep(waiting, event.args.receiver, event.args.id)
+    drop(sentOff, hash)
     return event?.args.id
   }
   async function snapshot(signal: AbortSignal): Promise<Account> {
@@ -140,7 +147,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
     let page
     do { page = await next(); rows.push(...page.rows) } while (page.more)
     const { blockNumber } = page
-    await Promise.all(notes(sentOff).map(async hash => {
+    await Promise.all(notes(sentOff, owner).map(async hash => {
       const receipt = await client.getTransactionReceipt({ hash }).catch(() => undefined)
       if (receipt) file(hash, receipt)
     }))
@@ -154,7 +161,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
       client.readContract({ ...at, functionName: 'currentRound' }),
     ])
     const [now, ids, unfinished] = await Promise.all([round(current, blockNumber), joined(blockNumber),
-      Promise.all(notes(waiting).map(async id => [id, (await client.readContract({ address: token, abi: tokenAbi,
+      Promise.all(notes(waiting, owner).map(async id => [id, (await client.readContract({ address: token, abi: tokenAbi,
         functionName: 'unwrapRequester', args: [id], blockNumber })).toLowerCase()] as const))])
     const asks = await Promise.all(ids.map(async id => {
       const args = [id, owner] as const
@@ -191,7 +198,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
     const revert = error instanceof BaseError && error.walk(e => e instanceof ContractFunctionRevertedError)
     const name = revert instanceof ContractFunctionRevertedError ? revert.data?.errorName : undefined
     if (name && refusals[name]) return refusals[name]
-    if (error instanceof BaseError && error.walk(e => e instanceof InsufficientFundsError)) return 'You need more tBNB for the network fee.'
+    if (error instanceof BaseError && error.walk(e => e instanceof InsufficientFundsError)) return 'You need more tBNB for the network fee. The BNB Chain testnet faucet gives it for free. Nothing was sent.'
   }
   type Call = { address: Address; abi: any; functionName: string; args?: readonly unknown[] }
   /** Asks the wallet for one transaction. Everything that can be checked is checked before the prompt opens. */
@@ -213,25 +220,29 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
     try {
       const hash = await signer.sendTransaction({ to: call.address, data: encodeFunctionData(call as any), gas: gas * 6n / 5n })
       if (!/^0x[\da-f]{64}$/i.test(hash)) throw Error('Bad hash')
+      kinds.set(hash.toLowerCase(), call.functionName)
       seen(hash, 'pending')
       return hash
     } catch (error) {
-      if (code(error) === 4001) throw new Stop(cancelled + ' Nothing was sent.')
+      if (code(error) === 4001) throw new Stop(cancelled + unsent)
       throw new Stop(unsure, false, true)
     }
   }
   /** `moved` hears about the same transaction sent again with a higher fee. Without it, a new hash counts as unknown. */
   async function settled(hash: Hex, moved?: (hash: Hex) => void) {
     let receipt
-    let same = false
+    let same = false, faster = false
     try {
       receipt = await client.waitForTransactionReceipt({ hash, timeout: 90000, onReplaced: ({ reason, transaction }) => {
-        if (reason === 'repriced' && moved) { same = true; moved(transaction.hash) }
+        faster = reason === 'repriced'
+        if (faster && moved) { same = true; moved(transaction.hash) }
       } })
     } catch { throw new Stop(unsure, false, true) }
     // A sped-up or cancelled transaction comes back under another hash.
-    if (!same && receipt.transactionHash.toLowerCase() !== hash.toLowerCase()) throw new Stop(unsure, false, true)
-    seen(hash, receipt.status === 'success' ? 'success' : 'failed')
+    const mined = receipt.transactionHash.toLowerCase() === hash.toLowerCase()
+    if (mined || faster) seen(receipt.transactionHash, receipt.status === 'success' ? 'success' : 'failed', mined ? undefined : hash)
+    else seen(hash, 'replaced')
+    if (!same && !mined) throw new Stop(unsure, false, true)
     if (receipt.status !== 'success') throw new Stop('The network rejected this step. Your savings did not change. The fee was spent.')
     return receipt
   }
@@ -246,11 +257,11 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
       throw new Stop('Encryption is not available right now. Nothing was sent.')
     }
   }
-  const locking = 'Encrypting the amount on this device. The first time takes longer.'
+  const locking = 'Encrypting the amount on this device. This can take a minute, or longer on a phone. Keep this tab open.'
 
   return {
     owner,
-    close() { closed = true; known.clear() },
+    close() { closed = true; known.clear(); void engine?.then(e => e.close(), () => {}) },
     read,
     async mint(tell: Tell) {
       await act({ address: plain, abi: plainAbi, functionName: 'mint', args: [owner, 1_000_000_000n] }, tell, 'Getting 1,000 USDCMock.')
@@ -270,8 +281,10 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
         const allowed = await client.readContract({ address: plain, abi: plainAbi, functionName: 'allowance', args: [owner, token] })
         if (allowed < missing) await act({ address: plain, abi: plainAbi, functionName: 'approve', args: [token, missing] }, tell, 'Step 1 of 3: allow this amount only.')
         await act({ address: token, abi: tokenAbi, functionName: 'wrap', args: [owner, missing] }, tell, 'Step 2 of 3: make it private.')
+          .catch(error => { throw error instanceof Stop && !error.maybe ? partway(error, 'Your money did not move.') : error })
       }
       const last = missing ? 'Step 3 of 3: deposit.' : 'Deposit.'
+      const halfway = 'Your money is already private and safe in your wallet. Enter the same amount to finish, or convert it back in Withdrawals.'
       const context = { chain: network.id, owner, token, vault, goal } as const
       let refused: Stop | undefined
       let returned = false
@@ -325,9 +338,9 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
         const outcome = await controller.confirm()
         if (outcome === 'credited') { deposit = undefined; return 'Deposited. Your private savings went up by exactly this amount.' }
         const reason = refused as Stop | undefined
-        if (reason && reason.message !== unsure) { deposit = undefined; controller.dispose(); throw reason }
+        if (reason && reason.message !== unsure) { deposit = undefined; controller.dispose(); throw missing ? partway(reason, halfway) : reason }
         if (returned) { deposit = undefined; throw new Stop('The vault returned this deposit to your private wallet balance. Nothing was lost.') }
-        if (outcome === 'blocked') { deposit = undefined; throw new Stop('Your wallet or the vault changed before the last step. Nothing more was sent.') }
+        if (outcome === 'blocked') { deposit = undefined; throw new Stop('Your wallet or the vault changed before the last step. Nothing more was sent.' + (missing ? ' ' + halfway : '')) }
         throw new Stop(sent ? 'Your deposit was sent, but it is not confirmed yet. Check again before you send another.' : unsure, sent, true)
       }
       deposit = { check }
@@ -347,13 +360,13 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
       await act({ address: vault, abi: vaultAbi, functionName: 'finishRound' }, tell, 'Finishing the round.')
       return 'Round finished. Payouts open after a one-minute check.'
     },
-    async collect(id: bigint, tell: Tell) {
-      await act({ address: vault, abi: vaultAbi, functionName: 'collect', args: [id] }, tell, 'Collecting.')
-      return 'Done. Check your private wallet balance below.'
+    async collect(id: bigint, cancelled: boolean, tell: Tell) {
+      await act({ address: vault, abi: vaultAbi, functionName: 'collect', args: [id] }, tell, cancelled ? 'Returning the money to your goal.' : 'Collecting.')
+      return cancelled ? 'This round was cancelled. The full amount is back in your goal and no fee was taken.' : kept
     },
     async collectOwed(tell: Tell) {
       await act({ address: vault, abi: vaultAbi, functionName: 'withdraw' }, tell, 'Collecting.')
-      return 'Done. Check your private wallet balance below.'
+      return kept
     },
     async lock(position: Position, days: number, tell: Tell) {
       await act({ address: vault, abi: vaultAbi, functionName: 'lockGoal', args: [position.id, position.handle, days] }, tell, 'Starting the lock.')
@@ -369,9 +382,9 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
       const first = 'Step 1 of 2: ask to convert.'
       let hash = await send({ address: token, abi: tokenAbi, functionName: 'unwrap', args: [owner, owner, handle, proof] }, tell, first)
         .catch(error => { throw error instanceof Stop && error.maybe ? new Stop(lostConversion, false, true) : error })
-      keep(sentOff, [...notes(sentOff), hash])
+      keep(sentOff, owner, hash)
       tell(first + ' Waiting for the network…', hash)
-      const receipt = await settled(hash, next => { keep(sentOff, notes(sentOff).map(other => other === hash ? next : other)); hash = next })
+      const receipt = await settled(hash, next => { keep(sentOff, owner, next); drop(sentOff, hash); hash = next })
       const id = file(hash, receipt)
       if (!id) throw new Stop('The conversion started but its number is missing. Keep the transaction hash.')
       return this.complete(id, tell)
@@ -383,7 +396,8 @@ export function openVault(provider: Provider, owner: Address, target: Target, se
         throw new Stop('The conversion is waiting for its public result. Finish it from the withdrawals page.')
       }
       await act({ address: token, abi: tokenAbi, functionName: 'finalizeUnwrap', args: [id, result.value, result.proof] }, tell, 'Step 2 of 2: receive USDCMock.')
-      keep(waiting, notes(waiting).filter(other => other !== id))
+        .catch(error => { throw error instanceof Stop && !error.maybe ? partway(error, 'Your conversion is still waiting for this step. Finish it in Withdrawals.') : error })
+      drop(waiting, id)
       return 'Converted. The USDCMock is in your wallet and its amount is public.'
     },
   }
