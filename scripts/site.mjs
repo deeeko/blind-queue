@@ -12,9 +12,9 @@ export function checkPolicy(config) {
     '/request', '/round/1', '/withdraw', '/activity', '/dashboard']
   assert.deepEqual(config.rewrites.map(r => r.source).sort(), routes.sort())
   for (const rule of config.rewrites) assert.equal(rule.destination, '/dashboard.html')
-  // The first address is retired. Every visit goes to the same page here, so only one Blintra can be opened.
-  assert.deepEqual(config.redirects, [{ source: '/:path*', has: [{ type: 'host', value: 'blind-queue.vercel.app' }],
-    destination: 'https://blintra.vercel.app/:path*', permanent: true }])
+  // The first address is retired. Every visit goes to the same page here, so only one Blintra can be opened. '/:path*' would miss the front page.
+  assert.deepEqual(config.redirects, [{ source: '/(.*)', has: [{ type: 'host', value: 'blind-queue.vercel.app' }],
+    destination: 'https://blintra.vercel.app/$1', permanent: true }])
   assert.equal(config.headers.length, 1)
   assert.equal(config.headers[0].source, '/(.*)')
   const headers = new Map(config.headers[0].headers.map(({key, value}) => [key.toLowerCase(), value]))

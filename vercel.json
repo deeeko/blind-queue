@@ -6,9 +6,9 @@
   "trailingSlash": false,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "blind-queue.vercel.app" }],
-      "destination": "https://blintra.vercel.app/:path*",
+      "destination": "https://blintra.vercel.app/$1",
       "permanent": true
     }
   ],
