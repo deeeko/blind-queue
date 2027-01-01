@@ -41,4 +41,4 @@ Blintra has both: separate goals, and locks that nobody can open early.
 
 ## What we still have to find out
 
-Whether people find Blintra clear enough to use. Three people outside the team trying it without help is the [next step](roadmap.md#next-on-the-testnet), and we will publish what confused them.
+Whether people find Blintra clear enough to use. Three people who did not build it, trying it without help, is the [next step](roadmap.md#next-on-the-testnet), and we will publish what confused them.

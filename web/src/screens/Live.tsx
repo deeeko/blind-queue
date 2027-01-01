@@ -150,8 +150,8 @@ function stage(round: VaultRound, now: number): { phase: Phase; text: string; he
 /** What a deposit shows to everyone. Only money that has to be made private first has a public amount. */
 export function PublicPart({ account, amount, exact, busy, choose }: { account: Account; amount: bigint; exact: boolean; busy: boolean; choose: (exact: boolean) => void }) {
   const needed = amount - account.wallet
-  if (needed <= 0n) return <p role="status">This deposit uses money that is already private, so it shows no amount. {needed < 0n ? 'Others only know that it is at most what you made private before.' :
-    'It uses all of it, so if you made exactly this much private before, others can work it out.'}</p>
+  if (needed <= 0n) return <p role="status">This deposit uses money that is already private, so it shows no amount. Others only know that it is at most what you made private before, minus what you converted back.{needed === 0n &&
+    ' It uses all of it, and that is the easiest guess.'}</p>
   // Using up the private money tells a watcher that everything made private so far is now saved.
   const spent = account.wallet > 0n && 'This uses all your private money, so others can work out more about your total savings.'
   const shown = roundUp(needed, account.plain) ?? needed
@@ -168,6 +168,31 @@ export function PublicPart({ account, amount, exact, busy, choose }: { account: 
     <label><input type="radio" name="seen" checked={exact} onChange={() => choose(true)} />
       <span><strong>{units(needed)} USDCMock, {spent ? 'only the missing part' : 'the exact amount'}</strong><small>{spent || 'They can work out this deposit.'}</small></span></label>
   </fieldset>
+}
+
+/** Public money becomes private before anything is saved. It starts with the whole balance, because everybody can read that number already. */
+export function MakePrivate({ live, held, typed, type, back, send }: { live: Live; held: bigint; typed?: string; type: (typed?: string) => void; back: () => void; send: (amount: bigint) => void }) {
+  const [raw, write] = useState(typed ?? units(held))
+  const amount = parseAmount(raw)
+  const fits = amount !== null && amount <= held
+  return <form noValidate id="make-private" onSubmit={e => { e.preventDefault(); if (fits && !live.busy) send(amount) }}>
+    <p>This is not a deposit. The money stays in your wallet. <a href="/privacy.html#private-money" target="_blank" rel="noreferrer">What private means</a></p>
+    <label htmlFor="private-amount">USDCMock to make private</label>
+    <div className="field">
+      <input id="private-amount" inputMode="decimal" autoComplete="off" placeholder="0.00" value={raw} aria-invalid={!!raw && !fits}
+        aria-describedby="private-hint" onChange={e => { write(e.target.value); type(e.target.value) }} />
+      <button type="button" onClick={() => { write(units(held)); type() }}>Use all</button>
+    </div>
+    <p role="status" id="private-hint">{amount === null ? 'Enter an amount above zero with up to six decimal places.' :
+      !fits ? 'You have ' + units(held) + ' public.' :
+      amount === held ? 'Everyone will see that you made ' + units(amount) + ' private. They can already see that balance. They won’t see how much of it you save.' :
+      'Everyone will see ' + units(amount) + ', and that you save at most that much of it. Choose clearly more than you plan to save, or this number shows your plan. The other ' + units(held - amount) + ' stays public. All of it hides more.'}</p>
+    <p>You confirm twice. If your wallet asks for a signature first, it is free and moves nothing. Converting back later shows an amount again.</p>
+    <div className="withdraw-actions">
+      <Button onClick={back}>Back</Button>
+      <Button primary type="submit" disabled={live.busy || !fits}>Make this amount private</Button>
+    </div>
+  </form>
 }
 
 function ConvertPart({ live, held, close }: { live: Live; held: bigint; close: () => void }) {
@@ -189,7 +214,7 @@ function ConvertPart({ live, held, close }: { live: Live; held: bigint; close: (
     <div className="plan-links" role="group" aria-label="Round amounts">
       {roundParts(held).map(n => <button type="button" key={String(n)} aria-pressed={amount === n} onClick={() => write(units(n))}>{units(n)}</button>)}
     </div>
-    <p role="status" id="convert-hint">{!raw ? 'Everyone will see the amount you convert. A round part gives less away than everything at once.' :
+    <p role="status" id="convert-hint">{!raw ? 'Everyone will see the amount you convert, and can add up all of them. A round part gives less away than everything at once.' :
       amount === null ? 'Enter an amount above zero with up to six decimal places.' :
       !fits ? 'You have ' + units(held) + '.' :
       nearlyAll(amount, held) ? 'Everyone will see ' + units(amount) + ', which is ' + (amount === held ? '' : 'nearly ') + 'all your private money. Others can compare it with your earlier public amounts and work out what you saved.' :
@@ -238,7 +263,7 @@ export function WithdrawSteps({ live, account, goals, released }: { live: Live; 
     </div>)}
     {account.wallet > 0n && <>
       <div className="goal-row"><span>Private wallet balance</span><strong>{units(account.wallet)} cUSDCMock</strong></div>
-      <p>Keep it private, deposit it again, or convert it. Converting makes the amount public.</p>
+      <p>Keep it private, deposit it again, or convert it. Converting makes the amount public. <a className="why" href="/privacy.html#private-money" target="_blank" rel="noreferrer">What private means</a></p>
       <Button disabled={live.busy} aria-expanded={converting} onClick={() => convert(!converting)}>Convert to USDCMock</Button>
       {converting && <ConvertPart live={live} held={account.wallet} close={() => convert(false)} />}
     </>}

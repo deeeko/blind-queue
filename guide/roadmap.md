@@ -11,11 +11,12 @@
 | 31 December | The council design was retired for a vault nobody has to approve. Live on BSC Testnet, first complete journey: deposit, withdrawal and conversion back |
 | 1 January 2027 | Smooth encryption, public amounts that hide the real one for small and large wallets, an encrypted activity list, and a planner that uses real savings |
 | 1 January | We [attacked our own vault and app](self-check.md), fixed what the app and our texts got wrong, locked saved plans with the saver's wallet, and prepared a [package for an outside auditor](for-auditors.md) |
+| 1 January | **Make it private.** Money can be made private when it arrives, so later deposits that fit inside it show no amount and take one confirmation instead of three. [How much this helps](the-maths.md#the-public-amount). Before release we attacked it, and [closed a way to send the same step twice](self-check.md#the-new-step-make-it-private) |
 
 ## Next, on the testnet
 
-1. Start and release a lock on the public testnet. So far locks are only tested locally.
-2. Three people outside the team complete the journey without help, and we publish what confused them. So far every deposit is our own. We count wallets from public steps with [`usage.mjs`](../scripts/usage.mjs), compare them with the vault's own counter, and publish totals, never addresses.
+1. Start and release a lock on the public testnet, and make money private there before a deposit. So far both are only tested locally.
+2. Three people who did not build it complete the journey without help, and we publish what confused them. So far every deposit is our own. We count wallets from public steps with [`usage.mjs`](../scripts/usage.mjs), compare them with the vault's own counter, and publish totals, never addresses.
 3. Measure speed on phones, and try wallet apps on them. Saving and restoring goal names already survives a wallet app that covers the page. The other steps still have to be tried.
 4. A round with several independent savers.
 5. Ask Zama to put the vault on its list of admitted contracts. The list is switched off today. Switching it on would stop withdrawals until the vault and the token are on it.
@@ -49,7 +50,7 @@ The live vault cannot be changed. None of these lets anybody take money while th
 - **Save together.** A family or a savings group shares a goal. Each person sees their own part, and the group sees only whether the target is reached.
 - **Prove one thing.** Show a landlord that your deposit fund holds at least one month's rent, without showing the amount.
 - **Hide the way in.** Collect many people's conversions into one, so a single public amount no longer points to one person.
-- **Make money private when it arrives, not when you save.** One button for the whole balance, then deposits in parts over weeks without any public amount. That helps regular and larger savers most. Zcash's [draft wallet rules](https://zips.z.cash/zip-0315) recommend the same order.
+- **A nudge when new money arrives.** Making it private works today, but the saver has to think of it. The app could say "500 arrived and is public", without doing anything by itself.
 - **Fees without a link.** Let a service pay the network fee, so a saver does not need tBNB first. It must not become a new place that sees everything.
 - **Gentle reminders.** "Your round is ready", without the message revealing that you save or how much.
 - **Yield, only if it stays private.** We will add it only if amounts, positions and redemptions stay encrypted all the way, and a loss is shared fairly. The equal share already exists for the day such a pool runs short.

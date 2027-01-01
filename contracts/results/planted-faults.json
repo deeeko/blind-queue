@@ -310,6 +310,256 @@
     "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Balance unavailable. Try again.').first() to be visible"
   },
   {
+    "id": "more-than-agreed",
+    "area": "App",
+    "what": "Making a part private takes the whole public balance",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "signature-too-late",
+    "area": "App",
+    "what": "Money is made private before the saver has given permission to read it",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Private money can only be read with this free signature, so it comes first. Nothing was sent.').first() to be visible"
+  },
+  {
+    "id": "unchecked-rise",
+    "area": "App",
+    "what": "The app says the money is private without checking that both balances changed by the amount",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('The step went through, but your balances did not change by exactly this amount. Show your numbers before you repeat it.').first() to be visible"
+  },
+  {
+    "id": "hasty-repeat",
+    "area": "App",
+    "what": "Money can be made private again while the first try is still waiting on the network",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet still has an earlier step waiting on the network. Let it finish, or speed it up in your wallet. Nothing was sent.').first() to be visible"
+  },
+  {
+    "id": "part-by-default",
+    "area": "App",
+    "what": "The form starts with a part, so the next public amount shows when that part is used up",
+    "file": "web/src/screens/Live.tsx",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "telling-claim",
+    "area": "App",
+    "what": "More test money is offered only when the private money is used up, so taking it tells everyone",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.click: Timeout 15000ms exceeded. - waiting for getByRole('button', { name: 'Get 1,000 more test USDCMock', exact: true }).first()"
+  },
+  {
+    "id": "half-a-check",
+    "area": "App",
+    "what": "Only the private balance is compared before the app says the money is private",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('The step went through, but your balances did not change by exactly this amount. Show your numbers before you repeat it.').first() to be visible"
+  },
+  {
+    "id": "not-for-good",
+    "area": "App",
+    "what": "The app says the money is private although the network took the step back",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('The network has not confirmed this step for good yet. Show your numbers in a minute before you repeat it.').first() to be visible"
+  },
+  {
+    "id": "hollow-step",
+    "area": "App",
+    "what": "A wallet that reports success without moving anything is believed",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet finished this step, but your money did not move. The amount you allowed is public. Show your numbers before you repeat it.').first() to be v"
+  },
+  {
+    "id": "false-cancel",
+    "area": "App",
+    "what": "A step the wallet carried out in another way is called cancelled",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText(/^We can’t tell yet whether this went through/).first() to be visible"
+  },
+  {
+    "id": "fee-for-half",
+    "area": "App",
+    "what": "The app starts without enough fee money for both steps",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText(/^You need more tBNB for the network fee\\..*Nothing was sent\\.$/).first() to be visible"
+  },
+  {
+    "id": "forgotten-part",
+    "area": "App",
+    "what": "A typed part turns into the whole balance after a look at another tab",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "late-answer",
+    "area": "App",
+    "what": "A step of an earlier connection closes the form of the new one",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.inputValue: Timeout 15000ms exceeded. - waiting for getByLabel('USDCMock to make private')"
+  },
+  {
+    "id": "speck-counts",
+    "area": "App",
+    "what": "One millionth sent by a stranger makes “Use all” show how much is saved",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Available 865.000000 USDCMock').first() to be visible"
+  },
+  {
+    "id": "sped-up-deposit",
+    "area": "App",
+    "what": "A deposit sent again with a higher fee is never recognised, so the saver may send it twice",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Deposited. Your private savings went up by exactly this amount.').first() to be visible"
+  },
+  {
+    "id": "same-deposit-twice",
+    "area": "App",
+    "what": "A deposit can be sent again while the first one still waits on the network",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet still has an earlier step waiting on the network. Let it finish, or speed it up in your wallet. Nothing was sent.').first() to be visible"
+  },
+  {
+    "id": "endless-check",
+    "area": "App",
+    "what": "After a wallet replaced a deposit, the app keeps asking about the old transaction for ever",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('The network does not know this transaction. Your wallet may have replaced it or not passed it on. Show your numbers to see whether the deposit arrived b"
+  },
+  {
+    "id": "double-request",
+    "area": "App",
+    "what": "A withdrawal can be asked for twice while the first request still waits on the network",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: get test money, deposit, withdraw through a round and convert it back",
+    "where": "first journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet still has an earlier step waiting on the network. Let it finish, or speed it up in your wallet. Nothing was sent.').first() to be visible"
+  },
+  {
+    "id": "double-conversion",
+    "area": "App",
+    "what": "A conversion can be sent twice while an earlier step still waits, so two amounts become public",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet still has an earlier step waiting on the network. Let it finish, or speed it up in your wallet. Nothing was sent.').first() to be visible"
+  },
+  {
+    "id": "arrived-unseen",
+    "area": "App",
+    "what": "A deposit can be sent again after the first one arrived without the app noticing",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your earlier deposit was not checked to the end. Show your numbers to see whether it arrived, then enter this one again. Nothing was sent.').first() to "
+  },
+  {
+    "id": "late-check",
+    "area": "App",
+    "what": "A deposit checked after the network forgot the old balances is asked about for ever",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "old-block",
+    "area": "App",
+    "what": "After the network took a block back, the app keeps comparing with it and never confirms the deposit",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
+    "where": "sixth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your earlier deposit arrived, and your private savings went up by exactly its amount. What you entered after it was not sent.').first() to be visible"
+  },
+  {
+    "id": "wrong-clock",
+    "area": "App",
+    "what": "Money is made private on a device whose clock is so wrong that the page cannot read it",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('The date or time of this device looks wrong, so this page may not be able to read private money. Correct it, then try again. Nothing was sent.').first()"
+  },
+  {
+    "id": "raised-limit",
+    "area": "App",
+    "what": "A wallet that allowed more than the agreed amount goes unnoticed",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: every way that making money private can stop says where the money is",
+    "where": "seventh journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet did not allow exactly this amount. Your money did not move. Try again and keep the amount your wallet suggests.').first() to be visible"
+  },
+  {
+    "id": "slow-clock",
+    "area": "App",
+    "what": "On a device with a slow clock, money becomes private that the page cannot read",
+    "file": "web/src/logic/reading-key.ts",
+    "caught": true,
+    "by": "a permission never starts in the future, for the chain or for a device whose clock is slow or fast",
+    "where": "reading-key",
+    "said": "AssertionError [ERR_ASSERTION]: a clock that is -180 seconds off generatedMessage: false,"
+  },
+  {
     "id": "blind-trust",
     "area": "App",
     "what": "The app says “Deposited” without checking that both balances changed by the amount",

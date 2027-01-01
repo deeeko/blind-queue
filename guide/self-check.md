@@ -7,7 +7,7 @@ On 1 January 2027 we attacked our own vault, app and texts. This page says what 
 ## The result
 
 - **We found no way for a stranger, another saver or the wallet that deployed the vault to take, freeze or read somebody else's savings in it.** Zama's operators and the owner of the test token [have to be trusted](privacy.md#who-has-to-be-trusted).
-- We found mistakes in the app and in our own explanations. They are fixed, except [two packages](#still-open-in-the-app) that do not touch savers.
+- We found mistakes in the app and in our own explanations. They are fixed, except [two small points](#still-open-in-the-app) that put no money at risk.
 - We found weaknesses that only a new vault can fix. None lets anybody take money while the vault holds all its tokens. They are [listed below](#what-only-a-new-vault-can-fix).
 
 ## What we attacked
@@ -39,9 +39,29 @@ The first three are tests in this project, so anybody can repeat them.
 | **Closing the vault to new savers is cheaper than we wrote** | We had said 150 test BNB. Flooding the test token costs about 10. [The calculation](the-maths.md#what-it-costs) | We corrected it in every place |
 | **We understated what Zama's operators and the token's owner could do** | Enough operators could also report false amounts and take the test tokens | It is in the [list of who has to be trusted](privacy.md#who-has-to-be-trusted) |
 
+## The new step: Make it private
+
+Later on 1 January we added a way to [make money private when it arrives](using-blintra.md#make-money-private-when-it-arrives). It is app code only, and the vault did not change. Before publishing it we attacked it from five sides: the money, the screens, the privacy claims, the wallet, and our own tests. Then we tried to disprove every finding. We found no order of events that loses money or leaves it stuck. These were real, and they are fixed:
+
+| What was wrong | How it could hurt | What we did |
+| --- | --- | --- |
+| **Our advice gave the plan away** | We said "leave out what you will spend". Whoever makes exactly their savings private shows everybody their savings | The form says to choose clearly more. [The table](the-maths.md#the-public-amount) has the numbers |
+| **A few coins from a stranger could reveal a balance** | If somebody sent a little public money to a wallet whose money was private, "Use all" used that up too. The public amount then told everyone almost exactly how much had been saved | Beside public money the button is called "Use private" and fills in only what is private already |
+| **On a device with a slow clock, private money could not be read** | The money was safe, but this page could not open it until the clock was right | The app allows for a slow clock. If the clock is far off, it stops before the first step, also for a first deposit |
+| **Some wallets report success when nothing moved** | The app could say "Done" for a step that did nothing | It looks for the token's own record of the move, and says "Done" only after comparing both balances |
+| **A wallet could carry out a step that looked cancelled** | The app said "nothing changed", and a repeat would do it twice | Only an empty cancellation counts as one |
+| **A deposit sent again with a higher fee was never recognised** | The app kept saying "not confirmed", so you might deposit twice. This flaw was older than the new step | The app follows the new transaction. If the network does not know it, the app says so instead of waiting for ever |
+| **The same deposit could be sent twice** | While a step was still waiting on the network, pressing Deposit again saved the amount a second time, or showed another public amount. Withdrawal requests and conversions had the same flaw. All of it was older than the new step | The app refuses a new one while an earlier step waits. If it does not know how the last deposit ended, it stops the next one once and asks you to look at your numbers |
+| **A late check could never finish** | Public nodes forget old balances after about a minute. Whoever chose "Check again" later than that was told "not confirmed yet" for ever, although the money had arrived. This was older too | The app says that the deposit got through and that your numbers show it |
+| **A typed amount turned into the whole balance** | After a look at another tab, you could make more private than you wanted | Your amount stays |
+
+Our tests had gaps too. Some checks could have been removed without any test noticing. Each now has a test, and a [planted fault](security.md#we-broke-it-on-purpose) that proves the test works.
+
 ## Still open in the app
 
-Installing the web app shows high-severity warnings from npm. They come from two packages. One belongs to a WalletConnect option that is switched off, and the faults in the other concern programs outside the browser. We did not find either in the files we built for the website. We have not updated them yet.
+**A rare way to lose sight of a conversion.** If a wallet with an add-on replaces the first step of a conversion with a step of its own, this browser can forget that conversion. The money is safe. Copy the transaction hash from your wallet, and [finish it from Activity](using-blintra.md#when-something-goes-wrong).
+
+**Two packages.** Installing the web app shows high-severity warnings from npm. They come from two packages. One belongs to a WalletConnect option that is switched off, and the faults in the other concern programs outside the browser. We did not find either in the files we built for the website. We have not updated them yet.
 
 ## What only a new vault can fix
 
@@ -64,6 +84,7 @@ We do not plan to replace the vault for these during the hackathon. Savers would
 
 ## What we could not check
 
+- **Make it private on the public testnet.** We tested it on a local network. Its two public steps are the same two that our deposit on the testnet already made.
 - **The real encryption under attack.** Our attack tests run on Zama's local simulator, which does not really encrypt. On the public testnet we only read, and used the app with our own wallet.
 - **A proof.** We have tests and reasoning that the books always balance. We have no mathematical proof.
 - **Zama's own contracts, operators and services,** and who can upgrade the test token, how fast.

@@ -9,7 +9,7 @@ import engine from '../../node_modules/@fhevm/sdk/_esm/wasm/tfhe/v1.6.2/tfhe_bg.
 import helper from '../../node_modules/@fhevm/sdk/_esm/wasm/tfhe/v1.6.2/tfhe-worker.mjs?url'
 import { network, type Address } from './network'
 import type { Cipher } from './cipher'
-import { readingKey } from './reading-key'
+import { readingKey, startsAt } from './reading-key'
 
 type Work = Pick<Cipher, 'encrypt' | 'reveal' | 'publish'> & { warm(): Promise<void> }
 const DAY = 86400
@@ -37,7 +37,7 @@ function start(owner: Address, scope: readonly Address[], signer: WalletClient):
   // One day is the shortest permission of this kind. The page forgets its key much sooner.
   const access = readingKey(async now => {
     const transportKeyPair = await client.generateTransportKeyPair()
-    const startTimestamp = now - 60
+    const startTimestamp = startsAt(now)
     const signedPermit = await client.signLegacyDecryptionPermit({ contractAddresses: scope, startTimestamp,
       durationSeconds: DAY, signerAddress: owner, signer, transportKeyPair })
     return { transportKeyPair, signedPermit, until: startTimestamp + DAY }

@@ -33,9 +33,12 @@ The names and targets of your goals, your plans, and what you type into Savings 
 | You save 250.50 from a wallet with 1,000 | That you save more than 100 and at most 500 | Shows 500. The rest stays private in your wallet |
 | You save 10 from a wallet with 30 | That you save at most 30, which they knew from your balance | Shows all 30. Saving 3 or 30 would look the same |
 | You convert a payout to public tokens | The amount of that conversion | Offers round parts, and warns when a part is nearly everything |
-| You convert everything that was left over | The deposit, by subtraction | Warns before the deposit and again before the conversion |
-| You save the same amount every week | The amount, after some months | Says so in the risks. Different amounts help |
-| You keep adding public money | Your total savings, to within about 100 to 500 at each step. Different amounts do not change that | Uses private money first, so some deposits show nothing |
+| You convert everything that was left over | The deposit, by subtraction | Warns before the conversion, and already at a deposit that needs a public amount |
+| You make money private when it arrives, and save from it later | That your savings are at most what you made private. Not how much, and not when it is used up | Offers it on Dashboard and Deposit, starting with the whole balance. [How much this helps](the-maths.md#the-public-amount) |
+| You save the same amount every week, and make money private only when a deposit needs it | The amount, after some months | Says so in the risks. Making it private when it arrives prevents this |
+| You keep adding public money during deposits | Your total savings, to within about 100 to 500 at each step. Different amounts do not change that | Uses private money first, so some deposits show nothing |
+| You convert some of it back to spend it | That you saved at most the rest. All conversions count together | Says before you make money private that converting shows an amount again, and before you convert that everyone can add up all of them |
+| You send exactly your savings plan to this wallet | The plan, because your balance is the plan | Nothing. It works best for money that also covers other things |
 | You withdraw everything and convert all of it | The amount, because the fee is always 1/256 of it | Warns before the conversion. Keep some private |
 | You ask BNB Chain for test BNB | They see your Telegram or Discord name beside your wallet address, never your amounts | Says so before you press the button. Use a wallet made for testing |
 | Test tokens go missing from the vault, which takes a fault in the token, its owner or Zama's operators | A saver who then collects could learn how much is left, and the amount of each deposit after that | Nothing. Anyone can make the vault say whether its tokens are all there |
@@ -63,6 +66,8 @@ No encryption helps against somebody who has your recovery phrase, or who contro
 
 Another website could ask for the same thing, for up to a year. Whoever holds such a signature can read your goals, requests and payouts, old ones and new ones, and nothing on the blockchain would show it. So sign it only on **blintra.vercel.app**. If a message, a link or a person asks you to sign it somewhere else, do not.
 
+**Zama's network keeps a public record too.** Zama writes that requests to decrypt are [publicly visible](https://docs.zama.org/protocol/zama-protocol-litepaper/zama-confidential-blockchain-protocol-litepaper). So others may see that your wallet asked to read its numbers, and when. They do not see the numbers.
+
 ## Who has to be trusted
 
 - **Zama's operators.** They calculate on encrypted numbers and hold the decryption key in parts. Enough of them working together could read amounts, or report false ones and take the test tokens.
@@ -71,7 +76,7 @@ Another website could ask for the same thing, for up to a year. Whoever holds su
 - **Connection providers.** The testnet connection and Zama's service can see your IP address together with your wallet address. The website's host, the store for Zama's public key files and the service that confirms those keys see your IP address. All of them see when you connect. The app believes what the testnet connection reports, so a dishonest one could show a wrong state. It cannot move money.
 - **Your wallet app and browser.** They see what you see.
 
-The Blintra team cannot read your numbers and runs no server that collects them. We do count public steps on the blockchain, such as how many wallets have saved. We publish totals, never addresses. To count each wallet once, the script keeps their public addresses in a file on the computer that runs it. We do not publish that file. In the vault we can only pause new deposits, for one day at a time.
+The builder of Blintra cannot read your numbers and runs no server that collects them. We do count public steps on the blockchain, such as how many wallets have saved. We publish totals, never addresses. To count each wallet once, the script keeps their public addresses in a file on the computer that runs it. We do not publish that file. In the vault we can only pause new deposits, for one day at a time.
 
 ## Found and fixed: our own first deposit
 

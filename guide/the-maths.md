@@ -68,7 +68,22 @@ What is left over stays private in your wallet, and the next deposit uses it fir
 
 **How much this hides.** A [test](../web/tests/public-amount.test.mjs) goes through every whole balance from 1 to 1,200 and every whole amount that can be saved from it. With less than 100, every amount up to the balance stays possible. With more, at least 50 do. Nobody is singled out, and nobody is forced to show the exact amount. No rule can hide more than the balance itself, because you cannot save more than you have.
 
-**What weakens it.** The smaller the balance, the easier the guess. Converting everything that is left back to public gives the deposit away, because the difference is public. And whoever saves the same amount every week can be worked out after some months, because each new public amount shows that the earlier one is used up. See [`public-amount.ts`](../web/src/logic/public-amount.ts).
+**Better: make it private when it arrives.** A public amount inside a deposit appears when the private money is used up, and that is a hint. With **Make it private** the public amount is the balance everybody could see already, and the deposits after it show no amount. How much does the order matter? Take somebody who receives 500 every four weeks and saves the same whole amount every week, for twelve weeks. 125 weekly amounts are possible. The table shows how many of them an outsider still cannot rule out. More is better, and 1 means the amount is known.
+
+| What the saver does | Still possible on average | Worst case |
+| --- | --- | --- |
+| Makes money private only when a deposit needs it | 3.5 of 125 | 1 |
+| Makes all of it private when it arrives, and converts nothing back | 125 of 125 | 125 |
+| Makes all of it private, but only when a deposit no longer fits | 19.9 of 125 | 4 |
+| Makes all of it private when it arrives, and converts the unsaved rest back before each payday | 1 of 125 | 1 |
+| Makes only what they will save private | 1 of 125 | 1 |
+| Makes what they will save private, rounded up to the next full hundred | 25 of 125 | 25 |
+
+The [same test file](../web/tests/public-amount.test.mjs) calculates this table with the app's own rule. It is arithmetic about one pattern, not a study of real savers. Two rows are warnings. Converting back what you did not save shows your savings, and so does making private exactly what you will save. If you leave out what you will spend, make clearly more private than you plan to save.
+
+In general, everybody knows two upper limits for what is in your savings: everything you made private minus everything you converted back, and 1,000 for each deposit. A conversion lowers the first one for good.
+
+**What weakens it.** The smaller the balance, the easier the guess. Converting everything that is left back to public gives the deposit away, because the difference is public. And whoever saves the same amount every week, and makes money private only when a deposit needs it, can be worked out after some months, because each new public amount shows that the earlier one is used up. See [`public-amount.ts`](../web/src/logic/public-amount.ts).
 
 ## Savings Planner and Reserve Check
 

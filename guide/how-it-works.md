@@ -43,6 +43,8 @@ One consequence surprises people: **the vault cannot refuse a request because it
 
 The vault also accepts deposits without a goal from people who call it by hand. The app does not show those. `request` brings that money back. If it was locked, call `releaseTerm` first, or `releaseEarlierTerm` if the lock was repeated.
 
+**Making money private before a deposit** uses steps 3 and 4 alone. Before them, the app asks for your reading signature, so that nothing becomes private that you could not read. After them, it looks for the token's own record of the move and compares the block before with the block of the step: your private balance must have gone up, and your public balance down, by exactly that amount. A later deposit from that money skips steps 3 and 4, so nobody sees an amount.
+
 ## The life of a withdrawal
 
 1. **Request.** An encrypted amount leaves your goal and joins the open round. Everybody can see that you asked, not how much.

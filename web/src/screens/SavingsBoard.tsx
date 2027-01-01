@@ -178,7 +178,7 @@ function SavingsPlanner({plan,known,control,lockDays,back,go}:{
           <p>{deployment?'Deposits use':'The planned route uses'} <a href={explorer('address', network.plain)!} target="_blank" rel="noreferrer">USDCMock</a> in your wallet.
             Wrapping it creates <a href={explorer('address', network.token)!} target="_blank" rel="noreferrer">cUSDCMock</a> at one unit per token.
             Both are test tokens with no cash value.</p>
-          <p>{deployment?'Wrapping shows a public amount. Deposit can make it a round one.':'Wrapping can reveal the public amount.'} Wrapping does not stake funds, earn interest or exchange BNB for dollars.
+          <p>{deployment?'Wrapping shows a public amount. Do it before you save, or let Deposit use a round one.':'Wrapping can reveal the public amount.'} Wrapping does not stake funds, earn interest or exchange BNB for dollars.
             Never send assets directly to a contract.</p>
           <button className="earn-shortcut" onClick={()=>go('On-chain checks')}>Check token contracts <Icon name="arrow" /></button>
         </details>

@@ -24,7 +24,7 @@ The first of the four files below had another name when the vault was deployed. 
 | [`GoalVault.sol`](../contracts/contracts/GoalVault.sol) | 134 | Goals, locks per goal, refunds to the right goal |
 | [`BlintraVault.sol`](../contracts/contracts/BlintraVault.sol) | 126 | Public deposit limit, pause, steps anyone can call, the fixed addresses |
 
-**Not in scope:** the older council parts inside those files (`CouncilControl`, and the contracts `SavingsVault` and `GoalVault`), which the live vault does not contain, `VaultCouncil.sol` and `ReserveCheck.sol`, which are not live, and everything in `contracts/contracts/test`. The website in [`web/`](../web/src) is worth a review of its own, because whoever can change it can ask a saver for any signature.
+**Not in scope:** the older council parts inside those files (`CouncilControl`, and the contracts `SavingsVault` and `GoalVault`), which the live vault does not contain, `VaultCouncil.sol` and `ReserveCheck.sol`, which are not live, and everything in `contracts/contracts/test`. The website in [`web/`](../web/src) is worth a review of its own, because whoever can change it can ask a saver for any signature. Its money code is [`vault-client.ts`](../web/src/logic/vault-client.ts). The newest part, `makePrivate`, never calls the vault. [What we found in it](self-check.md#the-new-step-make-it-private).
 
 ## Who can call what
 

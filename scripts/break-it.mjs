@@ -15,11 +15,11 @@ import assert from 'node:assert/strict'
 const root = resolve(import.meta.dirname, '..')
 const Q = 'contracts/contracts/WithdrawalQueue.sol', G = 'contracts/contracts/GoalVault.sol'
 const S = 'contracts/contracts/SavingsVault.sol', V = 'contracts/contracts/BlintraVault.sol'
-const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', K = 'web/src/logic/reading-key.ts', L = 'web/src/screens/Live.tsx'
+const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', K = 'web/src/logic/reading-key.ts', L = 'web/src/screens/Live.tsx', T = 'web/src/screens/TestnetDashboard.tsx'
 
 // Behaviour tests only, closest to the live vault first. Comparing code hashes would catch every fault for a boring reason.
 const behaviour = ['open-vault', 'goal-vault', 'attack', 'flow', 'private-account', 'vault', 'wrapper', 'random']
-const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10' }
+const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10', sixth: 'two paydays', seventh: 'can stop says where' }
 
 export const faults = [
   // Money
@@ -75,7 +75,7 @@ export const faults = [
   { id: 'forgotten-conversion', area: 'App', file: C, what: 'A conversion is not noted before the network answers, so a reload loses it', run: 'first',
     find: '      await keep(sentOff, owner, hash)\n', put: '' },
   { id: 'leftover-permission', area: 'App', file: C, what: 'A larger token permission from a stopped try stays open', run: 'second',
-    find: 'if (allowed !== wrapped) await act(', put: 'if (allowed < wrapped) await act(' },
+    find: 'if (await allowance() !== amount) {', put: 'if (await allowance() < amount) {' },
   { id: 'switched-halfway', area: 'App', file: L, what: 'The public amount can be switched on screen while another one is being sent', run: 'second',
     find: '<fieldset className="seen" disabled={busy}>', put: '<fieldset className="seen">' },
   { id: 'wrong-network', area: 'App', file: C, what: 'The app stops checking the wallet’s network before it sends', run: 'second',
@@ -90,7 +90,57 @@ export const faults = [
     find: 'blockNumber: head > since ? head : since }).catch(() => owner)', put: "blockTag: 'latest' }).catch(() => owner)" },
   { id: 'unchecked-vault', area: 'App', file: C, what: 'The app works with a vault whose code is not the reviewed one', run: 'fourth',
     find: '!found || keccak256(found) !== target.runtimeHash', put: '!found' },
-  { id: 'blind-trust', area: 'App', file: D, what: 'The app says “Deposited” without checking that both balances changed by the amount', run: 'unit',
+  { id: 'more-than-agreed', area: 'App', file: C, what: 'Making a part private takes the whole public balance', run: 'seventh',
+    find: "hide(amount, 'this amount', 2, tell)", put: "hide(start.plain, 'this amount', 2, tell)" },
+  { id: 'signature-too-late', area: 'App', file: C, what: 'Money is made private before the saver has given permission to read it', run: 'sixth',
+    find: 'try { await (await cipher()).reveal([], start.time) } catch (error) {', put: 'try { await cipher() } catch (error) {' },
+  { id: 'unchecked-rise', area: 'App', file: C, what: 'The app says the money is private without checking that both balances changed by the amount', run: 'seventh',
+    find: 'is - was === amount && before.coins - after.coins === amount', put: 'is >= was' },
+  { id: 'hasty-repeat', area: 'App', file: C, what: 'Money can be made private again while the first try is still waiting on the network', run: 'seventh',
+    find: 'if (known <= sent) return false', put: 'if (known >= sent) return false' },
+  { id: 'part-by-default', area: 'App', file: L, what: 'The form starts with a part, so the next public amount shows when that part is used up', run: 'sixth',
+    find: 'typed ?? units(held)', put: 'typed ?? units(held / 2n)' },
+  { id: 'telling-claim', area: 'App', file: T, what: 'More test money is offered only when the private money is used up, so taking it tells everyone', run: 'seventh',
+    find: 'account.plain<1_000_000n && spendable>0n', put: 'spendable<1_000_000n && spendable>0n' },
+  { id: 'half-a-check', area: 'App', file: C, what: 'Only the private balance is compared before the app says the money is private', run: 'seventh',
+    find: 'is - was === amount && before.coins - after.coins === amount', put: 'is - was === amount' },
+  { id: 'not-for-good', area: 'App', file: C, what: 'The app says the money is private although the network took the step back', run: 'seventh',
+    find: 'if (!final) throw', put: 'if (!final && !exact) throw' },
+  { id: 'hollow-step', area: 'App', file: C, what: 'A wallet that reports success without moving anything is believed', run: 'seventh',
+    find: 'if (!moved) throw', put: 'if (!moved && !receipt) throw' },
+  { id: 'false-cancel', area: 'App', file: C, what: 'A step the wallet carried out in another way is called cancelled', run: 'seventh',
+    find: " && /^(0x)?$/.test(transaction.input ?? '')", put: '' },
+  { id: 'fee-for-half', area: 'App', file: C, what: 'The app starts without enough fee money for both steps', run: 'seventh',
+    find: 'held < bothSteps * price', put: 'held < 0n * price' },
+  { id: 'forgotten-part', area: 'App', file: T, what: 'A typed part turns into the whole balance after a look at another tab', run: 'seventh',
+    find: 'typed.current=text', put: 'typed.current=undefined' },
+  { id: 'late-answer', area: 'App', file: T, what: 'A step of an earlier connection closes the form of the new one', run: 'seventh',
+    find: 'if(turn.current!==mine)return', put: 'if(!mine)return' },
+  { id: 'speck-counts', area: 'App', file: T, what: 'A little money sent by a stranger makes one tap show how much is saved', run: 'sixth',
+    find: 'unseen={account?.wallet}', put: 'unseen={undefined}' },
+  { id: 'sped-up-deposit', area: 'App', file: C, what: 'A deposit sent again with a higher fee is never recognised, so the saver may send it twice', run: 'sixth',
+    find: "settled(latest ?? hash, next => { latest = next; tell(last + ' Waiting for the network…', next) })", put: 'settled(latest ?? hash)' },
+  { id: 'same-deposit-twice', area: 'App', file: C, what: 'A deposit can be sent again while the first one still waits on the network', run: 'sixth',
+    find: 'if (await queued()) {', put: 'if (await queued() && !amount) {' },
+  { id: 'endless-check', area: 'App', file: C, what: 'After a wallet replaced a deposit, the app keeps asking about the old transaction for ever', run: 'sixth',
+    find: 'unknown(latest ?? hash, turns).catch(() => false)', put: 'unknown(latest ?? hash, turns).then(() => false, () => false)' },
+  { id: 'double-request', area: 'App', file: C, what: 'A withdrawal can be asked for twice while the first request still waits on the network', run: 'first',
+    find: '      if (await queued()) throw new Stop(inLine)\n      tell(locking)', put: '      tell(locking)' },
+  { id: 'double-conversion', area: 'App', file: C, what: 'A conversion can be sent twice while an earlier step still waits, so two amounts become public', run: 'sixth',
+    find: '      if (await queued()) throw new Stop(inLine)\n      const { wallet }', put: '      const { wallet }' },
+  { id: 'arrived-unseen', area: 'App', file: C, what: 'A deposit can be sent again after the first one arrived without the app noticing', run: 'sixth',
+    find: 'if (early) throw new Stop', put: 'if (early && !amount) throw new Stop' },
+  { id: 'late-check', area: 'App', file: C, what: 'A deposit checked after the network forgot the old balances is asked about for ever', run: 'sixth',
+    find: "this page could not compare your balances. Show your numbers to see it before you send another.', false, true)", put: "this page could not compare your balances. Show your numbers to see it before you send another.', true, true)" },
+  { id: 'old-block', area: 'App', file: C, what: 'After the network took a block back, the app keeps comparing with it and never confirms the deposit', run: 'sixth',
+    find: 'if (!finalized) evidence = undefined', put: '' },
+  { id: 'wrong-clock', area: 'App', file: C, what: 'Money is made private on a device whose clock is so wrong that the page cannot read it', run: 'seventh',
+    find: '- time) > 43_200)', put: '- time) > 43_200_000)' },
+  { id: 'raised-limit', area: 'App', file: C, what: 'A wallet that allowed more than the agreed amount goes unnoticed', run: 'seventh',
+    find: 'if (await patient(() => allowance(blockNumber)).catch(() => amount) !== amount)', put: 'if (await patient(() => allowance(blockNumber)).catch(() => amount) < amount)' },
+  { id: 'slow-clock', area: 'App', file: K, what: 'On a device with a slow clock, money becomes private that the page cannot read', run: 'unit reading-key',
+    find: 'Math.min(chain, Math.floor(device / 1000)) - 60', put: 'Math.min(chain, device) - 60' },
+  { id: 'blind-trust', area: 'App', file: D, what: 'The app says “Deposited” without checking that both balances changed by the amount', run: 'unit goal-deposit',
     find: 'before.wallet - after.wallet !== amount || after.flexible - before.flexible !== amount ||', put: '' },
 ]
 
@@ -150,7 +200,8 @@ if (import.meta.main) {
       const types = await run(join(lane, 'web'), ['node_modules/typescript/bin/tsc', '--noEmit'])
       assert.equal(types.code, 0, 'Did not compile: ' + (fault.id ?? 'clean copy') + '\n' + types.log.slice(-2000))
     }
-    if (fault.run === 'unit') return [['goal-deposit', await run(join(lane, 'web'), ['--test', 'tests/goal-deposit.test.mjs'])]]
+    const unit = fault.run?.startsWith('unit ') && fault.run.slice(5)
+    if (unit) return [[unit, await run(join(lane, 'web'), ['--test', 'tests/' + unit + '.test.mjs'])]]
     const built = await run(contracts, [hardhat, 'compile'])
     assert.equal(built.code, 0, 'Did not compile: ' + (fault.id ?? 'clean copy') + '\n' + built.log.slice(-2000))
     if (fault.run) return [[fault.run + ' journey', await run(contracts, [hardhat, 'test', 'nodejs', '--no-compile', '--grep', journey[fault.run], 'test/live-journey.test.ts'])]]

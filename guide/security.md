@@ -18,23 +18,23 @@ Found something? [Report it here](../SECURITY.md).
 | Locked money pays for somebody's withdrawal | Locked money is kept apart and never counts as cash for a round | [Money from other people's locks](../contracts/test/open-vault.test.ts) |
 | A private number becomes readable | Each encrypted number has a list of who may open it, and the test checks every permission the vault gives | [Every permission](../contracts/test/open-vault.test.ts) |
 | A round gets stuck and holds money | Anyone can finish it, and after an hour anyone can cancel it | [Closing and cancelling](../contracts/test/open-vault.test.ts) |
-| The team changes the rules | The code cannot be changed, and nobody holds a role in it. We can only pause new deposits, for one day at a time | [No power for the deployer](../contracts/test/open-vault.test.ts) |
+| The builder changes the rules | The code cannot be changed, and nobody holds a role in it. We can only pause new deposits, for one day at a time | [No power for the deployer](../contracts/test/open-vault.test.ts) |
 | The website talks to a different contract | It compares the code on the blockchain with the [published record](../web/src/deployment.json) before it shows or moves money | [A vault with other code](../contracts/test/live-journey.test.ts) |
 
 ## We broke it on purpose
 
 A test that passes proves little if it would also pass on broken code. So we broke Blintra ourselves. [`break-it.mjs`](../scripts/break-it.mjs) copies the project, plants **one** fault in the copy, runs the tests and writes down whether they noticed. Then it does the same with the next fault. It never touches the live vault.
 
-**The first run caught 15 of the 19 faults planted in the contracts.** Four went unnoticed: every request readable by everyone, the hidden total of a round published, a payout that may use locked money when tokens are missing, and deposits that are never counted. The live vault has none of these faults, but our tests would not have warned us. So we wrote three new tests, added faults in the app, and planted everything again.
+**The first run caught 15 of the 19 faults planted in the contracts.** Four went unnoticed: every request readable by everyone, the hidden total of a round published, a payout that may use locked money when tokens are missing, and deposits that are never counted. The live vault has none of these faults, but our tests would not have warned us. So we wrote three new tests, added faults in the app, and planted everything again. When the app learned to [make money private when it arrives](self-check.md#the-new-step-make-it-private), it got 25 more.
 
-**Now all 32 are caught.** We also threw out one of our own catches. A test had failed because the clock of the local network was a moment behind, not because it noticed the fault. The script now repeats such a run instead of counting it.
+**Now all 57 are caught.** We also threw out one of our own catches. A test had failed because the clock of the local network was a moment behind, not because it noticed the fault. The script now repeats such a run instead of counting it.
 
 | Where | Planted | Caught | For example |
 | --- | --- | --- | --- |
 | Money | 8 | 8 | Collecting twice, a rounded-up share, a payout that uses locked money |
 | Privacy | 4 | 4 | A request or a hidden total that everyone can read |
 | Control | 7 | 7 | A lock that opens early, a stranger who pauses deposits, a request sent twice |
-| App | 13 | 13 | Showing the exact amount by default, sending on the wrong network, saying "Deposited" without checking |
+| App | 38 | 38 | Showing the exact amount by default, sending on the wrong network, saying "Deposited" without checking, the same deposit sent twice |
 
 The [full list](../contracts/results/planted-faults.json) names the exact test that caught each fault. To repeat it, run `node scripts/break-it.mjs`, or add a name to plant only that one, such as `node scripts/break-it.mjs double-pay`.
 

@@ -1,5 +1,5 @@
 import { createPublicClient, createWalletClient, custom, encodeFunctionData, http, keccak256, parseAbi, parseEventLogs,
-  BaseError, ContractFunctionRevertedError, InsufficientFundsError, type Hex, type PublicClient, type TransactionReceipt } from 'viem'
+  BaseError, ContractFunctionRevertedError, InsufficientFundsError, TransactionNotFoundError, TransactionReceiptNotFoundError, type Hex, type PublicClient, type TransactionReceipt } from 'viem'
 import { bscTestnet } from 'viem/chains'
 import { network, type Address, type Target } from './network'
 import { formatAmount } from './amount'
@@ -32,7 +32,8 @@ const tokenAbi = parseAbi([
   'error Paused()', 'error VaultFull()',
 ])
 const plainAbi = parseAbi(['function balanceOf(address) view returns (uint256)', 'function mint(address to, uint256 amount)',
-  'function allowance(address, address) view returns (uint256)', 'function approve(address, uint256) returns (bool)'])
+  'function allowance(address, address) view returns (uint256)', 'function approve(address, uint256) returns (bool)',
+  'event Transfer(address indexed from, address indexed to, uint256 value)'])
 
 const phases = ['None', 'Open', 'Closed', 'Computed', 'Void'] as const
 export type VaultRound = { id: bigint; phase: (typeof phases)[number]; closesAt: number; payableAt: number; people: number }
@@ -68,6 +69,8 @@ const refusals: Record<string, string> = {
 const kept = 'Collected. The money is now in your private wallet balance and its amount is still hidden. Keep it private, or convert it below to spend it.'
 const changed = 'Your balance changed. Enter the amount again.'
 const digits = (amount: bigint) => formatAmount(amount, amount % 10000n !== 0n)
+/** Gas for allowing an amount and making it private, with room. The testnet asked for about 440,000 on 1 January 2027. */
+const bothSteps = 600_000n
 const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
 /** Zama's service learns about a new amount a few seconds after the chain does. A refusal by the saver is never repeated. */
 async function patient<T>(job: () => Promise<T>) {
@@ -100,7 +103,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
   let closed = false
   let trusted: Promise<void> | undefined
   let engine: Promise<Cipher> | undefined
-  let deposit: { check(): Promise<string> } | undefined
+  let deposit: { check(): Promise<string>; passed?: boolean } | undefined
 
   async function guard() {
     if (closed) throw new Stop('Your wallet changed. Connect again.')
@@ -204,6 +207,36 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       }
     }
   }
+  // Reading needs a signature from the address's own key. An account with an add-on (0xef0100) still has one, a contract does not.
+  async function ordinary(why: string) {
+    const code = await client.getCode({ address: owner })
+    if (code && !/^0x(ef0100|$)/i.test(code)) throw new Stop('This wallet is a smart contract account. ' + why + ' Use an ordinary wallet. Nothing was sent.')
+  }
+  /** Asked before the balances are read, so a step that finishes in between is already in them. */
+  async function queued() {
+    // Right after a step a node can be a block behind, so only an answer that stays the same counts.
+    for (let turn = 0; turn < 3; turn++) {
+      if (turn) await wait(1500)
+      const [sent, known] = await Promise.all((['latest', 'pending'] as const).map(blockTag => client.getTransactionCount({ address: owner, blockTag })))
+      if (known <= sent) return false
+    }
+    return true
+  }
+  /** Neither waiting nor carried out, as far as the network knows. A node hears of a new transaction a moment late, so it is asked for a while. */
+  async function unknown(hash: Hex, turns: number) {
+    for (let turn = 0; turn < turns; turn++) {
+      if (turn) await wait(2000)
+      const found = await Promise.all([client.getTransactionReceipt({ hash }).then(() => true, error => !(error instanceof TransactionReceiptNotFoundError)),
+        client.getTransaction({ hash }).then(() => true, error => !(error instanceof TransactionNotFoundError))])
+      if (found.some(Boolean)) return false
+    }
+    return true
+  }
+  /** A permission to read lasts a day by both clocks, so half a day between them still leaves time to read. */
+  function punctual(time: number) {
+    if (Math.abs(Date.now() / 1000 - time) > 43_200) throw new Stop('The date or time of this device looks wrong, so this page may not be able to read private money. Correct it, then try again. Nothing was sent.')
+  }
+  const inLine = 'Your wallet still has an earlier step waiting on the network. Let it finish, or speed it up in your wallet. Nothing was sent.'
   const penniless = 'You need more tBNB for the network fee. It is free: BNB Chain gives it on Telegram and Discord. Nothing was sent.'
   function explain(error: unknown) {
     const revert = error instanceof BaseError && error.walk(e => e instanceof ContractFunctionRevertedError)
@@ -247,10 +280,12 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
    *  `gone` hears that another transaction took its place, so this one will never have a receipt. */
   async function settled(hash: Hex, moved?: (hash: Hex) => void, gone?: () => void) {
     let receipt
-    let same = false, faster = false
+    let same = false, faster = false, cancelled = false
     try {
       receipt = await client.waitForTransactionReceipt({ hash, timeout: 90000, onReplaced: ({ reason, transaction }) => {
         faster = reason === 'repriced'
+        // A wallet with an add-on can carry out a step in a call to itself. Only an empty one is a cancellation.
+        cancelled = reason === 'cancelled' && /^(0x)?$/.test(transaction.input ?? '')
         if (faster && moved) { same = true; moved(transaction.hash) }
       } })
     } catch { throw new Stop(unsure, false, true) }
@@ -258,14 +293,34 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
     const mined = receipt.transactionHash.toLowerCase() === hash.toLowerCase()
     if (mined || faster) seen(receipt.transactionHash, receipt.status === 'success' ? 'success' : 'failed', mined ? undefined : hash)
     else { seen(hash, 'replaced'); gone?.() }
+    if (cancelled) throw new Stop('You cancelled this step in your wallet, so it changed nothing.')
     if (!same && !mined) throw new Stop(unsure, false, true)
     if (receipt.status !== 'success') throw new Stop('The network rejected this step. Your savings did not change. The fee was spent.')
     return receipt
   }
   async function act(call: Call, tell: Tell, text: string) {
+    const waiting = (hash: Hex) => tell(text + ' Waiting for the network…', hash)
     const hash = await send(call, tell, text)
-    tell(text + ' Waiting for the network…', hash)
-    return settled(hash)
+    waiting(hash)
+    // The same step sent again with a higher fee is still this step.
+    return settled(hash, waiting)
+  }
+  /** The two public steps: allow exactly this amount, then make it private. A permission left by a stopped try is used if it is equal and replaced if not. */
+  async function hide(amount: bigint, part: string, steps: 2 | 3, tell: Tell) {
+    const allowance = (blockNumber?: bigint) => client.readContract({ address: plain, abi: plainAbi, functionName: 'allowance', args: [owner, token], blockNumber })
+    if (await allowance() !== amount) {
+      const { blockNumber } = await act({ address: plain, abi: plainAbi, functionName: 'approve', args: [token, amount] }, tell, 'Step 1 of ' + steps + ': allow ' + part + ' only.')
+      // Wallets let people change this amount. If it cannot be read, the next step finds out.
+      if (await patient(() => allowance(blockNumber)).catch(() => amount) !== amount)
+        throw new Stop('Your wallet did not allow exactly this amount. Your money did not move. Try again and keep the amount your wallet suggests.')
+    }
+    const receipt = await act({ address: token, abi: tokenAbi, functionName: 'wrap', args: [owner, amount] }, tell, 'Step 2 of ' + steps + ': make ' + part + ' private.')
+      .catch(error => { throw error instanceof Stop && !error.maybe ? partway(error, 'Your money did not move. The amount you allowed is public.') : error })
+    // Some wallets pass a step on through another contract, and that succeeds even when the step inside it fails. Only the token's own record counts.
+    const moved = parseEventLogs({ abi: plainAbi, eventName: 'Transfer', logs: receipt.logs.filter(l => l.address.toLowerCase() === plain.toLowerCase()) })
+      .some(({ args }) => args.from.toLowerCase() === owner.toLowerCase() && args.to.toLowerCase() === token.toLowerCase() && args.value === amount)
+    if (!moved) throw new Stop('Your wallet finished this step, but your money did not move. The amount you allowed is public. Show your numbers before you repeat it.', false, true)
+    return receipt
   }
   async function sealed(contract: Address, amount: bigint) {
     await guard()
@@ -286,12 +341,20 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
     /** Uses private wallet money first. `shown` is the public amount the saver saw on screen, zero when there was none.
      *  It may cover more than the missing part, never less. A repeat starts from what is really there. */
     async deposit(goal: Hex, amount: bigint, shown: bigint, tell: Tell, leaving?: () => void) {
+      // The same deposit must not go twice. One that still waits keeps its check. One that arrived, was sent again by the wallet
+      // or got lost stops the next one once, so the saver looks at the numbers first. After that the page is free again.
+      const early = deposit
+      if (await queued()) {
+        if (early) early.passed = true
+        throw new Stop(inLine, !!early, false)
+      }
       deposit = undefined
+      if (early) throw new Stop('Your earlier deposit was not checked to the end. Show your numbers to see whether it arrived, then enter this one again. Nothing was sent.')
       const start = await read()
       if (!start.open) throw new Stop(refusals.Paused)
-      // Reading needs a signature from the address's own key. An account with an add-on (0xef0100) still has one, a contract does not.
-      const code = await client.getCode({ address: owner })
-      if (code && !/^0x(ef0100|$)/i.test(code)) throw new Stop('This wallet is a smart contract account. It could deposit here but never read or withdraw its savings. Use an ordinary wallet. Nothing was sent.')
+      await ordinary('It could deposit here but never read or withdraw its savings.')
+      // With nothing private yet, nothing has been read, so nothing has shown that this page can.
+      if (!start.wallet && !start.positions.length) punctual(start.time)
       if (amount <= 0n || amount > depositLimit || amount > start.plain + start.wallet) throw new Stop(changed)
       const missing = amount > start.wallet ? amount - start.wallet : 0n
       const wrapped = missing && shown
@@ -303,11 +366,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       const ready = await sealed(token, amount)
       if (missing) {
         // An exact amount is left out, because these lines stay on screen after the saver hides the numbers.
-        const part = wrapped > missing ? digits(wrapped) + ' USDCMock' : 'this amount'
-        const allowed = await client.readContract({ address: plain, abi: plainAbi, functionName: 'allowance', args: [owner, token] })
-        if (allowed !== wrapped) await act({ address: plain, abi: plainAbi, functionName: 'approve', args: [token, wrapped] }, tell, 'Step 1 of 3: allow ' + part + ' only.')
-        await act({ address: token, abi: tokenAbi, functionName: 'wrap', args: [owner, wrapped] }, tell, 'Step 2 of 3: make ' + part + ' private.')
-          .catch(error => { throw error instanceof Stop && !error.maybe ? partway(error, 'Your money did not move. The amount you allowed is public.') : error })
+        await hide(wrapped, wrapped > missing ? digits(wrapped) + ' USDCMock' : 'this amount', 3, tell)
       }
       const last = missing ? 'Step 3 of 3: deposit.' : 'Deposit.'
       const halfway = 'Your money is already private and safe in your wallet. Enter the same amount to finish, or convert it back in Withdrawals.'
@@ -315,9 +374,16 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       let refused: Stop | undefined
       let returned = false
       let sent = false
+      let odd = false
       let evidence: ReturnType<typeof compare> | undefined
+      // The same deposit sent again with a higher fee has another number. The first one never gets an answer.
+      let latest: Hex | undefined
+      const astray = new Stop('The network does not know this transaction. Your wallet may have replaced it or not passed it on. Show your numbers to see whether the deposit arrived before you send another.', false, true)
       async function compare(hash: Hex) {
-        const receipt = await settled(hash)
+        const gone = (turns: number) => unknown(latest ?? hash, turns).catch(() => false)
+        if (await gone(8)) throw astray
+        const receipt = await settled(latest ?? hash, next => { latest = next; tell(last + ' Waiting for the network…', next) })
+          .catch(async error => { throw error instanceof Stop && error.maybe && await gone(3) ? astray : error })
         const side = async (blockNumber: bigint) => {
           const [held, flexible, [principal, unlockAt], count] = await Promise.all([
             client.readContract({ address: token, abi: tokenAbi, functionName: 'confidentialBalanceOf', args: [owner], blockNumber }),
@@ -326,7 +392,10 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
             client.getTransactionCount({ address: owner, blockNumber })])
           return { handles: [held, flexible, principal], unlockAt: BigInt(unlockAt), count }
         }
-        return { receipt, before: await side(receipt.blockNumber - 1n), after: await side(receipt.blockNumber) }
+        // Public nodes forget old balances after about a minute, so a late check has to end here instead of asking for ever.
+        const [before, after] = await patient(() => Promise.all([side(receipt.blockNumber - 1n), side(receipt.blockNumber)]))
+          .catch(() => { throw new Stop('Your deposit is on the network, but this page could not compare your balances. Show your numbers to see it before you send another.', false, true) })
+        return { receipt, before, after }
       }
       const controller = goalDeposit({ ...context, amount }, {
         async current() {
@@ -348,8 +417,10 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
             if (error instanceof Stop) refused = error
             throw error
           }))
-          tell(last + ' Checking your private balance…', hash)
+          tell(last + ' Checking your private balance…', receipt.transactionHash)
           const finalized = await finality(receipt.blockNumber, receipt.blockHash)
+          // A block the network took back is never final. The next check looks for the new one.
+          if (!finalized) evidence = undefined
           const now = Number((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp)
           // An answer about an older deposit is not an answer about this one.
           if (now < start.time) { evidence = undefined; throw Error('Older receipt') }
@@ -358,11 +429,14 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
           const side = (i: number, unlockAt: bigint) => ({ ...context, wallet: values[i], flexible: values[i + 1], locked: values[i + 2], unlockAt })
           const result = { hash, finalized, isolated: after.count === before.count + 1, before: side(0, before.unlockAt), after: side(3, after.unlockAt) }
           returned = finalized && result.isolated && values[0] === values[3] && values[1] === values[4]
+          odd = finalized && !returned && !(result.isolated && values[0] - values[3] === amount && values[4] - values[1] === amount &&
+            values[2] === values[5] && before.unlockAt === after.unlockAt)
           return result
         },
       })
       const check = async () => {
         refused = undefined
+        odd = false
         const outcome = await controller.confirm()
         if (outcome === 'credited') {
           deposit = undefined
@@ -370,19 +444,66 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
           return 'Deposited. Your private savings went up by exactly this amount.' + (rest ? ' The rest stays private in your wallet for next time.' : '')
         }
         const reason = refused as Stop | undefined
-        if (reason && reason.message !== unsure) { deposit = undefined; controller.dispose(); throw missing ? partway(reason, halfway) : reason }
+        if (reason && reason.message !== unsure) { deposit = undefined; controller.dispose(); throw missing && !reason.maybe ? partway(reason, halfway) : reason }
         if (returned) { deposit = undefined; throw new Stop('The vault returned this deposit to your private wallet balance. Nothing was lost.') }
         if (outcome === 'blocked') { deposit = undefined; throw new Stop('Your wallet or the vault changed before the last step. Nothing more was sent.' + (missing ? ' ' + halfway : '')) }
+        // Nothing more to wait for, so the page does not ask for another check that can only say the same.
+        if (odd) { deposit = undefined; throw new Stop('Your deposit is on the network, but something else changed in the same block, so this page cannot check the amount. Show your numbers before you send another.', false, true) }
+        if (!sent) deposit = undefined
         throw new Stop(sent ? 'Your deposit was sent, but it is not confirmed yet. Check again before you send another.' : unsure, sent, true)
       }
       deposit = { check }
       return check()
     },
+    /** Makes public money private without saving it, so later deposits need no public amount. Everyone sees this one. */
+    async makePrivate(amount: bigint, tell: Tell) {
+      if (await queued()) throw new Stop(inLine)
+      const start = await read()
+      await ordinary('This app could not read or move private money for it.')
+      if (amount <= 0n || amount > start.plain) throw new Stop(changed)
+      punctual(start.time)
+      // A new wallet has nothing to read yet, so nobody has asked for its signature. Ask before the money moves, not after.
+      tell('Checking that this page can read private money. If your wallet asks, the signature is free and moves nothing.')
+      await guard()
+      try { await (await cipher()).reveal([], start.time) } catch (error) {
+        throw new Stop(code(error) === 4001 ? 'Private money can only be read with this free signature, so it comes first. Nothing was sent.' :
+          'This page could not get permission to read private money. Nothing was sent. Try again later, or use an ordinary wallet.')
+      }
+      const short = await Promise.all([client.getBalance({ address: owner }), client.getGasPrice()]).then(([held, price]) => held < bothSteps * price, () => false)
+      if (short) throw new Stop(penniless)
+      const receipt = await hide(amount, 'this amount', 2, tell)
+      tell('Step 2 of 2: make this amount private. Checking your balances…', receipt.transactionHash)
+      let final = true, exact = true
+      try {
+        final = await finality(receipt.blockNumber, receipt.blockHash)
+        const side = async (blockNumber: bigint) => {
+          const [held, coins] = await Promise.all([
+            client.readContract({ address: token, abi: tokenAbi, functionName: 'confidentialBalanceOf', args: [owner], blockNumber }),
+            client.readContract({ address: plain, abi: plainAbi, functionName: 'balanceOf', args: [owner], blockNumber })])
+          return { held, coins }
+        }
+        if (final) {
+          // A node that lags behind does not know this block yet, so it is asked again.
+          const [before, after] = await patient(() => Promise.all([side(receipt.blockNumber - 1n), side(receipt.blockNumber)]))
+          const [was, is] = await reveal([before, after].map(s => ({ handle: s.held, contract: token })), start.time)
+          // Another step of this wallet in the same block would change the balances too. Then it is not called done either.
+          exact = is - was === amount && before.coins - after.coins === amount
+        }
+      } catch { return 'Your money is private now. This page could not check your private balance yet. Show your numbers to see it.' }
+      if (!final) throw new Stop('The network has not confirmed this step for good yet. Show your numbers in a minute before you repeat it.', false, true)
+      if (!exact) throw new Stop('The step went through, but your balances did not change by exactly this amount. Show your numbers before you repeat it.', false, true)
+      // No figure here: this message stays on screen after the saver hides the numbers.
+      return 'Done. This money is private and still in your wallet. It is not saved in a goal yet. A deposit that fits inside it shows no amount.'
+    },
     async recheck() {
-      if (!deposit) throw new Stop('Show your numbers again to see the result.')
-      return deposit.check()
+      const early = deposit
+      if (!early) throw new Stop('Show your numbers again to see the result.')
+      const text = await early.check()
+      return early.passed ? 'Your earlier deposit arrived, and your private savings went up by exactly its amount. What you entered after it was not sent.' : text
     },
     async ask(goal: Hex, amount: bigint, tell: Tell) {
+      // The vault adds a second request to the first one, so the same request must not go twice either.
+      if (await queued()) throw new Stop(inLine)
       tell(locking)
       const [handle, proof] = await sealed(vault, amount)
       await act({ address: vault, abi: vaultAbi, functionName: 'requestGoal', args: [goal, handle, proof] }, tell, 'Asking to withdraw.')
@@ -409,6 +530,8 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       return 'Released to the same goal. You can now ask to withdraw it.'
     },
     async convert(amount: bigint, tell: Tell) {
+      // A repeat would make a second amount public.
+      if (await queued()) throw new Stop(inLine)
       const { wallet } = await read()
       if (amount <= 0n || amount > wallet) throw new Stop(changed)
       tell('Step 1 of 2. ' + locking)

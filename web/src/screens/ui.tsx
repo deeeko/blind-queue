@@ -82,6 +82,7 @@ export function AmountField({
   preview=false,
   impact,
   available,
+  unseen,
   deposit,
   onSend,
 }: {
@@ -91,9 +92,12 @@ export function AmountField({
   preview?: boolean
   impact?: (amount: bigint | null, fill: (value: string) => void) => ReactNode
   available: bigint
+  /** The part that is private already. Beside public money, the button fills in only this. */
+  unseen?: bigint
   deposit: boolean
   onSend: (amount: bigint, capped: boolean) => void
 }) {
+  const some = unseen && unseen < available ? unseen : undefined
   const [raw, setRaw] = useState('')
   const [edited, setEdited] = useState(false)
   const [parts, setParts] = useState<bigint[]>([])
@@ -133,11 +137,11 @@ export function AmountField({
           type="button"
           disabled={preview && available===0n}
           onClick={() => {
-            setRaw(formatAmount(available - subtotal, true))
+            setRaw(formatAmount(some ?? available - subtotal, true))
             setEdited(true)
           }}
         >
-          {parts.length ? 'Use rest' : 'Use all'}
+          {parts.length ? 'Use rest' : some ? 'Use private' : 'Use all'}
         </button>
       </div>
       <p role="status" id="hint">

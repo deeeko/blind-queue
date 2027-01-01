@@ -21,12 +21,27 @@ Choose **Flexible** to withdraw whenever you like, or **Locked** to plan a lock 
 1. Choose **Connect wallet**, read the agreement and pick your wallet. Connecting signs nothing and sends nothing.
 2. Open **Deposit** and choose **Show my numbers**.
 3. Choose **Get 1,000 test USDCMock** if you have none, and approve it in your wallet. This is a free test token.
-4. Enter an amount, up to 1,000 at a time. **What others will see** shows a round amount instead of your exact one, or your whole balance if it is small. Keep it, unless you have a reason not to.
-5. Choose **Deposit** and approve each step in your wallet: a permission for exactly that amount, making the money private, then the encrypted deposit.
+4. Better for your privacy, and optional: **make the money private before you save.** [How](#make-money-private-when-it-arrives).
+5. Enter an amount, up to 1,000 at a time. If it fits inside your private money, it shows no amount. Otherwise **What others will see** shows a round amount instead of your exact one, or your whole balance if it is small. Keep it, unless you have a reason not to.
+6. Choose **Deposit** and approve it in your wallet. From private money this is one confirmation. Otherwise there are three: a permission for exactly the public amount, making it private, then the encrypted deposit.
 
 If the public amount was larger than your deposit, the rest stays private in your wallet. Your next deposit uses it first. If it covers the whole deposit, no amount is shown.
 
 Blintra says "Deposited" only after it has compared your wallet and your goal before and after, and both moved by the same amount.
+
+### Make money private when it arrives
+
+Do this when money has arrived, not when you need it. Later deposits that fit inside it then show no amount and take one confirmation instead of three.
+
+1. Choose **Show my numbers** on Dashboard or Deposit, then **Make … private**, shown with your public balance. You do not need a goal yet.
+2. The form starts with the whole balance. That gives the least away, because everybody can see that balance already. If you leave out what you will spend soon, make clearly more private than you plan to save. Otherwise the amount shows your plan. Turning money back shows an amount again.
+3. Choose **Make this amount private** and confirm twice. If your wallet asks for a signature first, it is free and moves nothing. It comes first so that no money becomes private that this page could not read.
+
+**What private means.** The money stays yours and stays in your wallet. Only its amount is encrypted. Your wallet app may not show it. Others still see your address, when you move it, and each amount you turn private or back. They do not see how much is left or how much of it you save, but [they can guess](privacy.md#what-someone-could-still-guess). It is not locked and earns nothing. To spend it, [convert it back](#5-turn-it-back-into-public-tokens) first.
+
+It is not saved in a goal until you deposit it. **Wallet balance** on Dashboard counts both kinds and says how much is public and how much is private.
+
+If you save more than you made private, the app needs a public amount again and says so before you confirm.
 
 ## 3. See your savings
 
@@ -57,6 +72,14 @@ Only a goal you created as **Locked** can be locked, and you cannot change that 
 | You cancelled in your wallet | The message says where your money is. For a deposit, enter the same amount to carry on. For a conversion, choose **Finish conversion** in Withdrawals. |
 | We can't tell yet whether this went through | The network or your wallet did not answer. Look in your wallet's activity, then choose **Show my numbers** to see the result. Do not repeat the step before that. |
 | Your deposit was sent, but it is not confirmed yet | Choose **Check again**. Do not send another. |
+| Your earlier deposit was not checked to the end | You entered a deposit while the page did not know how the last one ended. Nothing new was sent. Look at your numbers. If the earlier one arrived, you may not need this one. |
+| The network does not know this transaction | Your wallet may have sent the deposit again under another number, or never passed it on. Look in your wallet's activity and choose **Show my numbers**. Deposit again only if the money has not arrived. |
+| Your deposit is on the network, but… | It got through. The page could not compare your balances, because it checked too late or because something else changed in the same block. Choose **Show my numbers** to see the result before you send another. |
+| The date or time of this device looks wrong | Nothing was sent. Private money is read with a permission that lasts one day. Correct the clock, then try again. |
+| Your wallet did not allow exactly this amount | Your money did not move. Your wallet let you change the amount. Try again and keep the one it suggests. |
+| Your wallet still has an earlier step waiting on the network | Nothing was sent. Let the earlier step finish, or speed it up in your wallet, then try again. |
+| Your money is private now. This page could not check your private balance yet | The step worked. Only the check afterwards did not. Choose **Show my numbers** to see your private balance, and do not repeat the step before that. |
+| The network has not confirmed this step for good yet | It is probably done, but the network can still take it back. Wait a minute and choose **Show my numbers**. Repeat it only if the money is still public. |
 | Encryption is not available right now | Zama's service did not respond. Nothing was sent. Try later. |
 | Your savings have no name after a refresh | Names live in your browser tab. The money is safe. Before you close or refresh, open **Keep plans on this device** in Savings and choose **Save copy**. Your wallet asks for two free signatures: one to lock the copy, one to check that it will open again. Afterwards, connect the same wallet and choose **Restore copy**. |
 | You sent private tokens straight to the vault's address | They cannot be returned. The vault only records money that arrives through a deposit, so always save with **Deposit** in the app. |

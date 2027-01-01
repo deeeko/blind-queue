@@ -1,5 +1,8 @@
 const IDLE = 30 * 60_000
 
+/** A permission that starts in the future opens nothing. The chain's clock and this device's clock both have to have passed its start. */
+export const startsAt = (chain: number, device = Date.now()) => Math.min(chain, Math.floor(device / 1000)) - 60
+
 /** Holds one reading permission for as long as it is used. Somebody who finds this page open later has to ask the wallet again. */
 export function readingKey<T extends { until: number }>(make: (now: number) => Promise<T>, idle = IDLE, clock = () => Date.now()) {
   let held: Promise<T> | undefined

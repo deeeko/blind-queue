@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { openedAmounts, readingKey } from '../src/logic/reading-key.ts'
+import { openedAmounts, readingKey, startsAt } from '../src/logic/reading-key.ts'
 
 const half = 30 * 60_000
 function setup(t) {
@@ -59,4 +59,12 @@ test('opened amounts go together with the key, and a reading under way keeps its
   opened.forget()
   assert.equal(opened.get().size, 0)
   opened.forget()
+})
+test('a permission never starts in the future, for the chain or for a device whose clock is slow or fast', () => {
+  const chain = 1_800_000_000
+  for (const off of [0, -30, -180, -3600, 180, 3600]) {
+    const start = startsAt(chain, (chain + off) * 1000)
+    assert.ok(start < chain && start < chain + off, 'a clock that is ' + off + ' seconds off')
+    assert.ok(start + 86_400 > Math.max(chain, chain + off) + 3600, 'and it still lasts')
+  }
 })

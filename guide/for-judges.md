@@ -51,11 +51,13 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online f
 
 **So is it anonymous?** No. It hides amounts, not people.
 
-**Why is the first step public?** You start with an ordinary public token, and the blockchain shows how much of it moves. Blintra shows a round amount, or your whole balance when it is small, so others learn a limit and not the exact figure. We learned this from [our own first deposit](privacy.md#found-and-fixed-our-own-first-deposit) and fixed it.
+**Why is the first step public?** You start with an ordinary public token, and the blockchain shows how much of it moves. You can do that step when the money arrives, with your whole balance, which everybody could see already. Deposits from it then show no amount. If you skip it, the deposit shows a round amount, or your whole balance when it is small, so others learn a limit and not the exact figure. We learned this from [our own first deposit](privacy.md#found-and-fixed-our-own-first-deposit) and fixed it.
 
 **What about somebody with very little money?** They are protected by the same rule. From a wallet with 30, saving 3, 10 or 30 all look the same. With only a few dollars a guess is still easy, and the app says so. [The rule](the-maths.md#the-public-amount).
 
-**And somebody who saves a lot?** One deposit holds up to 1,000, and 1,000 then means "more than 500". Whoever saves 3,000 makes three deposits, and watchers can add up the public amounts. That shows the total to within a few hundred, and different amounts do not prevent it. A deposit that uses only private money shows nothing.
+**And somebody who saves a lot?** One deposit holds up to 1,000, and 1,000 then means "more than 500". Whoever saves 3,000 makes three deposits. If each of them needs a public amount, watchers can add those up and know the total to within a few hundred. If the money was made private when it arrived, they only know that the savings are at most that much, and at most 1,000 for each deposit.
+
+**And somebody who saves every week?** That is where the order matters most. In our example of twelve weekly deposits, making money private only when it is needed leaves 3.5 of 125 possible amounts on average, and sometimes only one. Making all of it private when it arrives leaves all 125, as long as nothing is converted back. [The table](the-maths.md#the-public-amount).
 
 **What if only a few people use it?** Then guessing is easier. Encryption still hides each amount, but there are fewer people to hide among. Only more savers fix that.
 
@@ -109,7 +111,7 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online f
 
 ### Trust and control
 
-**What can the team do to my money?** In the vault: pause new deposits for a day, and nothing else. We also publish the website, so always read what your wallet asks. [Who can do what](how-it-works.md#who-can-do-what).
+**What can the builder do to my money?** In the vault: pause new deposits for a day, and nothing else. We also publish the website, so always read what your wallet asks. [Who can do what](how-it-works.md#who-can-do-what).
 
 **Who else has to be trusted?** Zama's key operators, who could read amounts, or report false ones and take the test tokens, if enough of them worked together. And the owner of the test token and of Zama's contracts, who can replace that code. [Who has to be trusted](privacy.md#who-has-to-be-trusted).
 
@@ -141,4 +143,4 @@ node contracts/ops/deploy/match.mjs
 node scripts/break-it.mjs
 ```
 
-The third command runs all contract and website checks. The fourth reads the live vault and compares it with this code, without a wallet. The fifth plants faults in throwaway copies and reports which ones the tests notice. It takes about 50 minutes on a busy laptop.
+The third command runs all contract and website checks. The fourth reads the live vault and compares it with this code, without a wallet. The fifth plants faults in throwaway copies and reports which ones the tests notice. That last one takes more than an hour on a laptop.

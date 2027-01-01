@@ -22,7 +22,7 @@ import '../styles/dashboard.css'
 import '../styles/account-tools.css'
 import { deployment, receiptState } from '../logic/network'
 import { depositLimit } from '../logic/goal-deposit'
-import { inDays, LockControl, lowGas, nameOf, PublicPart, StepNote, TestMoney, units, useLive, WithdrawSteps } from './Live'
+import { inDays, LockControl, lowGas, MakePrivate, nameOf, PublicPart, StepNote, TestMoney, units, useLive, WithdrawSteps } from './Live'
 import { shownAmount } from '../logic/public-amount'
 import { isEmergency } from '../logic/savings'
 import { emergencyFund, plannedDeposit } from '../logic/reserve'
@@ -76,6 +76,24 @@ function TestnetDashboard() {
     if(carry.current){carry.current=false;reveal()}
     return reader.discard
   },[ready,view,reader])
+  // Making money private: 'open' shows its form, 'running' shows only the step, 'sent' keeps the result there until the next step or page.
+  const [hiding,hide]=useState<'open'|'running'|'sent'>()
+  const wants=useRef(false)
+  // The form goes whenever the numbers are hidden. It must not come back with the whole balance in place of a typed part.
+  const typed=useRef<string>(undefined)
+  // Which try the page shows. One that ends after the page or the wallet changed must not touch the new one.
+  const turn=useRef<object>(undefined)
+  const settle=(next?:'open')=>{hide(next);typed.current=undefined;turn.current=undefined}
+  useEffect(()=>{settle(wants.current?'open':undefined);wants.current=false},[view])
+  // The link and the form take each other's place, so the focus moves to the heading above both.
+  const formTitle=useRef<HTMLHeadingElement>(null),earlier=useRef(hiding)
+  useEffect(()=>{
+    const before=earlier.current
+    earlier.current=hiding
+    if(before===hiding || before==='running' || before==='sent' && !hiding)return
+    formTitle.current?.scrollIntoView({block:'nearest',behavior:'instant'})
+    formTitle.current?.focus({preventScroll:true})
+  },[hiding])
   const [revision, reset] = useState(0)
   const [goals,setGoals]=useState<Goal[]>([])
   const [selected,pick]=useState(0)
@@ -165,8 +183,32 @@ function TestnetDashboard() {
   // A lock that already runs leaves later deposits flexible. One that is only planned will take them too.
   const locking=building && !!goal?.days && !goal.released && !own?.unlockAt
   const spendable=account?account.plain+account.wallet:visible?numbers:0n
+  // Anybody can send a speck of public money, so less than one is not offered. A deposit that still waits for its check goes first.
+  const offer=live && account && account.plain>=1_000_000n && !live.step?.again?account.plain:0n
+  // Nothing may push a deposit that still waits for its check off the page.
+  const broke=!!account && spendable===0n && !live?.step?.again
+  const making=hiding==='open' && !!ready && (!account || offer>0n)
+  const moving=hiding==='running'
+  const offered=offer>0n && !hiding && <p>{units(offer)} in your wallet is public. Make it private first, and others can’t see how much of it you save. <button type="button" className="earn-shortcut" disabled={live?.busy} onClick={()=>{live?.clear();settle('open')}}>Make {units(offer)} private <Icon name="arrow"/></button></p>
+  async function hideMoney(amount:bigint){
+    if(!live)return
+    const mine=turn.current={}
+    hide('running')
+    const outcome=await live.run((v,tell)=>v.makePrivate(amount,tell))
+    if(turn.current!==mine)return
+    // If nothing moved, the form comes back under the reason.
+    if(outcome==='nothing')return hide('open')
+    typed.current=undefined
+    hide('sent')
+  }
+  /** Numbers that are asked for again start fresh: the old result goes, and money that is public now can be made private. */
+  function showAgain(){
+    if(hiding==='sent'){settle();if(live?.step?.state==='done')live.clear()}
+    reveal()
+  }
   async function deposit(amount:bigint){
     if(!live||!account)return
+    settle()
     const shown=shownAmount(amount,account,exact)
     if(chosen)return void live.run((v,tell)=>v.deposit(chosen.id,amount,shown,tell))
     if(!goal)return
@@ -181,7 +223,7 @@ function TestnetDashboard() {
     if(outcome==='done')setGoals(old=>old.map(g=>g.id===id?{...g,kind:'linked'}:g))
     if(outcome==='nothing' && fresh)setGoals(old=>old.map(g=>g.id===id && g.kind!=='linked'?{kind:'draft',plan:g.plan,days:g.days}:g))
   }
-  function clearPlan(){copies.stop();choose('');mark(false);saveGoals([],0);saveAlias('');conceal(undefined);jam(false);historyItems([])}
+  function clearPlan(){copies.stop();settle();choose('');mark(false);saveGoals([],0);saveAlias('');conceal(undefined);jam(false);historyItems([])}
   // Drafts go when a wallet leaves. A connection that was declined never had one, so it takes nothing away.
   const used=useRef(false)
   if(session.account)used.current=true
@@ -246,6 +288,8 @@ function TestnetDashboard() {
   useEffect(()=>{if(dry)welcome(session.account)},[dry,session.account])
   const newcomer=maybeNew && (!unseen || dry || arrived===session.account)
   const matured=!!account?.positions.some(p=>p.unlockAt && account.time>=p.unlockAt)
+  const caption=!live||account && !account.wallet?'USDCMock · Public balance':!account?'USDCMock in your wallet':
+    account.plain?'USDCMock · '+units(account.plain)+' public, '+units(account.wallet)+' private':'USDCMock · Private, hidden from others'
   const note=live && <StepNote live={live} again={()=>void live.run(v=>v.recheck())}/>
   const steps=[
     {label:'Connect your wallet',done:!!ready},
@@ -299,11 +343,11 @@ function TestnetDashboard() {
               <img className="vaults" src={vaults} alt="" />
               <Profile key={String(visible)+alias} alias={alias} save={saveAlias} visible={visible}/>
               <h2>Wallet balance</h2>
-              <div className="amount" aria-live="polite">{visible?<span className="vault-state">{formatAmount(numbers,true)}</span>:mask}</div>
-              <p>USDCMock · Public balance</p>
-              {account && account.wallet>0n && <div className="private-wallet">
-                <p><strong>+ {units(account.wallet)}</strong> more in your private wallet balance, hidden from others.</p>
-                <button className="earn-shortcut" onClick={()=>{carry.current=true;go('Ask to withdraw')}}>Keep it private or convert it <Icon name="arrow"/></button>
+              <div className="amount" aria-live="polite">{visible?<span className="vault-state">{formatAmount(spendable,true)}</span>:mask}</div>
+              <p>{caption}</p>
+              {account && (offer>0n || account.wallet>0n) && <div className="private-wallet">
+                {offer>0n && <button className="earn-shortcut" onClick={()=>{carry.current=wants.current=true;go('Deposit')}}>Make {units(offer)} private <Icon name="arrow"/></button>}
+                {account.wallet>0n && <button className="earn-shortcut" onClick={()=>{carry.current=true;go('Ask to withdraw')}}>Keep {units(account.wallet)} private or convert it <Icon name="arrow"/></button>}
               </div>}
               <div className="reveal">
                 <button className="unlock" aria-pressed={visible} onClick={()=>{
@@ -344,12 +388,12 @@ function TestnetDashboard() {
     </> : view === 'Watch the demo' ?
       <WithdrawalPanel go={go}/> :
       view === 'Deposit' ? <div className="grid deposit-board"><Panel className="form">
-        <h2>{live?'Deposit':'Preview a deposit'}</h2>
+        <h2 ref={formTitle} tabIndex={-1}>{making || moving?'Make it private':live?'Deposit':'Preview a deposit'}</h2>
         <p>Use USDCMock on BSC Testnet. Keep tBNB for fees. <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks</a></p>
         <details className="price-check"><summary><Icon name="lock"/>What others can see <Icon name="down"/></summary>
-          <p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. {live?'What you hold in each goal stays encrypted. Making money private shows an amount, so Blintra shows a round one, or your whole public balance when it is small. Others then know the most this deposit can be, not the amount itself. They can still guess, and repeated deposits make that easier. If you choose the exact amount, they can work out the deposit. How many goals you have, which one you use and any lock dates are public. Goal names and targets are not.':'This preview sends no transaction.'}</p>
+          <p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. {live?'What you hold in each goal stays encrypted. Making money private shows an amount. If you make all of it private before you save, that is only a balance they could see already. Inside a deposit, Blintra shows a round amount, or your whole public balance when it is small. Others then know the most this deposit can be, not the amount itself. They can still guess, and repeated deposits make that easier. If you choose the exact amount, they can work out the deposit. How many goals you have, which one you use and any lock dates are public. Goal names and targets are not.':'This preview sends no transaction.'}</p>
         </details>
-        {(chosen || strangers.length>0 || goal && !hidden) && <div className="plan-links"><label>Goal <select value={chosen?.id??selected} onChange={e=>{
+        {!making && !moving && (chosen || strangers.length>0 || goal && !hidden) && <div className="plan-links"><label>Goal <select value={chosen?.id??selected} onChange={e=>{
           if(e.target.value.startsWith('0x'))return choose(e.target.value)
           choose('');if(!live)cover();pick(Number(e.target.value))}}>
           {hidden?!chosen && <option value={selected}>Choose savings</option>:goals.map((g,i)=><option key={g.plan.label} value={i}>{g.plan.label}</option>)}
@@ -357,21 +401,25 @@ function TestnetDashboard() {
           {strangers.map(p=><option key={p.id} value={p.id}>{nameOf(p.id,[])}</option>)}
         </select></label><span>{chosen||!goal||hidden?'':goal.days?live?position?.unlockAt?'Locked. New deposits to this goal stay flexible.':goal.id && !account?'Made for a lock of '+inDays(goal.days)+'. Show your numbers to see if it is running.':goal.released?'The last lock is over. This goal is not locked.':'Planned lock · '+inDays(goal.days)+'. Not locked until you start it after your deposit.':'Planned lock · '+inDays(goal.days)+' after funding. No early withdrawal or interest.':'Flexible'}</span></div>}
 
-        {!ready ? <>{live && <p>New here? After you connect, you can get 1,000 test USDCMock for free.</p>}<Button primary onClick={wallet}>Connect wallet</Button></> : <>
-          {!visible && <p>Show your wallet balance to choose an amount.{maybeNew?' If you have no USDCMock, you can get 1,000 for free after that.':''}</p>}
-          <button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : reveal()}>
+        {!ready ? <>{live && !hiding && <p>New here? After you connect, you can get 1,000 test USDCMock for free.</p>}<Button primary onClick={wallet}>Connect wallet</Button></> : <>
+          {!visible && !moving && <p>{making?'Show your numbers to choose how much to make private.':'Show your wallet balance to choose an amount.'}{maybeNew?' If you have no USDCMock, you can get 1,000 for free after that.':''}</p>}
+          <button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : showAgain()}>
             <Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}
           </button>
           {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
-          {live && (lowGas(ready.gas) || account && spendable===0n) && <TestMoney live={live} account={session.account!} gas={ready.gas} empty={!!account && spendable===0n} first={maybeNew}/>}
+          {live && (lowGas(ready.gas) || broke) && <TestMoney live={live} account={session.account!} gas={ready.gas} empty={broke} first={maybeNew}/>}
           {!live && numbers===0n && <p>Your wallet has no USDCMock. tBNB only covers network fees.</p>}
+          {hiding && note}
+          {making && account && <MakePrivate key={String(offer)} live={live!} held={offer} typed={typed.current} type={text=>{typed.current=text}} back={()=>settle()} send={amount=>void hideMoney(amount)}/>}
+          {!making && !moving && <>
           {account && account.wallet>0n && <p>{units(account.wallet)} is already private in your wallet and is used first.</p>}
           {account && !account.open && <p role="status">New deposits are paused until {new Date(account.pausedUntil*1000).toLocaleString()}. Withdrawals still work.</p>}
           {visible && live && !chosen && (!goal || hidden) && <><p>{hidden?'Show your plan to choose a goal.':strangers.length?'Choose your savings above to add to them, or set a new goal.':'Create a savings goal first. It takes a few seconds.'}</p><Button onClick={()=>go('Savings')}>{hidden?'Open Savings':'Set a savings goal'}</Button></>}
-          {visible && (!live || spendable>0n && account?.open && (chosen || goal && !hidden)) && <AmountField deposit preview={!live} live={!!live} busy={live?.busy} limit={live?depositLimit:undefined} available={spendable} onSend={amount=>void deposit(amount)} impact={(amount,fill)=>{
+          {visible && (!live || spendable>0n && account?.open && (chosen || goal && !hidden)) && <AmountField deposit preview={!live} live={!!live} busy={live?.busy} limit={live?depositLimit:undefined} available={spendable} unseen={account?.wallet} onSend={amount=>void deposit(amount)} impact={(amount,fill)=>{
             const numbers=spendable
             const reserve=<>
               <ReserveCheck wallet={numbers} proposal={amount} both={!!account} fund={emergencyHeld} building={building} locking={locking} fill={fill}/>
+              {!amount && offered}
               {account && amount && amount<=numbers && amount<=depositLimit && <PublicPart account={account} amount={amount} exact={exact} busy={!!live?.busy} choose={on=>showExact(on?session.account:undefined)}/>}
             </>
             if (!goal || hidden || !numbers || chosen) return reserve
@@ -386,10 +434,14 @@ function TestnetDashboard() {
               {reserve}
             </div>
           }}/>}
+          {!(spendable>0n && account?.open && (chosen || goal && !hidden)) && offered}
+          </>}
         </>}
-        {note}
-        {locker}
-        <p>{live?'You approve each step in your wallet. One deposit can be up to 1,000 USDCMock.':'Deposits are closed until the vault is verified.'}</p>
+        {(!hiding || !ready) && note}
+        {!making && !moving && locker}
+        {!making && !moving && <p>{live?'You approve each step in your wallet. One deposit can be up to 1,000 USDCMock.':'Deposits are closed until the vault is verified.'}</p>}
+        {/* Claiming is public. It depends on the public balance alone, so it never tells that the private money is used up. */}
+        {!making && !moving && account && account.plain<1_000_000n && spendable>0n && !live!.step?.again && <button className="earn-shortcut" disabled={live!.busy} onClick={()=>{settle();void live!.run((v,tell)=>v.mint(tell))}}>Get 1,000 more test USDCMock <Icon name="arrow"/></button>}
         <button className="earn-shortcut" onClick={()=>go('Dashboard')}>Back to dashboard <Icon name="arrow"/></button>
       </Panel><Panel className="planner pool-overview"><div className="goal-heading"><Icon name="goal"/><h2>Deposit destination</h2></div>
         {position && <div className="goal-row"><span>Saved</span><strong>{units(position.flexible+position.locked)} USDCMock</strong></div>}
@@ -433,6 +485,11 @@ function TestnetDashboard() {
       view === 'Privacy & help' ? <><Panel className="plan-help">
         <h2>Protect your savings</h2>
         <p>Your plan stays in this tab. Hide plan, in Savings, covers it on screen. It does not encrypt the plan.</p>
+        {live && <details className="price-check"><summary>What keeping money private means</summary>
+          <p>The money is still yours and still in your wallet. Only its amount is encrypted. Show my numbers reads it for you. Your wallet app may not show it. What you save from it later shows no amount and takes one confirmation.</p>
+          <p>Others still see your address, when you move it, and each amount you turn private or back. They don’t see how much is left or how much of it you save, but they can guess.</p>
+          <p>It is not saved in a goal until you deposit it. It isn’t locked and earns nothing. To spend it, convert it back in Withdrawals. That takes two steps and shows the amount.</p>
+        </details>}
         <details className="price-check"><summary>{live?'How private balances work':'How private balances would work'}</summary>
           <p>{live?'The testnet vault keeps an encrypted amount for each goal. Reading yours needs a free signature from your wallet. A proof of savings is not available.':'The local Zama prototype tracks encrypted amounts for each wallet. Reading a private balance requires authorization. The testnet vault and proof of savings are not available here.'}</p>
           <p>A future eligibility check could confirm a threshold without revealing a full balance. No proof or third-party disclosure is needed to withdraw.</p>

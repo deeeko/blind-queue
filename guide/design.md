@@ -15,6 +15,7 @@ Blintra is for someone who saves, not for someone who knows encryption. These ar
 - You can plan before you connect a wallet.
 - The dashboard shows your newest goal and leads to the rest.
 - The public amount that hides yours is already selected. Choosing the exact amount is a deliberate step.
+- **Wallet balance** is everything in your wallet, public and private. Making money private or a finished conversion does not change that number. While a conversion waits for its last step, its amount is missing from it.
 - A lock asks twice, because nobody can undo it.
 
 ## Problems we found by using it
@@ -23,7 +24,7 @@ Blintra is for someone who saves, not for someone who knows encryption. These ar
 | --- | --- |
 | Encryption froze the page for up to 39 seconds | It moved beside the page and uses several processor cores. In the same kind of test, the longest pause became 0.08 seconds |
 | Numbers hid again after 30 seconds, in the middle of a six-minute round | They stay for 15 minutes |
-| After a withdrawal, the money seemed to be missing from the dashboard | Private money in your wallet has its own line |
+| After a withdrawal, the money seemed to be missing from the dashboard | **Wallet balance** counts private money too, and says how much is public and how much is private |
 | The planner started from zero although the goal had savings | It starts from the real amount while your numbers are showing, and says what the fee takes |
 | **Create goal** turned grey when the weekly amount was missing, and the reason was off the screen | It stays active, goes to the missing field and says what to enter |
 | After **Create goal** the page stayed at its end, with the new goal out of sight | It moves to the new goal and its numbers |
@@ -39,4 +40,4 @@ The [browser tests](../web/tests) open the screens at widths from 320 to 1,920 p
 
 ## How we check a change
 
-Eight [full journeys](../contracts/test/live-journey.test.ts) drive the real screens in a real browser against the same vault code on a local chain, with simulated encryption. They cancel in the wallet, lose the network's answer, switch networks, reload halfway, have a stranger close and cancel a round, and offer the app a vault with other code. Then we look at the pictures they take, on a phone size and a laptop size.
+Ten [full journeys](../contracts/test/live-journey.test.ts) drive the real screens in a real browser against the same vault code on a local chain, with simulated encryption. They cancel in the wallet, lose the network's answer, switch networks, reload halfway, have a stranger close and cancel a round, and offer the app a vault with other code. Then we look at the pictures they take, on a phone size and a laptop size.
