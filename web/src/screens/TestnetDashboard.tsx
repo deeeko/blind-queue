@@ -318,7 +318,7 @@ function TestnetDashboard() {
               Start <span>saving.</span>
             </h2>
             <p>
-              {live?'Set a goal without a wallet, or connect to save with free test money.':'Set a goal without a wallet, or connect to check your test funds.'}
+              {live?'Set a goal without a wallet, or connect to save free test money with the amount encrypted.':'Set a goal without a wallet, or connect to check your test funds.'}
             </p>
             <img className="vaults" src={vaults} alt="" />
           </div>

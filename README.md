@@ -1,8 +1,8 @@
 # Blintra
 
-**Plan your savings. Keep goals private.**
+**Save for a goal. Hide the amount.**
 
-Blintra is a savings app on BNB Smart Chain. You save toward goals such as rent or a laptop, and the amounts stay encrypted on the blockchain. You can read your numbers. Other people cannot.
+Blintra is a savings app on BNB Smart Chain. You save toward goals such as rent or a laptop, and the amount in each goal is encrypted, so looking you up does not show it.
 
 It is for people who keep money in a wallet whose address others know: a friend who paid them, an employer, a landlord.
 

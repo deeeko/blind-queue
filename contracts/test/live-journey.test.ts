@@ -469,7 +469,7 @@ test('live screens: a brand-new wallet is shown how to get test money', async ()
   const s = await bench();
   const { page, click, says, at, reveal, world, plain, owner } = s;
   await page.goto(HOME + '/app');
-  await says('Set a goal without a wallet, or connect to save with free test money.');
+  await says('Set a goal without a wallet, or connect to save free test money with the amount encrypted.');
   await page.goto(HOME + '/deposit');
   await says('New here? After you connect, you can get 1,000 test USDCMock for free.');
   // No fee money and no test money. The first is known without a signature, the second only once numbers are shown.

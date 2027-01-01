@@ -88,5 +88,8 @@ export function verifySite(root) {
   assert.match(html, /src="\/assets\/index-[\w-]+\.js"/)
   for (const [, asset] of html.matchAll(/(?:src|href)="\/([^"]+)"/g)) assert.ok(files.includes(asset))
   assert.match(readFileSync(join(site, 'index.html'), 'utf8'), /Test money only.*Not audited/i)
+  // X and chat apps cannot follow a relative picture address, so a shared link would show no picture.
+  for (const page of ['index.html', 'dashboard.html'])
+    assert.match(readFileSync(join(site, page), 'utf8'), /property="og:image" content="https:\/\/blintra\.vercel\.app\/img\/share\.png"/)
   console.log('Verified public files, landing assets, routes and security headers:', files.length)
 }
