@@ -27,9 +27,19 @@ Researchers from TU Berlin, the Weizenbaum Institute and TRM Labs took real toke
 | Finding | Who measured | What it does not show |
 | --- | --- | --- |
 | Savings grew by 81 percentage points more for people who were offered an account that **stays locked until their goal** | [Trial at a Philippine bank](http://www.econ.yale.edu/growth_pdf/cdp917.pdf), 2003 to 2004 | After 32 months the gain was smaller and no longer certain |
+| 28% of the clients who were offered that locked account **opened it**: 202 of 710. It paid the same interest as a normal one | The same trial | Both accounts paid 4% a year, and Blintra pays nothing. A year later, half of the locked accounts held only the first deposit. The bank let people out early in an emergency. Our vault does not |
 | Families whose savings were **split into two envelopes** saved 414 rupees in 14 weeks, against 241 with one | [Field study with 146 households in India](https://www.russellsage.org/sites/default/files/u137/jmr-C-s014-s021-online.pdf), published 2011 | Cash in envelopes, collected by social workers |
 
 Blintra has both: separate goals, and locks that nobody can open early.
+
+**What speaks against a lock.** It is not for everybody:
+
+| Finding | Who measured | What it does not show |
+| --- | --- | --- |
+| When family and friends would be told about a locked account, **14% wanted it. When nobody would be told, 60% did** | [Study with 317 factory workers in Côte d’Ivoire](https://docs.iza.org/dp15743.pdf), nearly all women, working paper 2022, published 2025 | The message named the amount, which Blintra hides, and said when the money would be free. Our end date is public too, so others can know when to ask |
+| A savings box that people could open themselves raised their spending on products that prevent illness by 66%. **A locked box had no such effect** overall | [Study with 771 people in Kenya](https://www.povertyactionlab.org/evaluation/constraints-saving-health-expenditures-kenya?lang=en), 2008 to 2009 | That box opened only for health products, not on a date |
+
+So a lock in Blintra is a choice for each goal, and never the default.
 
 ## The people are already here
 

@@ -13,6 +13,7 @@
 | 1 January | We [attacked our own vault and app](self-check.md), fixed what the app and our texts got wrong, locked saved plans with the saver's wallet, and prepared a [package for an outside auditor](for-auditors.md) |
 | 1 January | **Make it private.** Money can be made private when it arrives, so later deposits that fit inside it show no amount and take one confirmation instead of three. [How much this helps](the-maths.md#the-public-amount). Before release we attacked it, and [closed a way to send the same step twice](self-check.md#the-new-step-make-it-private) |
 | 1 January | The first screen now says what Blintra does and what it hides, in words we checked against the vault. A shared link shows a picture |
+| 1 January | An honest answer to [why not just a private wallet](for-judges.md#use-case), with the studies that speak against locks next to the ones that speak for them. A page on which anybody can try to open a real lock without a wallet is built and tested locally. It appears once that lock runs on the testnet |
 
 ## Next, on the testnet
 

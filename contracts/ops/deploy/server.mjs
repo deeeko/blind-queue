@@ -14,7 +14,7 @@ const HOST = '127.0.0.1'
 const repo = resolve(import.meta.dirname, '../../..')
 const LOST_AFTER = 10 * 60 * 1000
 const FINISHED = ['failed', 'other'] // Final, and no Blintra vault came out of it.
-const HEADERS = {
+export const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
     "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',

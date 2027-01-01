@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { network } from 'hardhat';
-import { keccak256, toFunctionSelector } from 'viem';
+import { keccak256, parseAbi, toFunctionSelector } from 'viem';
 
 // The published screens, a real browser and the real contracts, on a chain inside this process.
 // Only the encryption service is a stand-in. Nothing here reaches a public network.
@@ -170,7 +170,7 @@ async function bench() {
     await click('Show my numbers');
     await page.getByRole('button', { name: 'Hide my numbers' }).first().waitFor({ timeout: 20000 });
   };
-  return { world, page, click, says, at, reveal, vault, token, plain, owner, saver, helper, pub, fhevm,
+  return { world, page, click, says, at, reveal, vault, token, plain, owner, saver, helper, pub, fhevm, swap,
     async connect(stay = false) {
       // After disconnecting, the wallet window is still open.
       if (!stay) { await page.goto(HOME + '/app'); await page.locator('header').getByRole('button', { name: 'Connect wallet' }).click(); }
@@ -1196,6 +1196,89 @@ test('live screens: a vault with other code shows no number and asks the wallet 
   await reveal();
   await page.locator('#amount').waitFor();
   assert.deepEqual(world.errors, []);
+  await s.end();
+});
+
+test('live screens: a visitor without a wallet checks a real lock, and every doubtful answer stays a doubt', async () => {
+  const s = await bench();
+  const { world, page, click, says, vault, token, plain, owner, saver, swap, fhevm, pub } = s;
+  const me = { account: saver.account }, ACL = '0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D', LIST = '0x9Adac873Ae2f737AF011f0778305Cff0B220ac36';
+  const goal = (c: string) => '0x' + c.repeat(64) as any;
+  const list = parseAbi(['function allowForDecryption(bytes32[] handles)']);
+  await plain.write.mint([owner, usd(100)]);
+  await plain.write.approve([token.address, usd(100)], me);
+  await token.write.wrap([owner, usd(100)], me);
+  for (const [id, n] of [[goal('a'), 25], [goal('b'), 40]]) {
+    const e = await fhevm.helpers.encryptUint64({ contractAddress: token.address, userAddress: owner, value: usd(n) });
+    await token.write.confidentialTransferAndCall([vault.address, e.externalEuint64, e.inputProof, '0x474f414c' + id.slice(2)], me);
+  }
+  await vault.write.lockGoal([goal('a'), await vault.read.goalBalance([goal('a')], me), 30], me);
+  const [amount, until] = await vault.read.goalTerms([owner, goal('a')]);
+  swap.push([LIST, ACL], ['0x' + '3'.repeat(40), owner], ['0x' + '4'.repeat(64), goal('a')], ['0x' + '5'.repeat(64), amount],
+    ['4102444800', String(until)], ['0x' + '6'.repeat(64), goal('b')]);
+
+  await page.goto(HOME + '/demo');
+  await says('Try to open a real lock');
+  await says('Testnet · Test money');
+  assert.equal(await page.locator('.real-lock .goal-row').count(), 0, 'Nothing is claimed before the network was asked');
+  await s.picture('40-real-lock-start');
+  world.down = true;
+  await click('Find the lock');
+  await says('The test network did not answer, so this is not a result.');
+  world.down = false;
+  world.other = true;
+  await click('Find the lock');
+  await says('The answer does not match the lock we set up');
+  world.other = false;
+  await click('Find the lock');
+  await says('Read from the test network at');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'real-first', 'The keyboard goes on with what the press brought');
+  await page.getByText('What this shows, and how to repeat it').click();
+  assert.match(await page.locator('.real-lock details').innerText(), new RegExp(goal('a')), 'The goal number can be copied');
+  await s.fits();
+  await page.getByText('What this shows, and how to repeat it').click();
+  await s.picture('41-real-lock-found');
+
+  // Before the saver makes it public, nobody can open the locked amount here.
+  await click('Show the amount');
+  await says('The answer does not match the lock we set up');
+  await saver.writeContract({ address: ACL, abi: list, functionName: 'allowForDecryption', args: [[amount]] });
+  world.down = true;
+  await click('Take the money out early');
+  await says('The test network did not answer, so this is not a result.');
+  assert.equal(await page.getByText('Refused.').count(), 0, 'A network that is down is not a refusal');
+  world.down = false;
+  await click('Take the money out early');
+  await says('Refused. We asked as the saver, and the vault says no until');
+  await click('Show the amount');
+  await says('The money is still locked. The saver made this one amount public, so anybody can read it.');
+  assert.match(await page.locator('.real-lock').innerText(), /The real amount\s+25\.00 USDCMock/);
+  await click('Show this amount too');
+  await says('Closed. The saver kept this amount private.');
+  await s.fits();
+  await s.picture('42-real-lock-done');
+  assert.doesNotMatch(await page.locator('main').innerText(), /40\.00 USDCMock/, 'The closed amount never appears');
+
+  // When the saver opens the second goal too, the page no longer claims that it is closed.
+  await saver.writeContract({ address: ACL, abi: list, functionName: 'allowForDecryption', args: [[await vault.read.goalBalance([goal('b')], me)]] });
+  await click('Show this amount too');
+  await says('The answer does not match the lock we set up');
+  assert.equal(await page.getByText('Closed. The saver').count(), 0);
+
+  // After the end the same button says so, and a released lock is no longer shown as one.
+  await s.skip(31 * 86400);
+  await click('Take the money out early');
+  await says('This lock has ended, so the saver can release the money. Until');
+  assert.equal(await page.getByText('still locked').count(), 0, 'An earlier answer does not outlive the lock');
+  assert.match(await page.locator('.real-lock').innerText(), /Lock ended/, 'The page does not go on showing what it read first');
+  assert.equal(await page.getByRole('button', { name: 'Take the money out early' }).count(), 0);
+  await vault.write.releaseGoal([goal('a')], me);
+  await page.reload();
+  await click('Find the lock');
+  await says('This lock has ended, and the saver has released the money.');
+  assert.equal(await page.getByRole('button', { name: 'Show the amount' }).count(), 0);
+  assert.deepEqual(world.prompts, [], 'No wallet is ever asked');
+  assert.ok(await pub.getBlockNumber() > 0n);
   await s.end();
 });
 

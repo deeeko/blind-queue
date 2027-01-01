@@ -149,11 +149,11 @@
 
 .workspace .withdraw-example {margin-block:20px;border-block:1px solid var(--edge)}
 .workspace .withdraw-example > summary {cursor:pointer;font-weight:650;padding:16px 0}
-.workspace .withdraw-example .account-card {max-width:760px;margin:0 0 20px}
+.workspace :is(.withdraw-example .account-card,.real-lock) {max-width:760px;margin:0 0 20px}
 .workspace .withdraw-steps {list-style:none;display:flex;gap:8px 16px;flex-wrap:wrap;padding:0;margin:20px 0;color:var(--quiet);font-size:14px}
 .workspace .withdraw-steps li {padding-block:5px;border-bottom:2px solid var(--edge)}
 .workspace .withdraw-steps [aria-current] {color:var(--accent);font-weight:700;border-color:currentColor}
-.workspace .withdraw-example .goal-row {display:flex;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--edge);font-variant-numeric:tabular-nums}
+.workspace :is(.withdraw-example,.real-lock) .goal-row {display:flex;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--edge);font-variant-numeric:tabular-nums}
 .workspace .withdraw-actions {display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
 .workspace .withdraw-actions .primary {background:var(--accent);color:var(--bg)}
 .workspace .withdraw-actions button {min-height:44px}
@@ -178,3 +178,9 @@
 .workspace #convert-part {margin-top:16px}
 .workspace #convert-part .plan-links {gap:8px;margin-top:12px}
 .workspace #convert-part .plan-links button {min-height:44px;padding:10px 14px}
+.workspace .real-lock section {margin-top:28px}
+.workspace .real-lock h3 {font-size:18px;margin:0 0 4px}
+.workspace .real-lock .withdraw-actions button:only-child {grid-column:1 / -1}
+.workspace .real-lock p[role=status]:empty {margin:0}
+.workspace .real-lock p .icon {color:var(--accent);vertical-align:-.2em}
+.workspace .real-lock p a {color:var(--accent);text-decoration:underline;text-underline-offset:3px}

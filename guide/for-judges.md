@@ -37,7 +37,13 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online f
 
 **Why not just use a second wallet?** Its balance is public too, and the payment that fills it links the two.
 
-**Why not keep the private token in your own wallet?** That hides the balance, with no fee and no wait. The vault adds separate goals, locks that nobody can open early, and a fair rule for a pool that could run short.
+**Why not keep the private token in your own wallet?** That already hides the amount, with no Blintra fee and no wait. If you never want a lock, it may be all you need. What it cannot do is stop you from sending it. In Blintra you can lock a goal for 1 to 365 days: the amount stays encrypted, the end date is public, and the vault has no way to release the money early, for you or for us.
+
+**Who would lock money for no interest?** We do not know yet, because nobody has asked savers about our lock. The nearest evidence: a Philippine bank offered 710 clients an account that stays locked until their goal. It paid 4% a year, the same as a normal one. 202 of them, 28%, opened it, and a year later half of those accounts held only the first deposit. [Sources, and what speaks against locks](the-need.md#goals-and-locks-help-people-save).
+
+**Does a public lock prove that somebody has savings?** No. An empty goal can be locked too, and it looks the same. It proves only that what was in the goal when the lock started cannot leave the vault before the date. Money added later is not locked.
+
+**Could a simpler contract do this?** For one locked amount, yes. OpenZeppelin publishes [a wallet that releases encrypted tokens over time](https://docs.openzeppelin.com/confidential-contracts/api/finance). Blintra adds a finished app and several goals under one wallet.
 
 **Why save here if there is no interest?** For privacy and discipline: goals, locks and a planner. The vault does not lend or invest, so there is nothing to pay interest from, and we will not pretend otherwise. [Yield is on the roadmap](roadmap.md#ideas-we-want-to-build) only if it can stay private.
 

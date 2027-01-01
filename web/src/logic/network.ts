@@ -28,9 +28,9 @@ export function explorer(kind: 'address' | 'tx', value: string) {
     return null
   return network.scan + '/' + kind + '/' + value
 }
-function rpcReader(call: typeof fetch) {
+export function rpcReader(call: typeof fetch) {
   let sequence = 0
-  return async function read(method: string, params: (string | boolean | {to: Address; data: string})[] = []) {
+  return async function read(method: string, params: (string | boolean | {to: Address; data: string; from?: Address})[] = []) {
     const id = ++sequence
     const resp = await call(network.rpc, {
       method: 'POST',
@@ -45,7 +45,8 @@ function rpcReader(call: typeof fetch) {
     const body = await resp.json()
     if (body?.jsonrpc !== '2.0' || body.id !== id || 'error' in body ||
         (body.result == null && !(method === 'eth_getTransactionReceipt' && body.result === null)))
-      throw Error('Incomplete response')
+      // A contract that refuses answers with its own code. Only the demo lock reads it.
+      throw Object.assign(Error('Incomplete response'), { refusal: body?.id === id ? body.error?.data : undefined })
     return body.result
   }
 }

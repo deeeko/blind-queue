@@ -15,7 +15,7 @@ import assert from 'node:assert/strict'
 const root = resolve(import.meta.dirname, '..')
 const Q = 'contracts/contracts/WithdrawalQueue.sol', G = 'contracts/contracts/GoalVault.sol'
 const S = 'contracts/contracts/SavingsVault.sol', V = 'contracts/contracts/BlintraVault.sol'
-const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', K = 'web/src/logic/reading-key.ts', L = 'web/src/screens/Live.tsx', T = 'web/src/screens/TestnetDashboard.tsx'
+const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', K = 'web/src/logic/reading-key.ts', L = 'web/src/screens/Live.tsx', T = 'web/src/screens/TestnetDashboard.tsx', Y = 'web/src/logic/demo-lock.ts'
 
 // Behaviour tests only, closest to the live vault first. Comparing code hashes would catch every fault for a boring reason.
 const behaviour = ['open-vault', 'goal-vault', 'attack', 'flow', 'private-account', 'vault', 'wrapper', 'random']
@@ -140,6 +140,12 @@ export const faults = [
     find: 'if (await patient(() => allowance(blockNumber)).catch(() => amount) !== amount)', put: 'if (await patient(() => allowance(blockNumber)).catch(() => amount) < amount)' },
   { id: 'slow-clock', area: 'App', file: K, what: 'On a device with a slow clock, money becomes private that the page cannot read', run: 'unit reading-key',
     find: 'Math.min(chain, Math.floor(device / 1000)) - 60', put: 'Math.min(chain, device) - 60' },
+  { id: 'any-refusal', area: 'Demo', file: Y, what: 'The demo page calls every failure a refusal by the vault', run: 'unit demo-lock',
+    find: "if ((error as { refusal?: unknown }).refusal === TOO_EARLY) return { seen, refused: true }", put: "if (error) return { seen, refused: true }" },
+  { id: 'not-closed', area: 'Demo', file: Y, what: 'The demo page calls an amount closed that everybody can read', run: 'unit demo-lock',
+    find: 'if (visitor || everybody || ', put: 'if (visitor || ' },
+  { id: 'another-lock', area: 'Demo', file: Y, what: 'The demo page shows a lock that is not the one on record', run: 'unit demo-lock',
+    find: "      if (amount !== s.amount || until !== s.until) throw new Mismatch('Another lock')\n", put: '' },
   { id: 'blind-trust', area: 'App', file: D, what: 'The app says “Deposited” without checking that both balances changed by the amount', run: 'unit goal-deposit',
     find: 'before.wallet - after.wallet !== amount || after.flexible - before.flexible !== amount ||', put: '' },
 ]

@@ -23,6 +23,7 @@ import '../styles/account-tools.css'
 import { deployment, receiptState } from '../logic/network'
 import { depositLimit } from '../logic/goal-deposit'
 import { inDays, LockControl, lowGas, MakePrivate, nameOf, PublicPart, StepNote, TestMoney, units, useLive, WithdrawSteps } from './Live'
+import { RealLock } from './RealLock'
 import { shownAmount } from '../logic/public-amount'
 import { isEmergency } from '../logic/savings'
 import { emergencyFund, plannedDeposit } from '../logic/reserve'
@@ -386,7 +387,7 @@ function TestnetDashboard() {
       {items.length>0 && <button className="last-action" onClick={()=>go('Activity')}><Icon name="activity"/>View activity<Icon name="arrow"/></button>}
       <button className="savings-map savings-link" onClick={()=>go('Savings')}><Icon name="goal"/><strong>Plan my savings</strong><Icon name="arrow"/></button>
     </> : view === 'Watch the demo' ?
-      <WithdrawalPanel go={go}/> :
+      <><RealLock/><WithdrawalPanel go={go}/></> :
       view === 'Deposit' ? <div className="grid deposit-board"><Panel className="form">
         <h2 ref={formTitle} tabIndex={-1}>{making || moving?'Make it private':live?'Deposit':'Preview a deposit'}</h2>
         <p>Use USDCMock on BSC Testnet. Keep tBNB for fees. <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks</a></p>

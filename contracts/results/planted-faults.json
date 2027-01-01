@@ -560,6 +560,36 @@
     "said": "AssertionError [ERR_ASSERTION]: a clock that is -180 seconds off generatedMessage: false,"
   },
   {
+    "id": "any-refusal",
+    "area": "Demo",
+    "what": "The demo page calls every failure a refusal by the vault",
+    "file": "web/src/logic/demo-lock.ts",
+    "caught": true,
+    "by": "“refused” needs the vault’s own refusal and a lock that is running",
+    "where": "demo-lock",
+    "said": "AssertionError [ERR_ASSERTION]: Missing expected rejection. generatedMessage: false,"
+  },
+  {
+    "id": "not-closed",
+    "area": "Demo",
+    "what": "The demo page calls an amount closed that everybody can read",
+    "file": "web/src/logic/demo-lock.ts",
+    "caught": true,
+    "by": "an amount counts as closed only when the saver and the vault may read and nobody made it public",
+    "where": "demo-lock",
+    "said": "AssertionError [ERR_ASSERTION]: Missing expected rejection (Mismatch): {\"open\":{\"0x7777777777777777777777777777777777777777777777777777777777777777\":\"0x0000000000000000000000000000000000000000000000000000000000000001\"}} "
+  },
+  {
+    "id": "another-lock",
+    "area": "Demo",
+    "what": "The demo page shows a lock that is not the one on record",
+    "file": "web/src/logic/demo-lock.ts",
+    "caught": true,
+    "by": "a wrong network, other code, another lock or a strange answer is never shown as ours",
+    "where": "demo-lock",
+    "said": "AssertionError [ERR_ASSERTION]: Missing expected rejection (Mismatch): {\"terms\":\"0x777777777777777777777777777777777777777777777777777777777777777700000000000000000000000000000000000000000000000000000000000007d0\"} genera"
+  },
+  {
     "id": "blind-trust",
     "area": "App",
     "what": "The app says “Deposited” without checking that both balances changed by the amount",

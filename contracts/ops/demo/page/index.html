@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Show one lock on the demo page</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/page.css">
+  <script type="module" src="/page.js"></script>
+</head>
+<body>
+  <header><img src="/mark.svg" alt="" width="36" height="36"><strong>Blintra</strong></header>
+  <main>
+    <div class="intro">
+      <h1>Show one lock. <span>Keep the rest closed.</span></h1>
+      <p>Your demo wallet sends one transaction. After that, everybody can read the amount in one of its locks, and the demo page can open it without a wallet.</p>
+      <p class="honest">BNB Smart Chain Testnet, chain 97. Test money. Not audited.</p>
+    </div>
+    <section class="panel action" aria-labelledby="action-title">
+      <div id="action"><h2 id="action-title" tabindex="-1">Getting ready</h2></div>
+      <p id="news" role="status" aria-live="polite"></p>
+      <noscript><p>This page needs JavaScript to talk to your wallet.</p></noscript>
+    </section>
+    <div class="facts">
+      <section>
+        <h2>What changes</h2>
+        <ul>
+          <li>The amount in one lock becomes readable by everybody, for ever. Nobody can take that back.</li>
+          <li>The money stays locked, and it stays yours.</li>
+          <li>Your other goals stay closed.</li>
+        </ul>
+      </section>
+      <p class="never">This page never asks for a private key, recovery phrase or password.</p>
+    </div>
+  </main>
+</body>
+</html>

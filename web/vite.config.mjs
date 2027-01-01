@@ -124,6 +124,7 @@ export default defineConfig(({ mode }) => ({
         // Checks the read-only screens, whatever vault is recorded.
         if (mode === 'closed' && id === '../deployment.json') return '\0closed'
         if (mode === 'rehearsal' && id === '../deployment.json') return resolve('tests/rehearsal/deployment.json')
+        if (mode === 'rehearsal' && id === '../demo-lock.json') return resolve('tests/rehearsal/demo-lock.json')
       },
       load(id) {
         if (id === '\0closed') return 'export default null'

@@ -1,5 +1,6 @@
 import { poolNames, type SamplePool } from '../logic/pool'
 import { deployment } from '../logic/network'
+import { demoLock } from '../logic/demo-lock'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Consent } from './Consent'
 import { WalletCheck } from './WalletCheck'
@@ -153,7 +154,7 @@ export function Shell({
             <h1 tabIndex={-1}>{title(view)}</h1>
             <span className="sample">
               <Icon name="round" />
-              {testnet ? (view === 'Watch the demo' ? 'Illustration · sample numbers' : deployment ? 'Testnet · Test money' : 'Testnet · Read only') : connected && view !== 'Watch the demo'
+              {testnet ? (view === 'Watch the demo' && !demoLock ? 'Illustration · sample numbers' : deployment ? 'Testnet · Test money' : 'Testnet · Read only') : connected && view !== 'Watch the demo'
                 ? 'Example with sample numbers · Wallet ' + account + ' · ' + poolNames[mode]
                 : 'Example with sample numbers'}
             </span>

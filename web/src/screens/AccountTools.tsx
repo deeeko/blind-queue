@@ -8,6 +8,7 @@ import {progress,type Plan} from '../logic/savings'
 import type {View} from './Shell'
 import {TransactionLookup,type Lookup} from './Evidence'
 import {deployment,explorer} from '../logic/network'
+import {demoLock} from '../logic/demo-lock'
 import {ended,steps} from '../logic/activity-history'
 import {inDays} from './Live'
 
@@ -154,7 +155,7 @@ export function WithdrawalPanel({go,compact=false,goal,steps,summary}:{go:Go;com
     <Panel className="form">
       <h2>Withdrawal access</h2>
       {steps ?? <>{goal && <p>{goal.plan.label} · Unfunded plan. {goal.days?'Release the locked amount to this goal after maturity.':''}</p>}
-      <p>{deployment?'This page shows samples only. Your own requests are in Withdrawals.':'No verified vault is connected. Requests and collection are closed.'}</p></>}
+      <p>{deployment?(demoLock?'The round below is a sample.':'This page shows samples only.')+' Your own requests are in Withdrawals.':'No verified vault is connected. Requests and collection are closed.'}</p></>}
       <details className="price-check"><summary>Round status</summary>
         <p>{steps||deployment?'':'No verified round yet. '}You can request from one source per round, up to your available savings. Requests from the same source add up. The fee is 1/256 of the gross payout, rounded down.</p>
         <p>Settlement returns any unallocated amount to its source. A voided round returns the full request at settlement. Collection pays all ready amounts together. If only part arrives, the rest stays owed.</p>

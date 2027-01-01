@@ -32,8 +32,14 @@ On a public blockchain, anyone who knows your wallet address can watch your savi
 - **Goals with hidden amounts.** Each goal has its own encrypted balance. Its name and target stay in your browser.
 - **Deposits that do not give you away.** Make your money private when it arrives, and what you save from it later shows no amount. If you skip that, Blintra shows a round number, or your whole balance when that is small.
 - **One fair share.** Withdrawals are paid together. If a pool is short when a round is worked out, everybody in it gets the same fraction, however fast they are.
-- **Locks nobody can open early,** including us. From 1 to 365 days.
+- **Locks nobody can open early,** not you and not us. From 1 to 365 days. The amount stays encrypted, the end date is public.
 - **Savings Planner and Reserve Check.** See how long a goal takes, and how much you can set aside and still pay your bills.
+
+## Why not just a private wallet?
+
+A private token in your own wallet already hides the amount, with no Blintra fee and no wait. If you never want a lock, that may be all you need.
+
+What it cannot do is stop you from spending it. In Blintra you can lock a goal: the amount stays encrypted, and the vault has no way to release the money early, for you or for us. [Do people want that?](guide/the-need.md#goals-and-locks-help-people-save)
 
 ## See it in two minutes
 
@@ -94,8 +100,8 @@ The live vault never lends money out, so a round there pays in full, minus a fee
 | A deposit can show a round amount instead of the exact one | [The public step](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d), then [the deposit](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87) | 100 made private, then a deposit without an amount. [What can weaken it](guide/privacy.md#what-someone-could-still-guess) |
 | The live vault runs this code | [Sourcify](https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), or run [`match.mjs`](contracts/ops/deploy/match.mjs) | A match |
 | The vault gives nobody, including us, a way to take or read savings | [Vault tests](contracts/test/open-vault.test.ts) | Strangers and the wallet that deployed the vault are refused |
-| The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 273 checks on 1 January 2027 |
-| The checks notice real faults | [We broke it on purpose](guide/security.md#we-broke-it-on-purpose) | 57 of 57 planted faults caught. The first run missed four, and that led to new tests |
+| The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 282 checks on 1 January 2027 |
+| The checks notice real faults | [We broke it on purpose](guide/security.md#we-broke-it-on-purpose) | 60 of 60 planted faults caught. The first run missed four, and that led to new tests |
 
 ## Limits
 
