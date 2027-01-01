@@ -26,6 +26,7 @@ Blintra is for someone who saves, not for someone who knows encryption. These ar
 | After a withdrawal, the money seemed to be missing from the dashboard | Private money in your wallet has its own line |
 | The planner started from zero although the goal had savings | It starts from the real amount while your numbers are showing, and says what the fee takes |
 | **Create goal** turned grey when the weekly amount was missing, and the reason was off the screen | It stays active, goes to the missing field and says what to enter |
+| After **Create goal** the page stayed at its end, with the new goal out of sight | It moves to the new goal and its numbers |
 | Somebody with less than 100 had to show the exact amount saved | Everyone sees the whole small balance instead, which was public anyway |
 | One press wiped the activity list, and a long list filled the page | It asks first, and older steps fold away |
 | The reserve check warned against saving into an emergency fund | It treats that money as part of the reserve |

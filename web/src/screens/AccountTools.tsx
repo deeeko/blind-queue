@@ -1,6 +1,6 @@
 import {deleteDraft,type PlanState} from '../logic/goal-deletion'
 import {calculate,cash,fullCash,start,otherRequests} from '../logic/pool'
-import {useState,type ReactNode} from 'react'
+import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {Editor} from './Savings.tsx'
 import {Button,Icon,Panel} from './ui'
 import {formatAmount} from '../logic/amount'
@@ -30,6 +30,15 @@ export function GoalPanel({goals,selected,save,pick,go,funding}:{
     edit(add || !goal?.days?'':String(goal.days))
     agree(false);tell('');change(add?'add':'edit')
   }
+  // The form is longer than the goal it makes. Without this the page stays at its end, as if nothing had happened.
+  const name=useRef<HTMLSelectElement>(null),before=useRef(mode)
+  useEffect(()=>{
+    const wrote=before.current==='add'||before.current==='edit'
+    before.current=mode
+    if(!wrote||mode!=='summary')return
+    name.current?.scrollIntoView({block:'start',behavior:'instant'})
+    name.current?.focus({preventScroll:true})
+  },[mode])
   if(mode==='add'||(mode==='edit'&&goal?.kind==='draft')) return <Editor planning plan={mode==='edit'?goal.plan:null} balance={0n}
     emergency={mode==='add'?()=>{edit('');agree(false);tell('')}:undefined}
     options={<>
@@ -60,7 +69,7 @@ export function GoalPanel({goals,selected,save,pick,go,funding}:{
   return <div className="goal-summary">
     <div className="planner-goal goal-picker">
       <Icon name="goal"/>
-      <select aria-label="Selected savings goal" value={selected} onChange={e=>{pick(Number(e.target.value));change('summary')}}>
+      <select ref={name} aria-label="Selected savings goal" value={selected} onChange={e=>{pick(Number(e.target.value));change('summary')}}>
         {goals.map(({plan:p},i)=><option key={p.label} value={i}>{p.label}</option>)}
       </select>
       <button onClick={()=>startEdit(true)}>+ Add goal</button>

@@ -312,6 +312,13 @@ test('read-only release has no sample account path, even through old action link
   await click('Create goal')
   assert.equal(await page.locator('#recorded').count(),0)
   await page.getByText(/8 weeks from zero/).waitFor()
+  // The new goal is on the screen, below the bar, with its numbers. Otherwise it looks as if nothing happened.
+  const onScreen=()=>page.evaluate(()=>{
+    const bar=document.querySelector('header').getBoundingClientRect().bottom
+    return [...document.querySelectorAll('.goal-picker select, .goal-stats')].map(e=>e.getBoundingClientRect()).every(at=>at.top>=bar&&at.bottom<=innerHeight)
+  })
+  assert.ok(await onScreen())
+  assert.equal(await page.evaluate(()=>document.activeElement.selectedOptions?.[0].text),'Laptop')
   await click('Hide plan')
   assert.doesNotMatch(await page.locator('main').innerText(),/Laptop|400.00/)
   await click('Show plan')
@@ -336,6 +343,7 @@ test('read-only release has no sample account path, even through old action link
   await page.getByRole('checkbox').check()
   await click('Create goal')
   await page.getByText(/Planned lock · 90 days/).waitFor()
+  assert.ok(await onScreen())
   await click('Preview funding')
   assert.equal(await page.locator('select option:checked').innerText(),'Rent')
   assert.deepEqual(await page.evaluate(()=>window.calls),planningCalls)

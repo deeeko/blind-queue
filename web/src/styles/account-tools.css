@@ -1,4 +1,4 @@
-.workspace main :is(button,input,a,summary),
+.workspace main :is(button,input,select,a,summary),
 .workspace main h1 { scroll-margin-block-start:calc(var(--bar) + 16px); }
 .workspace .account-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:18px;align-items:stretch}
 .workspace .account-card {padding:var(--pad);min-width:0;overflow-wrap:anywhere}
