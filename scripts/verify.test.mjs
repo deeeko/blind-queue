@@ -8,6 +8,7 @@ test('unsafe output roots, changed destinations and weakened headers stop verifi
   for (const change of [
     c => { c.outputDirectory = '.' },
     c => { c.rewrites[0].destination = '/index.html' },
+    c => { c.redirects = [] },
     c => { c.headers[0].headers = [] },
     c => { c.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value += '; connect-src *' },
   ]) {

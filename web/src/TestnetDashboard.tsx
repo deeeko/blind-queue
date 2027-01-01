@@ -22,7 +22,8 @@ import './dashboard.css'
 import './account-tools.css'
 import { deployment, receiptState } from './network'
 import { depositLimit } from './goal-deposit'
-import { LockControl, nameOf, StepNote, units, useLive, WithdrawSteps } from './Live'
+import { LockControl, nameOf, PublicPart, StepNote, units, useLive, WithdrawSteps } from './Live'
+import { shownAmount } from './public-amount'
 import type { Account } from './vault-client'
 
 const SavingsBoard=lazy(()=>import('./SavingsBoard').then(m=>({default:m.SavingsBoard})).catch(()=>({
@@ -127,7 +128,11 @@ function TestnetDashboard() {
     reader.hide()
     void reader.reveal(live?live.read:ready.publicBalance)
   }
-  useEffect(()=>{live?.clear()},[view])
+  // A deposit shows a round public amount unless the saver picks the exact one for this visit to the page.
+  // The choice belongs to one wallet, so a look at another tab keeps it and another account never inherits it.
+  const [exactFor,showExact]=useState<string>()
+  const exact=!!session.account && exactFor===session.account
+  useEffect(()=>{live?.clear();showExact(undefined)},[view])
   const [other,choose]=useState('')
   const [funded,mark]=useState(false)
   useEffect(()=>{
@@ -142,14 +147,15 @@ function TestnetDashboard() {
   const fixed=account?.positions.reduce((sum,p)=>sum+p.locked,0n)??0n
   const spendable=account?account.plain+account.wallet:visible?numbers:0n
   async function deposit(amount:bigint){
-    if(!live)return
-    if(chosen)return void live.run((v,tell)=>v.deposit(chosen.id,amount,tell))
+    if(!live||!account)return
+    const shown=shownAmount(amount,account,exact)
+    if(chosen)return void live.run((v,tell)=>v.deposit(chosen.id,amount,shown,tell))
     if(!goal)return
     // A random public number stands for the goal. Its name and target never leave this device.
     const id=goal.id??'0x'+Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('') as `0x${string}`
     const fresh=!goal.id
     // The goal keeps its number only once the deposit itself reaches the wallet. An older number is never dropped.
-    const outcome=await live.run((v,tell)=>v.deposit(id,amount,tell,()=>{
+    const outcome=await live.run((v,tell)=>v.deposit(id,amount,shown,tell,()=>{
       if(fresh)setGoals(old=>old.map(g=>g===goal?{...g,id,kind:'pending'}:g))
     }))
     if(outcome==='done')setGoals(old=>old.map(g=>g.id===id?{...g,kind:'linked'}:g))
@@ -307,7 +313,7 @@ function TestnetDashboard() {
         <h2>{live?'Deposit':'Preview a deposit'}</h2>
         <p>Use USDCMock on BSC Testnet. Keep tBNB for fees. <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks</a></p>
         <details className="price-check"><summary><Icon name="lock"/>What others can see <Icon name="down"/></summary>
-          <p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. {live?'What you hold in each goal stays encrypted. If you make money private and deposit it straight away, anyone can work out that deposit. How many goals you have, which one you use and any lock dates are public. Goal names and targets are not.':'This preview sends no transaction.'}</p>
+          <p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. {live?'What you hold in each goal stays encrypted. Making money private shows its amount, so Blintra offers a round one. Others can then guess a range, not the exact amount you saved. If your public balance is too small to round up, or you choose the exact amount, they can work out the deposit. How many goals you have, which one you use and any lock dates are public. Goal names and targets are not.':'This preview sends no transaction.'}</p>
         </details>
         {(chosen || strangers.length>0 || goal && !hidden) && <div className="plan-links"><label>Goal <select value={chosen?.id??selected} onChange={e=>{
           if(e.target.value.startsWith('0x'))return choose(e.target.value)
@@ -331,7 +337,10 @@ function TestnetDashboard() {
           {visible && live && !chosen && (!goal || hidden) && <><p>{hidden?'Show your plan to choose a goal.':'Create a savings goal first. It takes a few seconds.'}</p><Button onClick={()=>go('Savings')}>{hidden?'Open Savings':'Set a savings goal'}</Button></>}
           {visible && (!live || spendable>0n && account?.open && (chosen || goal && !hidden)) && <AmountField deposit preview={!live} live={!!live} busy={live?.busy} limit={live?depositLimit:undefined} available={spendable} onSend={amount=>void deposit(amount)} impact={(amount,fill)=>{
             const numbers=spendable
-            const reserve=<ReserveCheck wallet={numbers} proposal={amount} fill={fill}/>
+            const reserve=<>
+              <ReserveCheck wallet={numbers} proposal={amount} fill={fill}/>
+              {account && amount && amount<=numbers && amount<=depositLimit && <PublicPart account={account} amount={amount} exact={exact} busy={!!live?.busy} choose={on=>showExact(on?session.account:undefined)}/>}
+            </>
             if (!goal || hidden || !numbers || chosen) return reserve
             const {contribution}=goal.plan
             const already=position?position.flexible+position.locked:0n

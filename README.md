@@ -63,8 +63,6 @@ Every row preserves the equation. Rejected or replayed settlements must leave al
 | Local contracts | Exercise encrypted accounting with the development simulator. A browser test takes a saver through deposit, withdrawal and conversion. |
 | [Hosted app](https://blintra.vercel.app) | Savings goals, encrypted deposits, withdrawal rounds and conversion on BSC Testnet. Not audited. Nothing here has cash value. |
 
-**Returning users.** Browser storage is specific to the site address. If you saved a plan on the [previous address](https://blind-queue.vercel.app), open it there in the original browser profile. Changing the address does not move a local plan or affect blockchain balances.
-
 ## Savings and returns
 
 Blintra pays no interest on savings or locks. Savings Planner estimates the weekly or monthly contribution needed for a target, or the time needed at a chosen contribution. Entered progress is hypothetical. It cannot invest funds. Withdrawal allocations describe how much of a request can be paid, and collection is a separate step.
@@ -79,7 +77,7 @@ Use a dedicated test wallet on BNB Smart Chain Testnet (97). [Zama’s event pag
 | USDCMock | [Public test token](https://testnet.bscscan.com/address/0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc#writeContract) | Wallet funds for testing |
 | cUSDCMock | [Confidential wrapper](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) | Wrap USDCMock at 1:1. Both tokens have six decimals. |
 
-The app can show the public wallet balance. A wrap makes the conversion amount public and reduces that balance. Wrapped funds are not a vault deposit. The Deposit screen wraps only the missing part and then deposits it.
+The app can show the public wallet balance. A wrap makes the conversion amount public and reduces that balance. Wrapped funds are not a vault deposit. The Deposit screen uses private tokens first. When they run short it offers to wrap a [round amount](web/src/public-amount.ts), and the saver can choose the exact missing part instead.
 
 ### The self-service vault
 

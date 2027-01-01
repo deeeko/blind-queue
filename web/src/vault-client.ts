@@ -2,6 +2,7 @@ import { createPublicClient, createWalletClient, custom, encodeFunctionData, htt
   BaseError, ContractFunctionRevertedError, InsufficientFundsError, type Hex, type PublicClient, type TransactionReceipt } from 'viem'
 import { bscTestnet } from 'viem/chains'
 import { network, type Address, type Target } from './network'
+import { formatAmount } from './amount'
 import { depositLimit, goalDeposit } from './goal-deposit'
 import { positions } from './goal-positions'
 import type { Cipher, Pair } from './cipher'
@@ -64,6 +65,8 @@ const refusals: Record<string, string> = {
   InvalidGoal: 'This goal changed. Show your numbers again.', TermUnavailable: 'This lock has not ended yet.',
 }
 const kept = 'Collected. The money is now in your private wallet balance and its amount is still hidden. Keep it private, or convert it below to spend it.'
+const changed = 'Your balance changed. Enter the amount again.'
+const digits = (amount: bigint) => formatAmount(amount, amount % 10000n !== 0n)
 const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
 /** Zama's service learns about a new amount a few seconds after the chain does. A refusal by the saver is never repeated. */
 async function patient<T>(job: () => Promise<T>) {
@@ -267,21 +270,28 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       await act({ address: plain, abi: plainAbi, functionName: 'mint', args: [owner, 1_000_000_000n] }, tell, 'Getting 1,000 USDCMock.')
       return '1,000 USDCMock added. It has no cash value.'
     },
-    /** Uses private wallet money first and makes only the missing part private. A repeat starts from what is really there. */
-    async deposit(goal: Hex, amount: bigint, tell: Tell, leaving?: () => void) {
+    /** Uses private wallet money first. `shown` is the public amount the saver saw on screen, zero when there was none.
+     *  It may cover more than the missing part, never less. A repeat starts from what is really there. */
+    async deposit(goal: Hex, amount: bigint, shown: bigint, tell: Tell, leaving?: () => void) {
       deposit = undefined
       const start = await read()
       if (!start.open) throw new Stop(refusals.Paused)
-      if (amount <= 0n || amount > depositLimit || amount > start.plain + start.wallet) throw new Stop('Your balance changed. Enter the amount again.')
+      if (amount <= 0n || amount > depositLimit || amount > start.plain + start.wallet) throw new Stop(changed)
       const missing = amount > start.wallet ? amount - start.wallet : 0n
+      const wrapped = missing && shown
+      // What the saver agreed to show must still fit. Never show a different amount instead.
+      if (wrapped < missing || wrapped > start.plain) throw new Stop(changed)
+      const rest = start.wallet + wrapped - amount
       // Zama's service has to accept the encrypted amount first, so an outage stops here, before any money moves.
       tell(locking)
       const ready = await sealed(token, amount)
       if (missing) {
+        // An exact amount is left out, because these lines stay on screen after the saver hides the numbers.
+        const part = wrapped > missing ? digits(wrapped) + ' USDCMock' : 'this amount'
         const allowed = await client.readContract({ address: plain, abi: plainAbi, functionName: 'allowance', args: [owner, token] })
-        if (allowed < missing) await act({ address: plain, abi: plainAbi, functionName: 'approve', args: [token, missing] }, tell, 'Step 1 of 3: allow this amount only.')
-        await act({ address: token, abi: tokenAbi, functionName: 'wrap', args: [owner, missing] }, tell, 'Step 2 of 3: make it private.')
-          .catch(error => { throw error instanceof Stop && !error.maybe ? partway(error, 'Your money did not move.') : error })
+        if (allowed !== wrapped) await act({ address: plain, abi: plainAbi, functionName: 'approve', args: [token, wrapped] }, tell, 'Step 1 of 3: allow ' + part + ' only.')
+        await act({ address: token, abi: tokenAbi, functionName: 'wrap', args: [owner, wrapped] }, tell, 'Step 2 of 3: make ' + part + ' private.')
+          .catch(error => { throw error instanceof Stop && !error.maybe ? partway(error, 'Your money did not move. The amount you allowed is public.') : error })
       }
       const last = missing ? 'Step 3 of 3: deposit.' : 'Deposit.'
       const halfway = 'Your money is already private and safe in your wallet. Enter the same amount to finish, or convert it back in Withdrawals.'
@@ -336,7 +346,11 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       const check = async () => {
         refused = undefined
         const outcome = await controller.confirm()
-        if (outcome === 'credited') { deposit = undefined; return 'Deposited. Your private savings went up by exactly this amount.' }
+        if (outcome === 'credited') {
+          deposit = undefined
+          // No private figure here: this message stays on screen after the saver hides the numbers.
+          return 'Deposited. Your private savings went up by exactly this amount.' + (rest ? ' The rest stays private in your wallet for next time.' : '')
+        }
         const reason = refused as Stop | undefined
         if (reason && reason.message !== unsure) { deposit = undefined; controller.dispose(); throw missing ? partway(reason, halfway) : reason }
         if (returned) { deposit = undefined; throw new Stop('The vault returned this deposit to your private wallet balance. Nothing was lost.') }
@@ -377,6 +391,8 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       return 'Released to the same goal. You can now ask to withdraw it.'
     },
     async convert(amount: bigint, tell: Tell) {
+      const { wallet } = await read()
+      if (amount <= 0n || amount > wallet) throw new Stop(changed)
       tell('Step 1 of 2. ' + locking)
       const [handle, proof] = await sealed(token, amount)
       const first = 'Step 1 of 2: ask to convert.'
@@ -387,13 +403,18 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       const receipt = await settled(hash, next => { keep(sentOff, owner, next); drop(sentOff, hash); hash = next })
       const id = file(hash, receipt)
       if (!id) throw new Stop('The conversion started but its number is missing. Keep the transaction hash.')
-      return this.complete(id, tell)
+      return await this.complete(id, tell) + (wallet > amount ? ' The rest stays private.' : '')
     },
     async complete(id: Hex, tell: Tell) {
       tell('Step 2 of 2. Waiting for the public result…')
       let result
       try { result = await patient(async () => (await cipher()).publish(id)) } catch {
         throw new Stop('The conversion is waiting for its public result. Finish it from the withdrawals page.')
+      }
+      // The token moves all or nothing, and reports zero when the private balance no longer covered the amount.
+      if (!result.value) {
+        drop(waiting, id)
+        throw new Stop('Nothing was converted. Your private balance was too low by the time the network handled this. No money moved.')
       }
       await act({ address: token, abi: tokenAbi, functionName: 'finalizeUnwrap', args: [id, result.value, result.proof] }, tell, 'Step 2 of 2: receive USDCMock.')
         .catch(error => { throw error instanceof Stop && !error.maybe ? partway(error, 'Your conversion is still waiting for this step. Finish it in Withdrawals.') : error })

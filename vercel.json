@@ -4,6 +4,14 @@
   "buildCommand": "npm --prefix web run build",
   "outputDirectory": "web/dist/site",
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "blind-queue.vercel.app" }],
+      "destination": "https://blintra.vercel.app/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/app",

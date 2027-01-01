@@ -10,7 +10,7 @@ import { keccak256 } from 'viem';
 
 // The published screens, a real browser and the real contracts, on a chain inside this process.
 // Only the encryption service is a stand-in. Nothing here reaches a public network.
-const web = resolve('../web'), site = resolve('cache/rehearsal');
+const web = resolve('../web'), site = resolve('cache/rehearsal' + (process.env.JOURNEY_BUILD ?? ''));
 const TOKEN = '0xbD875FBC6048461f703691793049Da082CeF9e78', PLAIN = '0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc';
 const RPC = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545/', HOME = 'https://review.invalid';
 const net = (n: bigint) => n - n / 256n;
@@ -38,7 +38,7 @@ async function bench() {
   const owner = saver.account.address.toLowerCase();
   const swap: [string, string][] = [[TOKEN, token.address], [PLAIN, plain.address], ['0x' + '1'.repeat(40), vault.address],
     ['0x' + '2'.repeat(64), keccak256(await pub.getCode({ address: vault.address }))]];
-  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, outside: [] as string[], errors: [] as string[] };
+  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, meanwhile: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[] };
   async function answer(method: string, params: any[] = []) {
     if (method === 'eth_chainId') return world.chain;
     if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [owner];
@@ -83,6 +83,9 @@ async function bench() {
   await context.exposeFunction('rehearse', async (name: string, a: string[]) => {
     if (name === 'encrypt') {
       if (world.mute) throw Error('service unavailable');
+      const meanwhile = world.meanwhile;
+      world.meanwhile = undefined;
+      await meanwhile?.();
       const r = await fhevm.helpers.encryptUint64({ contractAddress: a[0], userAddress: a[1], value: BigInt(a[2]) });
       return [r.externalEuint64, r.inputProof];
     }
@@ -129,6 +132,15 @@ async function bench() {
       if (days) { await click('Locked'); await page.getByLabel('Days to lock').fill(String(days)); await page.getByRole('checkbox').check(); }
       await click('Create goal');
       await page.locator('.goal-stats').waitFor();
+    },
+    /** A look at another tab and back. */
+    async away() {
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete (document as any).hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
     },
     async skip(seconds: number) { await clock.increaseTime({ seconds }); await clock.mine({ blocks: 1 }); },
     async held(index = 0n) {
@@ -178,21 +190,47 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await click('Get 1,000 test USDCMock');
   await says('1,000 USDCMock added.');
   await page.locator('#amount').fill('250.5');
+  // Making money private is public, so the screen offers a round amount and says where the rest goes.
+  const choice = page.getByRole('group', { name: 'What others will see' });
+  assert.ok(await choice.getByRole('radio', { name: /^500\.00 USDCMock/ }).isChecked());
+  await choice.getByText('The other 249.50 stays yours, private in your wallet.').waitFor();
+  await choice.getByRole('radio', { name: /^250\.50 USDCMock, the exact amount/ }).waitFor();
   await s.picture('2-deposit');
+  await s.fits();
   await click('Deposit');
   await page.locator('form button[type=submit]').click();
   await says('Deposited. Your private savings went up by exactly this amount.');
   await s.picture('3-deposited');
   await s.fits();
   assert.equal((await s.held()).flexible, 250_500_000n);
-  assert.equal(await plain.read.balanceOf([owner]), usd(1000) - 250_500_000n);
+  await says('The rest stays private in your wallet for next time.');
+  // Hiding the numbers leaves no private amount behind in the result.
+  await click('Hide my numbers');
+  await says('Deposited. Your private savings went up by exactly this amount.');
+  assert.doesNotMatch(await page.locator('main').innerText(), /249\.5|250\.5/);
+  await reveal();
+  assert.equal(await plain.read.balanceOf([owner]), usd(500));
   assert.deepEqual(world.prompts, ['eth_sendTransaction', 'eth_sendTransaction', 'eth_sendTransaction', 'eth_sendTransaction', 'eth_signTypedData_v4'],
     'faucet, exact approval, wrap, deposit and one free signature');
   assert.equal(await plain.read.allowance([owner, s.token.address]), 0n, 'no permission is left open');
+  // What an outsider can read: every public token movement, and the steps that carry a plain amount. Encrypted steps are
+  // left out, because the stand-in for the encryption service writes the number into its proof. The real one does not.
+  const moved = async () => (await plain.getEvents.Transfer({}, { fromBlock: 0n })).map((e: any) => e.args.value);
+  assert.deepEqual(await moved(), [usd(1000), usd(500)], 'the public sees the faucet and the round amount');
+  const told = () => world.data.filter((d: string) => d.length === 138).map((d: string) => BigInt('0x' + d.slice(74)));
+  assert.deepEqual(told(), [usd(1000), usd(500), usd(500)], 'faucet, permission and wrap never name the saved amount');
+  // The next deposit uses what is already private, so it is one step and shows no amount at all.
+  await page.locator('#amount').fill('49.5');
+  await says('This deposit uses money that is already private, so it shows no amount.');
+  assert.equal(await choice.count(), 0);
+  await page.locator('form button[type=submit]').click();
+  await says('300.00 USDCMock');
+  assert.equal((await s.held()).flexible, usd(300));
+  assert.deepEqual([(await moved()).length, told().length], [2, 3], 'nothing readable was added');
 
   await at('Dashboard');
   await reveal();
-  await says('250.50');
+  await says('300.00');
   await s.picture('4-dashboard');
   await s.fits();
   await at('Withdrawals');
@@ -207,7 +245,7 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await says(/Closes in [45]:\d\d/);
   await s.picture('6-waiting');
   await s.fits();
-  assert.equal((await s.held()).flexible, 150_500_000n);
+  assert.equal((await s.held()).flexible, usd(200));
 
   await s.skip(301);
   await reveal();
@@ -218,13 +256,13 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await reveal();
   await s.picture('7-ready');
   await click('Collect');
-  await says('99.609375 cUSDCMock');
+  await says('299.609375 cUSDCMock');
   await says(/its amount is still hidden/);
   await s.picture('8-collected');
   // Money that was collected but not converted is never missing from the dashboard.
   await at('Dashboard');
   await reveal();
-  await says('+ 99.609375');
+  await says('+ 299.609375');
   await s.picture('8b-dashboard-private');
   await s.fits();
   // The link leads straight to the choice, without showing the numbers a second time by hand.
@@ -233,9 +271,28 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await page.getByRole('button', { name: 'Convert to USDCMock' }).waitFor();
   assert.equal(world.prompts.filter((p: string) => p.startsWith('eth_sign')).length, 1, 'one signature covers the whole visit');
   // The page is reloaded before the network answers. The conversion must still be there to finish.
+  // Only a part becomes public. Converting everything at once carries a warning.
+  const convert = async (amount?: string) => {
+    await click('Convert to USDCMock');
+    await click(amount ?? 'Use all');
+    await page.locator('#convert-hint').getByText(/^Everyone will see/).waitFor();
+  };
+  await convert();
+  await says('Everyone will see 299.609375, which is all your private money.');
+  await page.locator('#convert').fill('300');
+  await says('You have 299.609375.');
+  await page.locator('#convert').fill('299');
+  await says('Everyone will see 299.00, which is nearly all your private money.');
+  await page.locator('#convert').fill('300');
+  assert.ok(await page.getByRole('button', { name: 'Convert this amount' }).isDisabled());
+  assert.equal(await page.locator('#amount').count(), 0, 'one form at a time');
+  await click('100.00');
+  await says('Everyone will see 100.00. The other 199.609375 stays private.');
+  await s.picture('8c-convert');
+  await s.fits();
   const stored = (name: string) => page.evaluate((n: string) => JSON.parse(localStorage.getItem(n) ?? '[]').length, name);
   world.hush = true;
-  await click('Convert to USDCMock');
+  await click('Convert this amount');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('blintra.conversions.sent') ?? '[]').length === 1);
   assert.equal(await stored('blintra.conversions'), 0);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('blintra.conversions.sent')!)[0].owner), owner);
@@ -246,7 +303,9 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await says('A conversion is waiting for its last step.');
   await click('Finish conversion');
   await says('Converted.');
-  assert.equal(await plain.read.balanceOf([owner]), usd(1000) - 250_500_000n + net(usd(100)));
+  assert.equal(await plain.read.balanceOf([owner]), usd(600));
+  assert.deepEqual(await moved(), [usd(1000), usd(500), usd(100)], 'the public never sees the payout or what was saved');
+  await says('199.609375 cUSDCMock');
   assert.deepEqual([await stored('blintra.conversions'), await stored('blintra.conversions.sent')], [0, 0]);
   await at('Activity');
   // Every transaction the wallet approved is listed by name, also after reloads and a look at another tab.
@@ -259,12 +318,7 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await page.getByLabel('Transaction hash').fill('0x' + 'ab'.repeat(32));
   await click('Check receipt');
   await page.waitForFunction((n: number) => document.querySelectorAll('.receipt-log li').length === n + 1, sent);
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    delete (document as any).hidden;
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await s.away();
   await page.waitForFunction((n: number) => document.querySelectorAll('.receipt-log li').length === n, sent);
   assert.deepEqual(await listed(), all);
   await s.connect();
@@ -372,7 +426,7 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   assert.equal(goalOf(), first, 'every try goes to the same goal');
   assert.equal(world.prompts.length, sent + 1, 'asked exactly once');
   await reveal();
-  await says('Saved');
+  await says(/^Saved$/);
   assert.equal((await s.held()).flexible, usd(100), 'the next reading shows what really happened');
 
   await page.locator('#amount').fill('50');
@@ -392,6 +446,8 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   await reveal();
   world.lose = true;
   await click('Convert to USDCMock');
+  await click('Use all');
+  await click('Convert this amount');
   await says(/We can’t tell yet whether the conversion started/);
   world.lose = false;
   const hash = (await s.pub.getBlock()).transactions[0];
@@ -447,11 +503,23 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   const sentSoFar = world.data.length;
   world.allow = 1;
   await page.locator('#amount').fill('30');
+  // The exact amount stays chosen for every try on this page.
+  await page.getByRole('radio', { name: /^30\.00 USDCMock, the exact amount/ }).check();
+  // While it runs, the choice on screen stays the one being sent, and the steps never name an exact amount.
+  let locked = false;
+  world.meanwhile = async () => { locked = await page.locator('.seen').evaluate((e: any) => e.disabled); };
   await submit.click();
-  await says('You cancelled in your wallet. Your money did not move.');
+  await says('You cancelled in your wallet. Your money did not move. The amount you allowed is public.');
+  assert.ok(locked, 'the public amount cannot be switched halfway');
   assert.equal(await plain.read.balanceOf([owner]), coins + usd(40));
+  // Looking at another tab hides the numbers but keeps the result and the choice.
+  await s.away();
+  await page.getByRole('button', { name: 'Connected', exact: true }).waitFor();
+  await says('You cancelled in your wallet. Your money did not move.');
+  await reveal();
   world.allow = 1;
   await page.locator('#amount').fill('30');
+  assert.ok(await page.getByRole('radio', { name: /^30\.00 USDCMock, the exact amount/ }).isChecked());
   await submit.click();
   await says(/^You cancelled in your wallet. Your money is already private and safe in your wallet. Enter the same amount to finish/);
   assert.equal(await plain.read.balanceOf([owner]), coins + usd(10));
@@ -462,6 +530,19 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   assert.equal((await s.held()).flexible, usd(130));
   // Allow, make private and deposit went out once each. Two more prompts were declined.
   assert.equal(world.data.length, sentSoFar + 5);
+
+  // A permission left over from a stopped try is replaced by the exact one, and the round amount is offered again on a new visit.
+  await plain.write.approve([s.token.address, usd(700)]);
+  await at('Dashboard');
+  await at('Deposit');
+  await reveal();
+  await page.locator('#amount').fill('20');
+  assert.ok(await page.getByRole('radio', { name: /^100\.00 USDCMock/ }).isChecked());
+  await submit.click();
+  await says('The rest stays private in your wallet for next time.');
+  assert.equal(await plain.read.allowance([owner, s.token.address]), 0n);
+  assert.equal(await plain.read.balanceOf([owner]), coins + usd(10) - usd(100));
+  assert.equal((await s.held()).flexible, usd(150));
   await s.end();
 });
 
@@ -541,6 +622,62 @@ test('live screens: a lock, a fresh visit and other people’s rounds keep every
   await at('Activity');
   await says('Nothing here yet.');
   assert.equal(await page.locator('.receipt-log li').count(), 0);
+
+  // Private money that was spent elsewhere is noticed before a conversion is sent.
+  await plain.write.mint([owner, usd(20)]);
+  await plain.write.approve([s.token.address, usd(20)]);
+  await s.token.write.wrap([owner, usd(20)]);
+  await at('Withdrawals');
+  await reveal();
+  await click('Convert to USDCMock');
+  await click('Use all');
+  const e = await s.fhevm.helpers.encryptUint64({ contractAddress: s.token.address, userAddress: owner, value: usd(5) });
+  await s.token.write.unwrap([owner, owner, e.externalEuint64, e.inputProof]);
+  const steps = world.data.length;
+  await click('Convert this amount');
+  await says('Your balance changed. Enter the amount again.');
+  assert.equal(world.data.length, steps);
+  await reveal();
+  await click('Convert to USDCMock');
+  await click('5.00');
+  await click('Convert this amount');
+  await says('Converted. The USDCMock is in your wallet and its amount is public. The rest stays private.');
+  assert.equal(await plain.read.balanceOf([owner]), usd(5));
+
+  // The screen promised that no amount would be public. When that money is gone, the deposit stops instead of showing one.
+  await plain.write.mint([owner, usd(500)]);
+  await at('Deposit');
+  await reveal();
+  await page.locator('.deposit-board select').first().selectOption({ index: 1 });
+  await page.locator('#amount').fill('8');
+  await says('This deposit uses money that is already private, so it shows no amount.');
+  const gone = await s.fhevm.helpers.encryptUint64({ contractAddress: s.token.address, userAddress: owner, value: usd(10) });
+  await s.token.write.unwrap([owner, owner, gone.externalEuint64, gone.inputProof]);
+  const shown = world.data.length;
+  await page.locator('form button[type=submit]').click();
+  await says('Your balance changed. Enter the amount again.');
+  assert.equal(world.data.length, shown, 'nothing was allowed, wrapped or sent');
+
+  // Part of the deposit is private already, so the small choice is not the deposit and says what it gives away.
+  await plain.write.approve([s.token.address, usd(10)]);
+  await s.token.write.wrap([owner, usd(10)]);
+  await reveal();
+  await page.locator('#amount').fill('30');
+  await page.getByRole('radio', { name: /^20\.00 USDCMock, only the missing part.*total savings/ }).waitFor();
+
+  // The private money leaves while the amount is being encrypted. The network converts nothing, and the screen says so.
+  const spend = await s.fhevm.helpers.encryptUint64({ contractAddress: s.token.address, userAddress: owner, value: usd(10) });
+  await at('Withdrawals');
+  await reveal();
+  await click('Convert to USDCMock');
+  await click('5.00');
+  const public_ = await plain.read.balanceOf([owner]);
+  world.meanwhile = () => s.token.write.unwrap([owner, owner, spend.externalEuint64, spend.inputProof]);
+  await click('Convert this amount');
+  await says('Nothing was converted.');
+  assert.equal(await plain.read.balanceOf([owner]), public_);
+  await reveal();
+  assert.equal(await page.getByRole('button', { name: 'Finish conversion' }).count(), 0, 'an empty conversion offers nothing to finish');
   await s.end();
 });
 
@@ -608,12 +745,7 @@ test('live screens: the dashboard shows the newest goal at once and leads to the
   await click('Show plan');
   await at('Dashboard');
   // Leaving the tab covers the plan. Showing the numbers brings the goal back with them.
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    delete (document as any).hidden;
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await s.away();
   await card.getByRole('heading', { name: 'Savings goal' }).waitFor();
   await page.getByRole('button', { name: 'Connected', exact: true }).waitFor();
   await reveal();

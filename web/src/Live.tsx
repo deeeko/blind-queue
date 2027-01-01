@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { AmountField, Button, Icon, Status, type Phase } from './ui'
 import { deployment, explorer, type Address } from './network'
-import { formatAmount } from './amount'
+import { formatAmount, parseAmount } from './amount'
+import { nearlyAll, roundParts, roundUp } from './public-amount'
 import type { Goal } from './AccountTools'
 import type { Lookup } from './Evidence'
 import type { Provider } from './wallet-read'
@@ -113,11 +114,59 @@ function stage(round: VaultRound, now: number): { phase: Phase; text: string; ne
   return { phase: 'Ready', text: 'You can collect this now.', next: 'collect' }
 }
 
+/** What a deposit shows to everyone. Only money that has to be made private first has a public amount. */
+export function PublicPart({ account, amount, exact, busy, choose }: { account: Account; amount: bigint; exact: boolean; busy: boolean; choose: (exact: boolean) => void }) {
+  const needed = amount - account.wallet
+  if (needed <= 0n) return <p role="status">This deposit uses money that is already private, so it shows no amount. If you made exactly this much private before, others can still work it out.</p>
+  // Using up the private money tells a watcher that everything made private so far is now saved.
+  const spent = account.wallet > 0n && 'This uses all your private money, so others can work out more about your total savings.'
+  const round = roundUp(needed, account.plain)
+  if (!round) return <p role="status">Others will see {units(needed)} USDCMock made private{spent ? '. ' + spent : ' and can work out this deposit.'} Your public balance is too small to round it up.</p>
+  if (round === needed) return <p role="status">Others will see {units(needed)} USDCMock made private. They can guess a range, not the exact amount you save.</p>
+  return <fieldset className="seen" disabled={busy}>
+    <legend>What others will see</legend>
+    <label><input type="radio" name="seen" checked={!exact} onChange={() => choose(false)} />
+      <span><strong>{units(round)} USDCMock</strong><small>They can guess a range, not the exact amount you save. The other {units(round - needed)} stays yours, private in your wallet.</small></span></label>
+    <label><input type="radio" name="seen" checked={exact} onChange={() => choose(true)} />
+      <span><strong>{units(needed)} USDCMock, {spent ? 'only the missing part' : 'the exact amount'}</strong><small>{spent || 'They can work out this deposit.'}</small></span></label>
+  </fieldset>
+}
+
+function ConvertPart({ live, held, close }: { live: Live; held: bigint; close: () => void }) {
+  const [raw, write] = useState('')
+  const amount = parseAmount(raw)
+  const fits = amount !== null && amount <= held
+  return <form noValidate id="convert-part" onSubmit={e => {
+    e.preventDefault()
+    if (!fits || live.busy) return
+    close()
+    void live.run((v, tell) => v.convert(amount, tell))
+  }}>
+    <label htmlFor="convert">USDCMock to make public</label>
+    <div className="field">
+      <input id="convert" inputMode="decimal" autoComplete="off" placeholder="0.00" value={raw} aria-invalid={!!raw && !fits}
+        aria-describedby="convert-hint" onChange={e => write(e.target.value)} />
+      <button type="button" onClick={() => write(formatAmount(held, true))}>Use all</button>
+    </div>
+    <div className="plan-links" role="group" aria-label="Round amounts">
+      {roundParts(held).map(n => <button type="button" key={String(n)} aria-pressed={amount === n} onClick={() => write(units(n))}>{units(n)}</button>)}
+    </div>
+    <p role="status" id="convert-hint">{!raw ? 'Everyone will see the amount you convert. A round part gives less away than everything at once.' :
+      amount === null ? 'Enter an amount above zero with up to six decimal places.' :
+      !fits ? 'You have ' + units(held) + '.' :
+      nearlyAll(amount, held) ? 'Everyone will see ' + units(amount) + ', which is ' + (amount === held ? '' : 'nearly ') + 'all your private money. Others can compare it with your earlier public amounts and work out what you saved.' :
+      'Everyone will see ' + units(amount) + '. The other ' + units(held - amount) + ' stays private.'}</p>
+    <Button primary type="submit" disabled={live.busy || !fits}>Convert this amount</Button>
+  </form>
+}
+
 export function WithdrawSteps({ live, account, goals }: { live: Live; account: Account; goals: Goal[] }) {
   const now = useClock(account.time)
   const sources = account.positions.filter(p => p.flexible > 0n)
   const [chosen, choose] = useState<string>()
   const [review, check] = useState<{ source: Position; amount: bigint }>()
+  const [opened, convert] = useState(false)
+  const converting = opened && account.wallet > 0n
   const source = sources.find(p => p.id === chosen) ?? sources[0]
   const { round } = account
   const stuck = round.phase === 'Closed' || (round.phase === 'Open' && round.people > 0 && now >= round.closesAt)
@@ -146,13 +195,14 @@ export function WithdrawSteps({ live, account, goals }: { live: Live; account: A
     {account.wallet > 0n && <>
       <div className="goal-row"><span>Private wallet balance</span><strong>{units(account.wallet)} cUSDCMock</strong></div>
       <p>Keep it private, deposit it again, or convert it. Converting makes the amount public.</p>
-      <Button disabled={live.busy} onClick={() => live.run((v, tell) => v.convert(account.wallet, tell))}>Convert to USDCMock</Button>
+      <Button disabled={live.busy} aria-expanded={converting} onClick={() => convert(!converting)}>Convert to USDCMock</Button>
+      {converting && <ConvertPart live={live} held={account.wallet} close={() => convert(false)} />}
     </>}
     {account.conversions.map(id => <div key={id}>
       <p>A conversion is waiting for its last step.</p>
       <Button disabled={live.busy} onClick={() => live.run((v, tell) => v.complete(id, tell))}>Finish conversion</Button>
     </div>)}
-    {review ? <>
+    {converting ? null : review ? <>
       <div className="goal-row"><span>Withdraw from {nameOf(review.source.id, goals)}</span><strong>{units(review.amount)} USDCMock</strong></div>
       <div className="goal-row"><span>Expected after the fee</span><strong>{units(review.amount - review.amount / 256n)} USDCMock</strong></div>
       <p>You cannot cancel a request. Round {String(round.id)} pays after it closes and a one-minute check.</p>
