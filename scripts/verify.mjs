@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 
 
 const root = resolve(import.meta.dirname, '..')
-const contracts = join(root, 'contracts-reference')
+const contracts = join(root, 'contracts')
 const web = join(root, 'web')
 const cache = join(contracts, 'cache')
 mkdirSync(cache, { recursive: true })

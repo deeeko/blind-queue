@@ -8,11 +8,12 @@ const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css',
   '.js': 'text/javascript',
+  '.txt': 'text/plain; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
 }
-const routes = /^\/(?:index\.html|terms\.html|privacy\.html|risks\.html|404\.html|styles\.css|main\.js|fonts\/[\w-]+\.woff2|img\/[\w-]+\.(?:png|svg))$/
+const routes = /^\/(?:index\.html|terms\.html|privacy\.html|risks\.html|404\.html|notices\.txt|styles\.css|main\.js|fonts\/[\w-]+\.woff2|img\/[\w-]+\.(?:png|svg))$/
 const server = await createServer({
   configLoader: 'native',
   server: {host: '127.0.0.1', port: 5180, strictPort: true},

@@ -8,8 +8,8 @@ import {
   start,
   cash,
   scenario,
-} from '../src/pool.ts'
-import example from '../../contracts-reference/results/worked-example.json' with { type: 'json' }
+} from '../src/logic/pool.ts'
+import example from '../../contracts/results/worked-example.json' with { type: 'json' }
 
 test('reference round reproduces all four payouts and remaining balances', () => {
   const { share, results } = calculate(

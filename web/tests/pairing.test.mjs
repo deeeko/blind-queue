@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { permissions, pairedAddress, memoryStorage } from '../src/pairing.ts'
+import { permissions, pairedAddress, memoryStorage } from '../src/logic/pairing.ts'
 
 test('WalletConnect requests one test chain and no signing methods', () => {
   assert.deepEqual(permissions.eip155.chains, ['eip155:97'])

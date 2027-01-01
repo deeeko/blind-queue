@@ -8,9 +8,9 @@ import {
   historyTotals,
   scenario,
   start,
-} from '../src/pool.ts'
-import { progress, limit } from '../src/savings.ts'
-import fixture from '../../contracts-reference/results/worked-example.json' with { type: 'json' }
+} from '../src/logic/pool.ts'
+import { progress, limit } from '../src/logic/savings.ts'
+import fixture from '../../contracts/results/worked-example.json' with { type: 'json' }
 
 test('goal rounds up the remaining number of manual contributions, never progress', () => {
   const plan = { target: 100000000n, contribution: 30000000n }
@@ -110,9 +110,11 @@ test('private savings plan, nickname, history, partial estimate and reset on pho
     assert.match(await text(), /short name/)
     await page.locator('#purpose').fill('Sample laptop')
     await page.locator('#target').fill('9'.repeat(200))
-    assert.ok(
-      await page.getByRole('button', { name: 'Create goal' }).isDisabled(),
-    )
+    // A wrong form goes to the field that needs work. A grey button would look frozen.
+    await press('Create goal')
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'target')
+    assert.ok(await page.getByText(/Enter a positive target/).isVisible())
+    assert.ok(await page.getByRole('button', { name: 'Create goal' }).isEnabled())
     await page.locator('#target').fill('100')
     await page.locator('#pace').fill('100')
     await press('Monthly')

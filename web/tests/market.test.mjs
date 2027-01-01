@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {fundingNotes, fundingSnapshot} from '../src/funding.ts'
-import {network} from '../src/network.ts'
+import {fundingNotes, fundingSnapshot} from '../src/logic/funding.ts'
+import {network} from '../src/logic/network.ts'
 
 test('manual calculator has no market provider or pricing endpoint',()=>{
   assert.equal(existsSync(new URL('../../api/bnb-usd.mjs',import.meta.url)),false)
-  assert.doesNotMatch(readFileSync(new URL('../src/SavingsBoard.tsx',import.meta.url),'utf8'),/fetch\(|coinmarketcap|relay\.link|uniswap/i)
+  assert.doesNotMatch(readFileSync(new URL('../src/screens/SavingsBoard.tsx',import.meta.url),'utf8'),/fetch\(|coinmarketcap|relay\.link|uniswap/i)
 })
 test('funding limits, missing funds and non-exact permissions stay separate',()=>{
   const s={balance:1234567n,allowance:0n,gas:0n,block:7n,room:1234568n}

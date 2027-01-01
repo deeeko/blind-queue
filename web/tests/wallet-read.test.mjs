@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { setImmediate as flush } from 'node:timers/promises'
-import { checkWallet, discover, selectTestnet } from '../src/wallet-read.ts'
+import { checkWallet, discover, selectTestnet } from '../src/logic/wallet-read.ts'
 
 test('late legacy injection and modern announcements coexist without duplicate requests', async t => {
   const host = globalThis.window = new EventTarget()

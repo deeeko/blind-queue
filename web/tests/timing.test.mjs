@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { change, initial, advanceRounds, historyTotals, countdown } from '../src/pool.ts'
+import { change, initial, advanceRounds, historyTotals, countdown } from '../src/logic/pool.ts'
 
 const fifty = 50_000_000n
 function request(mode, auto = true) {

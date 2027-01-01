@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {deployment,target} from '../src/network.ts'
+import {deployment,target} from '../src/logic/network.ts'
 
 const row={chainId:97,vault:'0x'+'ab'.repeat(20),runtimeHash:'0x'+'cd'.repeat(32)}
 test('only a complete testnet record can open deposits',()=>{

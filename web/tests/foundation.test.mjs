@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { parseAmount, formatAmount } from '../src/amount.ts'
+import { parseAmount, formatAmount } from '../src/logic/amount.ts'
 import { readFile } from 'node:fs/promises'
 
 const fixture = JSON.parse(
-  await readFile('../contracts-reference/results/worked-example.json', 'utf8'),
+  await readFile('../contracts/results/worked-example.json', 'utf8'),
 )
 
 test('six decimals are preserved and display never rounds up', () => {

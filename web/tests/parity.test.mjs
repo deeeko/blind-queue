@@ -1,8 +1,8 @@
 ﻿import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
-import { formatAmount, parseAmount } from '../src/amount.ts'
-import { calculate, cash, change, initial, start, example } from '../src/pool.ts'
+import { formatAmount, parseAmount } from '../src/logic/amount.ts'
+import { calculate, cash, change, initial, start, example } from '../src/logic/pool.ts'
 
 test('landing savings steps match all six decimals of the local contract example', async (t) => {
   const browser = await chromium.launch({ channel: 'chrome' })

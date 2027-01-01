@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { change, historyTotals, initial, previewWithdrawal, start } from '../src/pool.ts'
-import { compareRound, collectionTrial, orders, scenarios } from '../src/rush.ts'
-import { advanceTerm, startTerm } from '../src/savings-options.ts'
-import { depositTerm } from '../src/pool.ts'
+import { change, historyTotals, initial, previewWithdrawal, start } from '../src/logic/pool.ts'
+import { compareRound, collectionTrial, orders, scenarios } from '../src/logic/rush.ts'
+import { advanceTerm, startTerm } from '../src/logic/savings-options.ts'
+import { depositTerm } from '../src/logic/pool.ts'
 
 test('all 24 arrival orders preserve the sample share and reconcile every allocation', () => {
   assert.equal(new Set(orders.map(row => row.join())).size, 24)

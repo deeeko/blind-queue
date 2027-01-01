@@ -1,0 +1,302 @@
+[
+  {
+    "id": "double-pay",
+    "area": "Money",
+    "what": "Collecting does not reduce what the vault owes, so a saver can collect twice",
+    "file": "contracts/contracts/WithdrawalQueue.sol",
+    "caught": true,
+    "by": "open vault: an idle round restarts on request, but a joined round cannot be extended",
+    "where": "open-vault",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "double-settle",
+    "area": "Money",
+    "what": "One request can be turned into a payout again and again",
+    "file": "contracts/contracts/WithdrawalQueue.sol",
+    "caught": true,
+    "by": "open vault: an idle round restarts on request, but a joined round cannot be extended",
+    "where": "open-vault",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "lost-refund",
+    "area": "Money",
+    "what": "The part of a request that could not be paid is never returned",
+    "file": "contracts/contracts/WithdrawalQueue.sol",
+    "caught": true,
+    "by": "worked example: five savers, 1,000 in the pool, 300 in cash",
+    "where": "flow",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "share-up",
+    "area": "Money",
+    "what": "The equal share is rounded up, so a round can promise more than the cash it has",
+    "file": "contracts/contracts/WithdrawalQueue.sol",
+    "caught": true,
+    "by": "random run 1: contract equals plain model, money adds up after every step",
+    "where": "random",
+    "said": "AssertionError: share - Expected"
+  },
+  {
+    "id": "double-fee",
+    "area": "Money",
+    "what": "The exit fee is twice what the screens say",
+    "file": "contracts/contracts/WithdrawalQueue.sol",
+    "caught": true,
+    "by": "open vault: a pause stops only new deposits, ends by itself and cannot be chained",
+    "where": "open-vault",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "overdraw",
+    "area": "Money",
+    "what": "A request is no longer cut to what the goal holds",
+    "file": "contracts/contracts/GoalVault.sol",
+    "caught": true,
+    "by": "open vault: the deployer and strangers hold no power over money, locks or other savers",
+    "where": "open-vault",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "wrong-goal",
+    "area": "Money",
+    "what": "Returned money lands outside the goal it came from",
+    "file": "contracts/contracts/GoalVault.sol",
+    "caught": true,
+    "by": "open vault: a stranger closing or cancelling a round cannot block finishing or collecting",
+    "where": "open-vault",
+    "said": "AssertionError: a cancelled request returns to its goal in full - Expected"
+  },
+  {
+    "id": "locked-spent",
+    "area": "Money",
+    "what": "A payout may use tokens that belong to other people’s locks",
+    "file": "contracts/contracts/SavingsVault.sol",
+    "caught": true,
+    "by": "open vault: if tokens ever went missing, a payout still could not use money from other people’s locks",
+    "where": "open-vault",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "leak-request",
+    "area": "Privacy",
+    "what": "Every withdrawal request is made readable by everyone",
+    "file": "contracts/contracts/WithdrawalQueue.sol",
+    "caught": true,
+    "by": "open vault: every permission goes to the vault, the token or the saver it concerns, and nothing becomes public",
+    "where": "open-vault",
+    "said": "AssertionError: request makes nothing public - Expected"
+  },
+  {
+    "id": "leak-goal",
+    "area": "Privacy",
+    "what": "Whoever settles somebody’s request may read that person’s goal balance",
+    "file": "contracts/contracts/GoalVault.sol",
+    "caught": true,
+    "by": "open vault: finishing or settling for somebody else never lets you read their money",
+    "where": "open-vault",
+    "said": "AssertionError: Missing expected rejection: goal stays closed to whoever settles 2) open vault: every permission goes to the vault, the token or the saver it concerns, and nothing becomes public:"
+  },
+  {
+    "id": "leak-total",
+    "area": "Privacy",
+    "what": "The hidden total of a round is published when it is calculated",
+    "file": "contracts/contracts/WithdrawalQueue.sol",
+    "caught": true,
+    "by": "open vault: every permission goes to the vault, the token or the saver it concerns, and nothing becomes public",
+    "where": "open-vault",
+    "said": "AssertionError: finish makes nothing public - Expected"
+  },
+  {
+    "id": "hidden-limit",
+    "area": "Privacy",
+    "what": "The old design returns: a deposit is refused by comparing it with everyone’s hidden total",
+    "file": "contracts/contracts/BlintraVault.sol",
+    "caught": true,
+    "by": "open vault: accepting a deposit depends only on its own size, never on what others hold",
+    "where": "open-vault",
+    "said": "AssertionError: before: anything larger is returned - Expected"
+  },
+  {
+    "id": "anyone-pauses",
+    "area": "Control",
+    "what": "A stranger can pause deposits",
+    "file": "contracts/contracts/BlintraVault.sol",
+    "caught": true,
+    "by": "open vault: a pause stops only new deposits, ends by itself and cannot be chained",
+    "where": "open-vault",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "endless-pause",
+    "area": "Control",
+    "what": "One pause can follow another without the three-day wait",
+    "file": "contracts/contracts/BlintraVault.sol",
+    "caught": true,
+    "by": "open vault: a pause stops only new deposits, ends by itself and cannot be chained",
+    "where": "open-vault",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "early-lock",
+    "area": "Control",
+    "what": "A lock opens one second early",
+    "file": "contracts/contracts/GoalVault.sol",
+    "caught": true,
+    "by": "goal term: independent dates, flexible top-ups and exact 90-day release without wallet credit",
+    "where": "goal-vault",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "stretched-round",
+    "area": "Control",
+    "what": "A round people already joined can be extended by the next request",
+    "file": "contracts/contracts/BlintraVault.sol",
+    "caught": true,
+    "by": "open vault: an idle round restarts on request, but a joined round cannot be extended",
+    "where": "open-vault",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "no-check-time",
+    "area": "Control",
+    "what": "Payouts open before the one-minute check is over",
+    "file": "contracts/contracts/WithdrawalQueue.sol",
+    "caught": true,
+    "by": "open vault: an idle round restarts on request, but a joined round cannot be extended",
+    "where": "open-vault",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "no-deposit-count",
+    "area": "Control",
+    "what": "The lifetime deposit count is not enforced, so totals could overflow one day",
+    "file": "contracts/contracts/BlintraVault.sol",
+    "caught": true,
+    "by": "open vault: the last allowed deposit is accepted, the next is refused and withdrawals carry on",
+    "where": "open-vault",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "replayed-input",
+    "area": "Control",
+    "what": "The same encrypted request can be sent twice",
+    "file": "contracts/contracts/SavingsVault.sol",
+    "caught": true,
+    "by": "goals: deposits, assignments, ownership and proof replay do not duplicate principal",
+    "where": "goal-vault",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "exact-by-default",
+    "area": "App",
+    "what": "A deposit publishes its exact amount unless the saver objects",
+    "file": "web/src/logic/public-amount.ts",
+    "caught": true,
+    "by": "live screens: get test money, deposit, withdraw through a round and convert it back",
+    "where": "first journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('The rest stays private in your wallet for next time.').first() to be visible"
+  },
+  {
+    "id": "small-saver-exposed",
+    "area": "App",
+    "what": "A wallet too small for a round amount has to show the exact one",
+    "file": "web/src/logic/public-amount.ts",
+    "caught": true,
+    "by": "live screens: a wallet with only 30 saves 10 and nobody sees the 10",
+    "where": "fifth journey",
+    "said": "locator.isChecked: Timeout 15000ms exceeded. - waiting for getByRole('group', { name: 'What others will see' }).getByRole('radio', { name: /^30\\.00 USDCMock/ })"
+  },
+  {
+    "id": "figure-left-behind",
+    "area": "App",
+    "what": "The result of a deposit keeps a private figure on screen after Hide my numbers",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: get test money, deposit, withdraw through a round and convert it back",
+    "where": "first journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('The rest stays private in your wallet for next time.').first() to be visible"
+  },
+  {
+    "id": "forgotten-conversion",
+    "area": "App",
+    "what": "A conversion is not noted before the network answers, so a reload loses it",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: get test money, deposit, withdraw through a round and convert it back",
+    "where": "first journey",
+    "said": "page.waitForFunction: Timeout 15000ms exceeded."
+  },
+  {
+    "id": "leftover-permission",
+    "area": "App",
+    "what": "A larger token permission from a stopped try stays open",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: cancelling, a lost answer and a changed network never repeat or invent a deposit",
+    "where": "second journey",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "switched-halfway",
+    "area": "App",
+    "what": "The public amount can be switched on screen while another one is being sent",
+    "file": "web/src/screens/Live.tsx",
+    "caught": true,
+    "by": "live screens: cancelling, a lost answer and a changed network never repeat or invent a deposit",
+    "where": "second journey",
+    "said": "AssertionError: the public amount cannot be switched halfway - Expected"
+  },
+  {
+    "id": "wrong-network",
+    "area": "App",
+    "what": "The app stops checking the wallet’s network before it sends",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: cancelling, a lost answer and a changed network never repeat or invent a deposit",
+    "where": "second journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText(/Your wallet or network changed/).first() to be visible"
+  },
+  {
+    "id": "surprise-amount",
+    "area": "App",
+    "what": "When the balance changed, the app shows an amount the saver never agreed to",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: a lock, a fresh visit and other people’s rounds keep every saver in control",
+    "where": "third journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your balance changed. Enter the amount again.').first() to be visible"
+  },
+  {
+    "id": "empty-success",
+    "area": "App",
+    "what": "A conversion that moved nothing is reported as finished",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: a lock, a fresh visit and other people’s rounds keep every saver in control",
+    "where": "third journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Nothing was converted.').first() to be visible"
+  },
+  {
+    "id": "unchecked-vault",
+    "area": "App",
+    "what": "The app works with a vault whose code is not the reviewed one",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: a vault with other code shows no number and asks the wallet for nothing",
+    "where": "fourth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Balance unavailable. Try again.').first() to be visible"
+  },
+  {
+    "id": "blind-trust",
+    "area": "App",
+    "what": "The app says “Deposited” without checking that both balances changed by the amount",
+    "file": "web/src/logic/goal-deposit.ts",
+    "caught": true,
+    "by": "a successful receipt cannot substitute for matching isolated balance changes",
+    "where": "goal-deposit",
+    "said": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: + actual - expected"
+  }
+]

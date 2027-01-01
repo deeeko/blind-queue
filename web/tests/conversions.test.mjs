@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { drop, keep, notes, waiting } from '../src/conversions.ts'
+import { drop, keep, notes, waiting } from '../src/logic/conversions.ts'
 
 const id = n => '0x' + BigInt(n).toString(16).padStart(64, '0')
 const me = '0x' + 'a'.repeat(40), other = '0x' + 'b'.repeat(40)

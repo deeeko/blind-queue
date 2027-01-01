@@ -10,7 +10,7 @@ import { createFhevmEncryptClient, initFhevmEncryptRuntime, setFhevmRuntimeConfi
 import { fetchFheEncryptionKeyBytes } from '@fhevm/sdk/actions/chain'
 import { keySource, verificationOptions } from './key-source.mjs'
 import { configuration, versions } from './readiness.mjs'
-import { network } from './src/network.ts'
+import { network } from './src/logic/network.ts'
 
 async function snapshot() {
   versions()

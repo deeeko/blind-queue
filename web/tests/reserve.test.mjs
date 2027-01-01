@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
-import {reserveAmount,checkReserve,maximumUnits,afterFee,emergencyFund,plannedDeposit} from '../src/reserve.ts'
-import {isEmergency} from '../src/savings.ts'
+import {reserveAmount,checkReserve,maximumUnits,afterFee,emergencyFund,plannedDeposit} from '../src/logic/reserve.ts'
+import {isEmergency} from '../src/logic/savings.ts'
 
 test('reserve inputs reject malformed, fractional dust and oversized amounts',()=>{
   for(const value of ['','-1','+2','1e7',' 2','0.0000001','1.','18446744073709.551616','9'.repeat(5000)])

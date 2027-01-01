@@ -1,0 +1,62 @@
+# Using Blintra
+
+From nothing to a goal, a deposit, a withdrawal and public tokens again. Everything is test money. Allow ten to fifteen minutes.
+
+## Before you start
+
+- **A browser wallet** such as MetaMask. Make a new one for testing. Never use a wallet that holds real money.
+- **BNB Smart Chain Testnet** (chain 97) selected in that wallet.
+- **A little tBNB** for network fees, free from the [BNB Chain faucet](https://www.bnbchain.org/en/testnet-faucet). The faucet only serves an address that also holds 0.002 real BNB, so it refuses a new, empty wallet. Then ask somebody who has tBNB to send you 0.01. The three steps of the first public deposit cost about 0.0002 tBNB together. The whole journey needs well under 0.01.
+
+Blintra never asks for a password, a private key or a recovery phrase. If a page does, it is not Blintra.
+
+## 1. Plan a goal
+
+Open [Savings](https://blintra.vercel.app/savings), choose **Set a savings goal**, then enter a name, a target and how much you want to save each week or month. You can do this without a wallet. The name and the target stay in your browser.
+
+Choose **Flexible** to withdraw whenever you like, or **Locked** to plan a lock of 1 to 365 days.
+
+## 2. Connect and deposit
+
+1. Choose **Connect wallet**, read the agreement and pick your wallet. Connecting signs nothing and sends nothing.
+2. Open **Deposit** and choose **Show my numbers**.
+3. Choose **Get 1,000 test USDCMock** if you have none. This is a free test token.
+4. Enter an amount, up to 1,000 at a time. **What others will see** shows a round amount instead of your exact one, or your whole balance if it is small. Keep it, unless you have a reason not to.
+5. Choose **Deposit** and approve each step in your wallet: a permission for exactly that amount, making the money private, then the encrypted deposit.
+
+If the public amount was larger than your deposit, the rest stays private in your wallet. Your next deposit uses it first. If it covers the whole deposit, no amount is shown.
+
+Blintra says "Deposited" only after it has compared your wallet and your goal before and after, and both moved by the same amount.
+
+## 3. See your savings
+
+Choose **Show my numbers** on Dashboard, Savings, Deposit or Withdrawals. Your wallet may ask for a signature. It is free and moves nothing: it proves to the decryption service that you are the owner. The numbers hide again when you open another page, when you leave the tab, after 15 minutes, or when you choose **Hide my numbers**.
+
+## 4. Withdraw
+
+1. Open **Withdrawals**, choose **Show my numbers**, enter an amount and choose **Ask to withdraw**. Check what you will get after the fee, then choose **Confirm request**. A request cannot be cancelled.
+2. The round closes five minutes after it opened. Anyone may then choose **Finish round**, shown with its number. It does not have to be you.
+3. After one more minute, choose **Collect**. The money is now in your wallet, still private.
+
+The fee is 1/256 of the payout, about 0.39%. Withdrawing 100 pays 99.609375.
+
+## 5. Turn it back into public tokens
+
+This is optional. In **Withdrawals** choose **Convert to USDCMock**, enter an amount and choose **Convert this amount**. Everyone can see that amount, so a round part gives less away than everything at once. It takes two wallet steps.
+
+Our own wallet has [done this on the public testnet](https://testnet.bscscan.com/tx/0x5bd75b42e91d4254d7eac7bdc08933a07ee4a6d84ad7af40a1d5fe4fcf9b87f0).
+
+## Locking a goal
+
+Only a goal you created as **Locked** can be locked, and you cannot change that after the first deposit. After the deposit, open **Savings**, choose **Show my numbers**, then **Start the 30-day lock** (with your number of days) and **Confirm lock**. It covers the money in the goal at that moment. Later deposits stay flexible. Nobody can open a lock early, including you and us. When it ends, choose **Release to this goal** in Withdrawals, then withdraw as usual.
+
+## When something goes wrong
+
+| What you see | What it means |
+| --- | --- |
+| You cancelled in your wallet | The message says where your money is. For a deposit, enter the same amount to carry on. For a conversion, choose **Finish conversion** in Withdrawals. |
+| We can't tell yet whether this went through | The network or your wallet did not answer. Look in your wallet's activity, then choose **Show my numbers** to see the result. Do not repeat the step before that. |
+| Your deposit was sent, but it is not confirmed yet | Choose **Check again**. Do not send another. |
+| Encryption is not available right now | Zama's service did not respond. Nothing was sent. Try later. |
+| Your savings have no name after a refresh | Names live in your browser tab. The money is safe. Before you close or refresh, open **Keep plans on this device** in Savings and choose **Save copy**. Afterwards, connect the same wallet and choose **Restore copy**. |
+| A conversion seems lost | Copy its transaction hash from your wallet. Open **Activity**, paste it under **Transaction hash** and choose **Check receipt**. Then open Withdrawals, choose **Show my numbers** and **Finish conversion**. |

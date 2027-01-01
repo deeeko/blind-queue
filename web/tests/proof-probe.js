@@ -5,7 +5,7 @@ import { generateZkProof } from '@fhevm/sdk/actions/encrypt'
 import { createPublicClient, custom } from 'viem'
 import { bscTestnet, sepolia } from 'viem/chains'
 import { verificationOptions } from '../key-source.mjs'
-import { network } from '../src/network.ts'
+import { network } from '../src/logic/network.ts'
 
 window.probe = async ({ records, material }) => {
   setFhevmRuntimeConfig({ singleThread: true })

@@ -1,5 +1,5 @@
-import type { Cipher, Pair } from '../../src/cipher'
-import type { Address } from '../../src/network'
+import type { Cipher, Pair } from '../../src/logic/cipher'
+import type { Address } from '../../src/logic/network'
 
 // Never part of the published site. The test page answers with the local simulator's encryption.
 const ask = (name: string, ...args: string[]): Promise<any> => (window as any).rehearse(name, args)

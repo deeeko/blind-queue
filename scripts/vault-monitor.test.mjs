@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {changes,monitor} from './vault-monitor.mjs'
 import reference from './observed-97.json' with {type:'json'}
 import {configuration} from '../web/readiness.mjs'
-import {deployment} from '../web/src/network.ts'
+import {deployment} from '../web/src/logic/network.ts'
 
 // Otherwise every healthy reading looks changed and hides a real change.
 test('the comparison snapshot covers exactly the configured contracts', () => {

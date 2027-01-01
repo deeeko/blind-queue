@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {toEventSelector} from 'viem'
-import {network} from '../src/network.ts'
-import {describeReceipt} from '../src/receipt-summary.ts'
-import {conversionIn} from '../src/conversions.ts'
+import {network} from '../src/logic/network.ts'
+import {describeReceipt} from '../src/logic/receipt-summary.ts'
+import {conversionIn} from '../src/logic/conversions.ts'
 const tx={transactionHash:'0x'+'ab'.repeat(32),blockHash:'0x'+'bc'.repeat(32),blockNumber:'0x1'}
 const addr=value=>'0x'+value.padStart(64,'0')
 const event={...tx,address:network.plain,removed:false,data:addr('3b9aca00'),

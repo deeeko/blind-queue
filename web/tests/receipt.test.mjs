@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { scenario, otherRequests } from '../src/pool.ts'
-import { checkReceipt } from '../src/receipt.ts'
+import { scenario, otherRequests } from '../src/logic/pool.ts'
+import { checkReceipt } from '../src/logic/receipt.ts'
 
 test('receipt check is gated and uses exact units for both bounds', () => {
   const verify = (r) => checkReceipt(r, otherRequests)

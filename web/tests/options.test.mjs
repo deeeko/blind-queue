@@ -9,7 +9,7 @@ import {
   historyTotals,
   previewWithdrawal,
   scenario,
-} from '../src/pool.ts'
+} from '../src/logic/pool.ts'
 import {
   advanceTerm,
   checkSampleTerm,
@@ -17,8 +17,8 @@ import {
   forecast,
   priceScenario,
   startTerm,
-} from '../src/savings-options.ts'
-import { limit } from '../src/savings.ts'
+} from '../src/logic/savings-options.ts'
+import { limit } from '../src/logic/savings.ts'
 
 test('one-off forecasts use signed millionths and reject invalid ranges', () => {
   for (const bad of [

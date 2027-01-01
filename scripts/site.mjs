@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-const pages = ['index.html', 'terms.html', 'risks.html', 'privacy.html', '404.html',
+const pages = ['index.html', 'terms.html', 'risks.html', 'privacy.html', '404.html', 'notices.txt',
   'styles.css', 'main.js', 'fonts/rethink-sans.woff2', 'fonts/OFL.txt',
   'img/mark.svg', 'img/rail.svg', 'img/share.png', 'img/touch-icon.png']
 

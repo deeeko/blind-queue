@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {exportPlans,importPlans} from '../src/portable.ts'
+import {exportPlans,importPlans} from '../src/logic/portable.ts'
 test('portable draft requires matching authenticator and wallet context, rejects edits and cancellation',async t=>{
   const secret=crypto.getRandomValues(new Uint8Array(32))
   const methods={

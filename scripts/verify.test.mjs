@@ -29,7 +29,7 @@ test('a build that lost the encryption setup cannot be released', () => {
 })
 
 test('private documents, debug maps and accidental build inputs cannot enter the release', () => {
-  const files = ['index.html','privacy.html','terms.html','risks.html','404.html','dashboard.html',
+  const files = ['index.html','privacy.html','terms.html','risks.html','404.html','notices.txt','dashboard.html',
     'styles.css','main.js','fonts/OFL.txt','fonts/rethink-sans.woff2','img/mark.svg','img/rail.svg',
     'img/share.png','img/touch-icon.png','assets/index-example.js']
   checkFiles(files)

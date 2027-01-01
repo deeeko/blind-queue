@@ -1,7 +1,7 @@
 ﻿import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {positions} from '../src/goal-positions.ts'
-import {recordReceipt} from '../src/activity-history.ts'
+import {positions} from '../src/logic/goal-positions.ts'
+import {recordReceipt} from '../src/logic/activity-history.ts'
 
 const word=n=>'0x'+BigInt(n).toString(16).padStart(64,'0')
 const vault='0x'+'1'.repeat(40),owner='0x'+'2'.repeat(40)

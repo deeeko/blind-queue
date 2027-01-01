@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import fixture from '../../contracts-reference/results/worked-example.json' with { type: 'json' }
-import { validSample } from '../src/statement.ts'
+import fixture from '../../contracts/results/worked-example.json' with { type: 'json' }
+import { validSample } from '../src/logic/statement.ts'
 // The final balance includes funds that the saver never requested.
 const opening = [100n, 60n, 140n, 500n].map((n) => n * 1_000_000n)
 const records = fixture.rows.map((r, i) => {

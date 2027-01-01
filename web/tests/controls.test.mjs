@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { bscTestnet } from '@fhevm/sdk/chains'
 import { createFhevmEncryptClient, initFhevmEncryptRuntime, setFhevmRuntimeConfig } from '@fhevm/sdk/viem'
 import { createPublicClient, custom } from 'viem'
-import { network, reconcile } from '../src/network.ts'
+import { network, reconcile } from '../src/logic/network.ts'
 
 test('pinned Zama host matches chain 97 and fails closed without verified key configuration', async () => {
   setFhevmRuntimeConfig({ singleThread: true })

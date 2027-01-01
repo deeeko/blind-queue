@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { kept, listed, listFor, recordReceipt, steps } from '../src/activity-history.ts'
-import { stepIn } from '../src/own-step.ts'
-import { network } from '../src/network.ts'
+import { kept, listed, listFor, recordReceipt, steps } from '../src/logic/activity-history.ts'
+import { stepIn } from '../src/logic/own-step.ts'
+import { network } from '../src/logic/network.ts'
 
 const hash = n => '0x' + BigInt(n).toString(16).padStart(64, '0')
 const me = '0x' + 'a'.repeat(40), other = '0x' + 'b'.repeat(40), vault = '0x' + 'c'.repeat(40)

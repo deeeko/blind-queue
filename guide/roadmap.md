@@ -1,0 +1,53 @@
+# Roadmap
+
+## Done
+
+| Date | Step |
+| --- | --- |
+| 23 December 2026 | First contract for the equal share, and a simulation of a rush to withdraw |
+| 24 December | Landing page and a sample savings journey |
+| 25 to 28 December | Savings vault, sample locks, a first design run by a council of nine wallets, and encryption in a real browser |
+| 29 to 30 December | Separate encrypted goals and goal locks |
+| 31 December | The council design was retired for a vault nobody has to approve. Live on BSC Testnet, first complete journey: deposit, withdrawal and conversion back |
+| 1 January 2027 | Smooth encryption, public amounts that hide the real one for small and large wallets, an encrypted activity list, and a planner that uses real savings |
+
+## Next, on the testnet
+
+1. Start and release a lock on the public testnet. So far locks are only tested locally.
+2. Three people outside the team complete the journey without help, and we publish what confused them.
+3. Measure speed on phones.
+4. A round with several independent savers.
+
+## Before real money
+
+| Needed | Why |
+| --- | --- |
+| Independent audit of the exact code | Our own tests are not enough |
+| A new deposit limit | Today 1,000,000 deposits close the vault to new ones |
+| A mainnet version of the contract | The current one refuses to run anywhere except BSC Testnet |
+| Zama's patent licence | Required for commercial use |
+| A real dollar token with a private version, and a legal review | Test tokens have no value and no rules |
+| Monitoring and a plan for incidents | Somebody has to notice, even when nobody has control |
+
+## Ideas we want to build
+
+- **Save together.** A family or a savings group shares a goal. Each person sees their own part, and the group sees only whether the target is reached.
+- **Prove one thing.** Show a landlord that your deposit fund holds at least one month's rent, without showing the amount.
+- **Hide the way in.** Collect many people's conversions into one, so a single public amount no longer points to one person.
+- **Make money private when it arrives, not when you save.** One button for the whole balance, then deposits in parts over weeks without any public amount. That helps regular and larger savers most. Zcash's [draft wallet rules](https://zips.z.cash/zip-0315) recommend the same order.
+- **Fees without a link.** Let a service pay the network fee, so a saver does not need tBNB first. It must not become a new place that sees everything.
+- **Gentle reminders.** "Your round is ready", without the message revealing that you save or how much.
+- **Yield, only if it stays private.** We will add it only if amounts, positions and redemptions stay encrypted all the way, and a loss is shared fairly. The equal share already exists for the day such a pool runs short.
+
+None of these exist yet.
+
+## Left out on purpose
+
+| Not in Blintra | Why |
+| --- | --- |
+| Interest | The vault earns nothing, so promising it would be false |
+| Lending savings out today | It can create the shortage that savers fear. We would add it only under the conditions listed for yield |
+| An administrator | Whoever can change the rules can take the money |
+| A freeze list | The live vault cannot freeze anybody |
+| Early exit from a lock | A lock that opens on request is not a lock |
+| Analytics and accounts | A private savings app should not collect a list of savers |

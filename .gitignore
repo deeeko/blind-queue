@@ -3,8 +3,8 @@ node_modules/
 .venv/
 .tools/
 __pycache__/
-contracts-reference/artifacts/
-contracts-reference/cache/
+contracts/artifacts/
+contracts/cache/
 dist/
 test-results/
 playwright-report/
@@ -17,6 +17,7 @@ playwright-report/
 # private working notes, never in the public repo
 /*.md
 !/README.md
+!/SECURITY.md
 /.*/
 !/.github/
 /docs/

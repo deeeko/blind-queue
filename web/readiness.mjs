@@ -2,7 +2,7 @@
 import { bscTestnet } from '@fhevm/sdk/chains'
 import { decodeAbiParameters, encodeAbiParameters, keccak256, toFunctionSelector } from 'viem'
 import { readFileSync } from 'node:fs'
-import { network, deployment } from './src/network.ts'
+import { network, deployment } from './src/logic/network.ts'
 import { keySource } from './key-source.mjs'
 
 const pins = { '@fhevm/sdk': '0.14.10', viem: '2.58.15' }
@@ -36,7 +36,7 @@ export function configuration(host = bscTestnet, vault = deployment) {
 }
 
 export function versions() {
-  for (const dir of ['.', '../contracts-reference']) {
+  for (const dir of ['.', '../contracts']) {
     for (const [name, pin] of Object.entries(pins)) {
       const file = new URL(dir + '/node_modules/' + name + '/package.json', import.meta.url)
       if (JSON.parse(readFileSync(file, 'utf8')).version !== pin) throw Error('Unexpected version of ' + name)

@@ -62,7 +62,7 @@ export default defineConfig(({ mode }) => ({
         '.',
         '../landing/img',
         '../landing/fonts',
-        resolve('../contracts-reference/results/worked-example.json'),
+        resolve('../contracts/results/worked-example.json'),
       ],
     },
   },
@@ -72,7 +72,7 @@ export default defineConfig(({ mode }) => ({
       enforce: 'pre',
       transformIndexHtml: {
         order: 'pre',
-        handler: html => mode === 'simulation' ? html : html.replace('/src/main.tsx', '/src/TestnetDashboard.tsx'),
+        handler: html => mode === 'simulation' ? html : html.replace('/src/main.tsx', '/src/screens/TestnetDashboard.tsx'),
       },
       writeBundle({ dir }) {
         for (const file of [
@@ -80,6 +80,7 @@ export default defineConfig(({ mode }) => ({
           'risks.html',
           'privacy.html',
           '404.html',
+          'notices.txt',
           'index.html',
           'styles.css',
           'main.js',
@@ -104,7 +105,7 @@ export default defineConfig(({ mode }) => ({
         server.middlewares.use((req, res, next) => {
           const url = new URL(req.url, 'http://localhost')
           if (
-            /^\/(?:index\.html|terms\.html|privacy\.html|risks\.html|404\.html|styles\.css|main\.js|fonts\/[^/]+|img\/[^/]+)?$/.test(
+            /^\/(?:index\.html|terms\.html|privacy\.html|risks\.html|404\.html|notices\.txt|styles\.css|main\.js|fonts\/[^/]+|img\/[^/]+)?$/.test(
               url.pathname,
             )
           ) {
@@ -121,8 +122,8 @@ export default defineConfig(({ mode }) => ({
         // Local rehearsal only: the same screens with a stand-in for the encryption service.
         if (mode === 'rehearsal' && id === './cipher') return resolve('tests/rehearsal/cipher.ts')
         // Checks the read-only screens, whatever vault is recorded.
-        if (mode === 'closed' && id === './deployment.json') return '\0closed'
-        if (mode === 'rehearsal' && id === './deployment.json') return resolve('tests/rehearsal/deployment.json')
+        if (mode === 'closed' && id === '../deployment.json') return '\0closed'
+        if (mode === 'rehearsal' && id === '../deployment.json') return resolve('tests/rehearsal/deployment.json')
       },
       load(id) {
         if (id === '\0closed') return 'export default null'

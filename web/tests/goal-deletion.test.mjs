@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {deleteDraft} from '../src/goal-deletion.ts'
+import {deleteDraft} from '../src/logic/goal-deletion.ts'
 test('only the exact confirmed unfunded draft can be removed',()=>{
   const a={kind:'draft'},b={kind:'draft'}
   assert.deepEqual(deleteDraft([a,b],1,b),[a])

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {sampleBnb,parseAmount} from '../src/amount.ts'
+import {sampleBnb,parseAmount} from '../src/logic/amount.ts'
 test('hypothetical prices retain precision and reject invalid conversions',()=>{
   assert.equal(sampleBnb(1n,1000000000n),'< 0.00000001')
   assert.equal(sampleBnb(1000000n,3000000n),'0.33333333')
@@ -15,7 +15,7 @@ import {
   explorer,
   checkInfrastructure,
   reconcile,
-} from '../src/network.ts'
+} from '../src/logic/network.ts'
 
 test('receipt recovery requires a matching finalized testnet block and never infers payment', async()=>{
   const hash='0x'+'ab'.repeat(32), blockHash='0x'+'cd'.repeat(32)

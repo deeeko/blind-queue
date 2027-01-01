@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {goalDeposit} from '../src/goal-deposit.ts'
+import {goalDeposit} from '../src/logic/goal-deposit.ts'
 
 const addr = n => '0x'+n.repeat(40)
 const word = n => '0x'+n.repeat(64)

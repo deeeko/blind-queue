@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { Profile, SavingsMap } from './Profile'
-import { SavingsBoard } from './SavingsBoard'
+import { Profile, SavingsMap } from './screens/Profile'
+import { SavingsBoard } from './screens/SavingsBoard'
 import { createRoot } from 'react-dom/client'
 import vaults from 'virtual:vaults'
 import {
@@ -12,18 +12,18 @@ import {
   Privacy,
   AmountField,
   Round,
-} from './ui'
-import { Shell, Wallet, type View } from './Shell'
-import { Demo } from './Demo'
-import { advanceRounds, countdown, initial, scenario, change, historyTotals, otherRequests, type Action, type SamplePool } from './pool'
-import { formatAmount } from './amount'
-import { Evidence, Support } from './Evidence'
-import { PrivacyReview, ReceiptCheck } from './PrivacyReview'
-import { reconcile } from './network'
-import './style.css'
-import './dashboard.css'
-import { Savings, GoalCard, Impact, WithdrawalEstimate } from './Savings.tsx'
-import type { Plan } from './savings'
+} from './screens/ui'
+import { Shell, Wallet, type View } from './screens/Shell'
+import { Demo } from './screens/Demo'
+import { advanceRounds, countdown, initial, scenario, change, historyTotals, otherRequests, type Action, type SamplePool } from './logic/pool'
+import { formatAmount } from './logic/amount'
+import { Evidence, Support } from './screens/Evidence'
+import { PrivacyReview, ReceiptCheck } from './screens/PrivacyReview'
+import { reconcile } from './logic/network'
+import './styles/style.css'
+import './styles/dashboard.css'
+import { Savings, GoalCard, Impact, WithdrawalEstimate } from './screens/Savings.tsx'
+import type { Plan } from './logic/savings'
 
 // Scenario shortcuts belong to the loopback review and isolated browser tests.
 const localReview = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
