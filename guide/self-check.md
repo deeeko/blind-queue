@@ -1,0 +1,84 @@
+# Our own security check
+
+**Security-reviewed in-house. Not yet independently audited.**
+
+On 1 January 2027 we attacked our own vault, app and texts. This page says what we tried, what held, what we found and what we could not check. We built Blintra, so this check can miss the same things we missed while building it. That is why there is also a [package for an outside auditor](for-auditors.md).
+
+## The result
+
+- **We found no way for a stranger, another saver or the wallet that deployed the vault to take, freeze or read somebody else's savings in it.** Zama's operators and the owner of the test token [have to be trusted](privacy.md#who-has-to-be-trusted).
+- We found mistakes in the app and in our own explanations. They are fixed, except [two packages](#still-open-in-the-app) that do not touch savers.
+- We found weaknesses that only a new vault can fix. None lets anybody take money while the vault holds all its tokens. They are [listed below](#what-only-a-new-vault-can-fix).
+
+## What we attacked
+
+The first three are tests in this project, so anybody can repeat them.
+
+| Attack | What we did | Result |
+| --- | --- | --- |
+| [**On the money**](../contracts/test/attack-money.test.ts) | Four savers do random things in any order: save, lock, move, ask, cancel, collect, with amounts from zero to the largest possible. A second, separately written model predicts every step | In two runs of 140 steps, every step was accepted or refused as predicted and every ledger matched to the last unit. At the end everybody left with everything except the fee |
+| [**On every door**](../contracts/test/attack-doors.test.ts) | 51 ways to call the vault, tried by a saver, a second saver, a stranger and the wallet that deployed it, in 12 states a round can be in | 2,448 combinations. 612 were allowed, each by a written rule, and after each one we checked everybody's money and who may open which number |
+| [**On the secrets**](../contracts/test/attack-secrets.test.ts) | Three hostile wallets work together against one saver. The same attack runs against five different secret amounts | Once the money was private, every event, every computation cost and every number the attackers could open was the same each time. Two things are outside this test: the network fee of each step, and the public step before it, which does give a range away |
+| **On getting money out** | Savers who wait, strangers who close, settle or cancel, and services that stop | One saver can finish alone, without anybody's help, unless a closed round is left for an hour and a stranger cancels it. A payout nobody collected was still there after ten simulated years |
+| **On the app** | A network connection that lies, a wallet that switches account halfway, triple clicks, copied files | Money only ever goes to the fixed addresses. Several messages were wrong, see below |
+| **On what we depend on** | Read the live vault, the test token and Zama's settings without sending anything | The live vault runs this code. The token's owner and Zama's operators can do more than we had written |
+
+## What we found and fixed
+
+| What was wrong | How it could hurt | What we did |
+| --- | --- | --- |
+| **The reading signature was called "free and moves nothing"** | True, but another site that gets one can read every amount you save, for up to a year | The app and the [privacy page](privacy.md#the-reading-signature) say what it opens, and to sign it only here |
+| **A wallet that is a smart contract could deposit** | It could never read or withdraw its savings with our app | The app stops it before the first step |
+| **Our text said that different amounts hide your total** | Someone who adds public money again and again can be followed to within a few hundred | [We say so](privacy.md#what-someone-could-still-guess). Private money is used first |
+| **Our own example was no longer true** | We had written that nobody could learn more from one of our deposits. Later steps of the same wallet changed that | We corrected it and [tell the story](privacy.md#found-and-fixed-our-own-first-deposit) |
+| **A plan saved in the browser had its key beside it** | Somebody who copied the browser's files could read your goal names and targets | It opens only with your wallet's signature. Copies saved before this change keep their key beside them until you save them again |
+| **Notes about unfinished conversions were readable** | The same person could see your wallet address | They are encrypted, so they are no longer readable text, and removed once the conversion is finished. The key stays in the same browser, so a copy of all its files could still open them. They hold no amounts |
+| **A lying connection could replay an old receipt** | The app could say "Deposited" for a deposit that never happened | A receipt must be newer than the moment you pressed the button. This stops a plain replay. The app still believes its one connection, so one that lies about everything could show a wrong state. It cannot move money |
+| **A conversion finished by somebody else looked unfinished** | You would wait for money that had already arrived | The app checks, and says so |
+| **We said a round can be cancelled when it "cannot" be calculated** | It can be cancelled whenever nobody does it within an hour | The app tells you to finish within the hour, and the guide says it plainly |
+| **Closing the vault to new savers is cheaper than we wrote** | We had said 150 test BNB. Flooding the test token costs about 10. [The calculation](the-maths.md#what-it-costs) | We corrected it in every place |
+| **We understated what Zama's operators and the token's owner could do** | Enough operators could also report false amounts and take the test tokens | It is in the [list of who has to be trusted](privacy.md#who-has-to-be-trusted) |
+
+## Still open in the app
+
+Installing the web app shows high-severity warnings from npm. They come from two packages. One belongs to a WalletConnect option that is switched off, and the faults in the other concern programs outside the browser. We did not find either in the files we built for the website. We have not updated them yet.
+
+## What only a new vault can fix
+
+The live vault cannot be changed by anybody. That protects savers from us, and it also means these stay until there is a new one.
+
+| Weakness | What it means for you | Until then |
+| --- | --- | --- |
+| **Anyone can cancel a round that nobody calculated for an hour** | Your savings come back whole and Blintra takes no fee. You have to ask again and pay the small network fee again. A stranger could keep doing it to somebody who never returns in time | Finish the round yourself within the hour. One press is enough |
+| **If tokens ever go missing, the first to collect is paid first** | The equal share covers a shortage in the vault's own books, not tokens taken from outside. The first to collect is paid in full, also from what others saved later. That saver could work out how much is left and each later deposit | It takes a fault in the token, its owner or Zama's operators |
+| **A withdrawal cannot start while Zama's service is down** | You wait. A request made before can still be finished and collected, but only by calling the vault directly. Our app needs the service to show it | Nothing is lost. We have not tested a real outage |
+| **1,000,000 deposits close the vault to new ones** | New savers could be kept out on purpose | Withdrawals carry on |
+| **Somebody can close an idle round** | Your request fails once, until the round is finished | Anyone can finish it |
+| **The public health check is not guarded, and one old switch always says no** | Nothing today. If the token's owner changed its code so that it calls the receiver, somebody could make the check publish a false no. No money would move | We read the right switch |
+
+Private tokens sent straight to the vault's address, without a deposit, cannot be returned. The vault never learns who sent them. Always save through the app.
+
+**One switch is not ours.** Zama can turn on a list of admitted contracts. It was off on 1 January 2027, and our vault is not on it. Turning it on would stop withdrawals until the vault and the token are admitted. Asking for that is on our [roadmap](roadmap.md#next-on-the-testnet).
+
+We do not plan to replace the vault for these during the hackathon. Savers would have to move their money, and none of these lets anybody take it while the vault holds all its tokens. They come first in the [next version](roadmap.md#in-the-next-version-of-the-vault).
+
+## What we could not check
+
+- **The real encryption under attack.** Our attack tests run on Zama's local simulator, which does not really encrypt. On the public testnet we only read, and used the app with our own wallet.
+- **A proof.** We have tests and reasoning that the books always balance. We have no mathematical proof.
+- **Zama's own contracts, operators and services,** and who can upgrade the test token, how fast.
+- **Real savers over months.** There is no such data yet.
+- **Real phones, and wallets and browsers beyond Chrome.**
+- **Our own blind spots.** Only somebody independent can find those.
+
+## Repeat it
+
+From the `contracts` folder, without a wallet or an account:
+
+```sh
+npm ci
+npx hardhat test test/attack-money.test.ts test/attack-secrets.test.ts
+npx hardhat test test/attack-doors.test.ts
+```
+
+Each line takes a few minutes. [We also break the code on purpose](security.md#we-broke-it-on-purpose) to see whether the tests notice.

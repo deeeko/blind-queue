@@ -26,7 +26,8 @@ test('a conversion is picked up only from one exact event of the confidential to
  const log={...tx,address:network.token.toLowerCase(),removed:false,data:id,
   topics:[toEventSelector('UnwrapRequested(address,bytes32,bytes32)'),addr('ca'.repeat(20)),id]}
  const find=(logs,status='0x1')=>conversionIn({...tx,status,logs})
- assert.deepEqual(find([event,log]),{id,pays:'0x'+'ca'.repeat(20)})
+ assert.deepEqual(find([event,log]),{id,pays:'0x'+'ca'.repeat(20),block:BigInt(tx.blockNumber)})
+ assert.equal(conversionIn({...tx,status:'0x1',logs:[log],blockNumber:undefined}),undefined)
  assert.equal(find([log],'0x0'),undefined)
  assert.equal(find([log,log]),undefined)
  assert.equal(find([event]),undefined)

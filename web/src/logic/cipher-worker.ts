@@ -9,13 +9,14 @@ import engine from '../../node_modules/@fhevm/sdk/_esm/wasm/tfhe/v1.6.2/tfhe_bg.
 import helper from '../../node_modules/@fhevm/sdk/_esm/wasm/tfhe/v1.6.2/tfhe-worker.mjs?url'
 import { network, type Address } from './network'
 import type { Cipher } from './cipher'
+import { readingKey } from './reading-key'
 
 type Work = Pick<Cipher, 'encrypt' | 'reveal' | 'publish'> & { warm(): Promise<void> }
 const DAY = 86400
 // Zama opens at most 2,048 encrypted bits in one request: 32 amounts of 64 bits.
 const BATCH = 30
 
-/** The reading key lives in this worker and is never stored. */
+/** The reading key lives in this worker, is never stored and goes after half an hour without use. */
 function start(owner: Address, scope: readonly Address[], signer: WalletClient): Work {
   // Several cores share the work when the browser allows it. More than four measured no faster.
   const cores = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1
@@ -33,20 +34,14 @@ function start(owner: Address, scope: readonly Address[], signer: WalletClient):
   // Reading never needs Zama's 4.6 MB public key, so only the encrypting client fetches it.
   const client = createFhevmDecryptClient({ publicClient, chain: host, options })
   const locker = createFhevmEncryptClient({ publicClient, chain: host, options })
-  let access: Promise<{ transportKeyPair: any; signedPermit: any; until: number }> | undefined
-
-  async function permit(now: number) {
-    const known = await access?.catch(() => undefined)
-    if (known && known.until > now + 300) return known
-    access = (async () => {
-      const transportKeyPair = await client.generateTransportKeyPair()
-      const startTimestamp = now - 60
-      const signedPermit = await client.signLegacyDecryptionPermit({ contractAddresses: scope, startTimestamp,
-        durationSeconds: DAY, signerAddress: owner, signer, transportKeyPair })
-      return { transportKeyPair, signedPermit, until: startTimestamp + DAY }
-    })()
-    try { return await access } catch (error) { access = undefined; throw error }
-  }
+  // One day is the shortest permission of this kind. The page forgets its key much sooner.
+  const access = readingKey(async now => {
+    const transportKeyPair = await client.generateTransportKeyPair()
+    const startTimestamp = now - 60
+    const signedPermit = await client.signLegacyDecryptionPermit({ contractAddresses: scope, startTimestamp,
+      durationSeconds: DAY, signerAddress: owner, signer, transportKeyPair })
+    return { transportKeyPair, signedPermit, until: startTimestamp + DAY }
+  })
   return {
     // Fetches Zama's public key files early, so the first encryption does not wait for the download.
     async warm() { await fetchFheEncryptionKeyBytes(locker) },
@@ -56,7 +51,7 @@ function start(owner: Address, scope: readonly Address[], signer: WalletClient):
       return [encryptedValues[0] as unknown as Address, inputProof as Address]
     },
     async reveal(pairs, now) {
-      const { transportKeyPair, signedPermit } = await permit(now)
+      const { transportKeyPair, signedPermit } = await access.get(now)
       const values: bigint[] = []
       for (let i = 0; i < pairs.length; i += BATCH) {
         const part = pairs.slice(i, i + BATCH)

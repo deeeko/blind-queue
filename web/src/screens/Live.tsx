@@ -11,6 +11,7 @@ import type { Account, Position, Tell, Vault, VaultRound } from '../logic/vault-
 
 export const units = (amount: bigint) => formatAmount(amount, amount % 10000n !== 0n)
 export const nameOf = (id: string, goals: Goal[]) => goals.find(g => g.id === id)?.plan.label ?? 'Savings ' + id.slice(0, 8) + '…'
+export const inDays = (days: number) => days + (days === 1 ? ' day' : ' days')
 export type Outcome = 'done' | 'nothing' | 'maybe'
 type Step = { text: string; hash?: string; state: 'working' | 'done' | 'stopped'; again?: boolean }
 
@@ -94,6 +95,37 @@ export function StepNote({ live, again }: { live: Live; again?: () => void }) {
   </div>
 }
 
+// BNB Chain's own page, not a chat address. If they replace their bot, or lose it to somebody, this link still leads to the right place.
+const asking = 'https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/#request-tbnb-via-discord-or-telegram'
+/** A first deposit took about 0.0002 tBNB on the testnet. Below this, a step may stop halfway for want of a fee. */
+export const lowGas = (gas: string) => Number(gas) < 0.0005
+
+/** A wallet without fee money cannot send anything, not even a claim, so a person has to ask. This writes the message for them. */
+function AskForGas({ account, first }: { account: string; first: boolean }) {
+  const [told, tell] = useState<'copied' | 'blocked'>()
+  const request = 'I would like to get tBNB to my wallet ' + account
+  return <>
+    <p role="status"><strong>{first ? 'First, tBNB for network fees.' : 'You are low on tBNB for network fees.'}</strong> It is free. This button copies a request and opens BNB Chain’s own page. Paste it into their Telegram bot or Discord, then come back here.</p>
+    <p>They will see your account name beside this wallet address. Never give anybody your recovery phrase, a password or a payment for this.</p>
+    <Button primary={first} onClick={() => navigator.clipboard.writeText(request).then(() => { tell('copied'); window.open(asking, '_blank', 'noopener,noreferrer') }).catch(() => tell('blocked'))}>Ask for free tBNB</Button>
+    {told && <p role="status">{told === 'copied' ? 'Copied. Paste it into their chat. ' : 'This browser did not allow copying. Send this message: ' + request + ' '}<a href={asking} target="_blank" rel="noreferrer">Open BNB Chain’s page</a></p>}
+  </>
+}
+
+/** What a wallet needs before its first deposit. The fee balance is known at once, the rest only with revealed numbers.
+ *  `first` marks a saver with nothing anywhere, for whom this is the main step on the page. */
+export function TestMoney({ live, account, gas, empty, first }: { live: Live; account: string; gas: string; empty: boolean; first: boolean }) {
+  const dry = lowGas(gas)
+  return <div className="test-money">
+    {dry && <AskForGas account={account} first={first} />}
+    {empty && <>
+      <p>{first ? <><strong>{dry ? 'Then, USDCMock to save.' : 'You need USDCMock to save.'}</strong> It is free test money with no cash value. Approve it in your wallet and it arrives in a few seconds.</> :
+        'Your wallet has no USDCMock. tBNB only covers network fees.'}</p>
+      <Button primary={first && !dry} disabled={live.busy} onClick={() => live.run((v, tell) => v.mint(tell))}>Get 1,000 test USDCMock</Button>
+    </>}
+  </div>
+}
+
 /** Network time, carried forward on this device between readings. */
 function useClock(time: number) {
   const [now, tick] = useState(time)
@@ -106,11 +138,12 @@ function useClock(time: number) {
   return now
 }
 const left = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-function stage(round: VaultRound, now: number): { phase: Phase; text: string; next?: 'finish' | 'collect' } {
-  if (round.phase === 'Open' && now < round.closesAt) return { phase: 'Open', text: 'Closes in ' + left(round.closesAt - now) }
-  if (round.phase === 'Open' || round.phase === 'Closed') return { phase: 'Closed', text: 'Anyone can finish this round now.', next: 'finish' }
-  if (round.phase === 'Void') return { phase: 'Cancelled', text: 'The full amount goes back to your goal.', next: 'collect' }
-  if (now < round.payableAt) return { phase: 'Checking time', text: 'Ready in ' + left(round.payableAt - now) }
+/** What is true now, and what the saver does next. The hour to cancel only starts once somebody has closed the round. */
+function stage(round: VaultRound, now: number): { phase: Phase; text: string; help?: string; next?: 'finish' | 'collect' } {
+  if (round.phase === 'Open' && now < round.closesAt) return { phase: 'Open', text: 'Closes in ' + left(round.closesAt - now), help: 'Nothing to do until then. After that, finish the round here, best within an hour.' }
+  if (round.phase === 'Open' || round.phase === 'Closed') return { phase: 'Closed', text: 'This round is over.', help: 'Finish it to work out the payout. You can do it yourself, or anyone else can.', next: 'finish' }
+  if (round.phase === 'Void') return { phase: 'Cancelled', text: 'The full amount goes back to your goal.', help: 'Nobody finished this round in time, so it was cancelled. You pay no withdrawal fee.', next: 'collect' }
+  if (now < round.payableAt) return { phase: 'Checking time', text: 'Ready in ' + left(round.payableAt - now), help: 'The payout is worked out. You can collect it after this short check.' }
   return { phase: 'Ready', text: 'You can collect this now.', next: 'collect' }
 }
 
@@ -165,7 +198,8 @@ function ConvertPart({ live, held, close }: { live: Live; held: bigint; close: (
   </form>
 }
 
-export function WithdrawSteps({ live, account, goals }: { live: Live; account: Account; goals: Goal[] }) {
+/** `released` hears that a lock has run its course, so the screens stop calling it planned. */
+export function WithdrawSteps({ live, account, goals, released }: { live: Live; account: Account; goals: Goal[]; released: (id: string) => void }) {
   const now = useClock(account.time)
   const sources = account.positions.filter(p => p.flexible > 0n)
   const [chosen, choose] = useState<string>()
@@ -177,6 +211,7 @@ export function WithdrawSteps({ live, account, goals }: { live: Live; account: A
   const stuck = round.phase === 'Closed' || (round.phase === 'Open' && round.people > 0 && now >= round.closesAt)
   const asked = account.asks.find(a => a.round.id === round.id)
   const blocked = asked && source && asked.goal !== source.id
+  const planned = source && !source.unlockAt && goals.find(g => g.id === source.id && !g.released)?.days
   const finish = <Button primary disabled={live.busy} onClick={() => live.run((v, tell) => v.finish(tell))}>Finish round {String(round.id)}</Button>
   return <>
     {account.asks.map(({ round: r, goal, amount }) => {
@@ -184,6 +219,7 @@ export function WithdrawSteps({ live, account, goals }: { live: Live; account: A
       return <div key={String(r.id)}>
         <div className="goal-row"><span>Round {String(r.id)} · {nameOf(goal, goals)}</span><strong>{units(amount)} USDCMock</strong></div>
         <div className="row"><span role="timer">{s.text}</span><Status phase={s.phase} /></div>
+        {s.help && <p>{s.help}</p>}
         {s.next === 'finish' ? finish : s.next === 'collect' &&
           <Button primary disabled={live.busy} onClick={() => live.run((v, tell) => v.collect(r.id, r.phase === 'Void', tell))}>{r.phase === 'Void' ? 'Return to savings' : 'Collect'}</Button>}
       </div>
@@ -193,8 +229,11 @@ export function WithdrawSteps({ live, account, goals }: { live: Live; account: A
       <Button primary disabled={live.busy} onClick={() => live.run((v, tell) => v.collectOwed(tell))}>Collect</Button>
     </>}
     {account.positions.filter(p => p.locked > 0n || p.unlockAt).map(p => <div key={p.id}>
-      <div className="goal-row"><span>{nameOf(p.id, goals)} · Locked</span><strong>{units(p.locked)} USDCMock</strong></div>
-      {now >= p.unlockAt ? <Button disabled={live.busy} onClick={() => live.run((v, tell) => v.release(p.id, tell))}>Release to this goal</Button> :
+      <div className="goal-row"><span>{nameOf(p.id, goals)} · {now >= p.unlockAt ? 'Lock ended' : 'Locked'}</span><strong>{units(p.locked)} USDCMock</strong></div>
+      {now >= p.unlockAt ? <>
+        <p>The lock is over. Release the money to this goal first. Then you can withdraw it or keep saving.</p>
+        <Button primary disabled={live.busy} onClick={async () => { if (await live.run((v, tell) => v.release(p.id, tell)) === 'done') released(p.id) }}>Release to this goal</Button>
+      </> :
         <p>Locked until {new Date(p.unlockAt * 1000).toLocaleString()}.</p>}
     </div>)}
     {account.wallet > 0n && <>
@@ -210,15 +249,16 @@ export function WithdrawSteps({ live, account, goals }: { live: Live; account: A
     {converting ? null : review ? <>
       <div className="goal-row"><span>Withdraw from {nameOf(review.source.id, goals)}</span><strong>{units(review.amount)} USDCMock</strong></div>
       <div className="goal-row"><span>Expected after the fee</span><strong>{units(review.amount - review.amount / 256n)} USDCMock</strong></div>
-      <p>You cannot cancel a request. Round {String(round.id)} pays after it closes and a one-minute check.</p>
+      <p>You cannot cancel a request. Round {String(round.id)} pays after it closes and a one-minute check. Come back when it closes and finish it, best within an hour. If a round stays unfinished longer, anyone can cancel it. Then your money returns to this goal without a fee.</p>
       <div className="withdraw-actions">
         <Button onClick={() => check(undefined)}>Back</Button>
         <Button primary disabled={live.busy} onClick={() => { const { source: s, amount } = review; check(undefined); void live.run((v, tell) => v.ask(s.id, amount, tell)) }}>Confirm request</Button>
       </div>
-    </> : !source ? <p>{account.asks.length || account.owed ? 'Nothing else is available to withdraw.' : 'No savings to withdraw yet.'}</p> : <>
+    </> : !source ? <p>{account.asks.length || account.owed ? 'Nothing else is available to withdraw.' : 'Nothing to withdraw right now.'}</p> : <>
       {sources.length > 1 && <div className="plan-links"><label>Goal <select value={source.id} onChange={e => choose(e.target.value)}>
         {sources.map(p => <option key={p.id} value={p.id}>{nameOf(p.id, goals)}</option>)}
       </select></label></div>}
+      {!!planned && <p role="status">You planned to lock “{nameOf(source.id, goals)}” for {inDays(planned)}, but no lock is running. You can withdraw this money now. To lock it instead, open Savings.</p>}
       {stuck ? !asked && <><p>Round {String(round.id)} has ended. Finish it to open the next one. This moves nobody’s money without a request.</p>{finish}</> :
         blocked ? <p>You already asked from {nameOf(asked.goal, goals)} in this round. Use that goal, or wait for the next round.</p> :
         <AmountField key={source.id} live busy={live.busy} deposit={false} available={source.flexible}
@@ -227,15 +267,19 @@ export function WithdrawSteps({ live, account, goals }: { live: Live; account: A
   </>
 }
 
-export function LockControl({ live, position, days, label }: { live: Live; position: Position; days: number; label: string }) {
+export function LockControl({ live, position, days, label, again }: { live: Live; position: Position; days: number; label: string; again: boolean }) {
   const [asking, ask] = useState(false)
   if (!days || position.unlockAt || !position.flexible) return null
-  const term = days + (days === 1 ? ' day' : ' days')
+  const term = inDays(days)
   return asking ? <>
     <p role="alert">Lock all {units(position.flexible)} USDCMock in “{label}” for {term}? You can’t withdraw early. Later deposits to this goal stay unlocked. A lock pays no interest.</p>
     <div className="plan-links">
       <Button disabled={live.busy} onClick={() => { ask(false); void live.run((v, tell) => v.lock(position, days, tell)) }}>Confirm lock</Button>
       <Button onClick={() => ask(false)}>Cancel</Button>
     </div>
-  </> : <Button disabled={live.busy} onClick={() => ask(true)}><Icon name="lock" />Start the {days}-day lock</Button>
+  </> : <>
+    <p role="status">{again ? <><strong>The last lock is over.</strong> This money can be withdrawn, or you can lock it again.</> :
+      <><strong>Not locked yet.</strong> This money can still be withdrawn. Start the lock to keep it in until it ends.</>}</p>
+    <Button disabled={live.busy} onClick={() => ask(true)}><Icon name="lock" />Start the {days}-day lock</Button>
+  </>
 }

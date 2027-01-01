@@ -227,7 +227,7 @@
     "caught": true,
     "by": "live screens: get test money, deposit, withdraw through a round and convert it back",
     "where": "first journey",
-    "said": "page.waitForFunction: Timeout 15000ms exceeded."
+    "said": "AssertionError: the conversion was not noted before the network answered - Expected"
   },
   {
     "id": "leftover-permission",
@@ -278,6 +278,26 @@
     "by": "live screens: a lock, a fresh visit and other people’s rounds keep every saver in control",
     "where": "third journey",
     "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Nothing was converted.').first() to be visible"
+  },
+  {
+    "id": "amounts-stay",
+    "area": "App",
+    "what": "Amounts that were opened stay readable without a new signature, however long the page is left alone",
+    "file": "web/src/logic/reading-key.ts",
+    "caught": true,
+    "by": "live screens: a wallet with only 30 saves 10 and nobody sees the 10",
+    "where": "fifth journey",
+    "said": "AssertionError: The expression evaluated to a falsy value - Expected"
+  },
+  {
+    "id": "lagging-node",
+    "area": "App",
+    "what": "A connection that lags behind makes an open conversion look finished, and the app forgets it",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: cancelling, a lost answer and a changed network never repeat or invent a deposit",
+    "where": "second journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('You cancelled in your wallet. Your conversion is still waiting for this step. Finish it in Withdrawals.').first() to be visible"
   },
   {
     "id": "unchecked-vault",

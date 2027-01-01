@@ -9,11 +9,11 @@ Blintra is designed and built by [deeeko](https://github.com/deeeko). The first 
 | Open [Savings](https://blintra.vercel.app/savings), choose **Set a savings goal**, enter Laptop, 400 and 50, then **Create goal** | Time to target: 8 weeks from zero |
 | Open **Reserve check**, choose **Try sample numbers** | Fits your reserve. Contribution limit 900.00 |
 | Open the [sample round](https://blintra.vercel.app/demo), then **Try a sample withdrawal round** and press the button four times | A request moves from open to collected, with its fee |
-| **Guess our amount.** Open [our newest deposit](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87) and look for how much was saved | You see the wallet, the time and an encrypted reference instead of the amount. [The step before it](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d) shows 100, so "100 at most" is all anybody can learn |
+| **Look for the amount.** Open [one of our deposits](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87) | You see the wallet, the time and an encrypted reference instead of an amount. [The step before it](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d) shows a round 100. What we did afterwards gave more away, and [that is a lesson we publish](privacy.md#found-and-fixed-our-own-first-deposit) |
 
 ## Ten to fifteen minutes, with a test wallet
 
-Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The faucet refuses wallets without any real BNB, so use one that already has tBNB, or have some sent to a new one. The app gives you 1,000 test USDCMock.
+Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online faucet refuses wallets without any real BNB. With a new wallet, connect it and use **Ask for free tBNB** on Dashboard or Deposit, which goes through BNB Chain's own support, or have some sent to you. The app gives you 1,000 test USDCMock.
 
 ## The five things the track asks about
 
@@ -21,9 +21,9 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The faucet r
 | --- | --- | --- |
 | **Use case** | Saving toward goals without showing everybody the balance. Others have measured the need: with the exact amount, 86% of depositors could be traced to one wallet, without it less than 1% | [Why people need this](the-need.md) |
 | **Confidentiality design** | Amounts are encrypted from the browser to the vault and back. What stays public is listed, including what can be guessed | [Privacy](privacy.md) |
-| **Functionality** | The whole journey done once on BSC Testnet by our own wallet, from public token to private savings and back | [Transactions](../README.md#proof-you-can-check), [journeys](../contracts/test/live-journey.test.ts) |
+| **Functionality** | The whole journey done on BSC Testnet by our own wallet, from public token to private savings and back | [Transactions](../README.md#proof-you-can-check), [journeys](../contracts/test/live-journey.test.ts) |
 | **User experience** | Plan without a wallet, plain messages, phone and laptop sizes tested. Phone speed not measured | [Design](design.md) |
-| **Mainnet readiness** | No administrator, a tested recovery for stuck rounds, and a list of what is missing. Not audited | [Vault tests](../contracts/test/open-vault.test.ts), [what is missing](roadmap.md#before-real-money) |
+| **Mainnet readiness** | No administrator, a tested recovery for stuck rounds, and a list of what is missing. Security-reviewed in-house, not independently audited | [Our own check](self-check.md), [package for an auditor](for-auditors.md), [what is missing](roadmap.md#before-real-money) |
 
 ## Questions you may ask
 
@@ -55,7 +55,7 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The faucet r
 
 **What about somebody with very little money?** They are protected by the same rule. From a wallet with 30, saving 3, 10 or 30 all look the same. With only a few dollars a guess is still easy, and the app says so. [The rule](the-maths.md#the-public-amount).
 
-**And somebody who saves a lot?** One deposit holds up to 1,000, and 1,000 then means "more than 500". Whoever saves 3,000 makes three deposits, and watchers can add up the public amounts. Different amounts and some private money left over make that harder.
+**And somebody who saves a lot?** One deposit holds up to 1,000, and 1,000 then means "more than 500". Whoever saves 3,000 makes three deposits, and watchers can add up the public amounts. That shows the total to within a few hundred, and different amounts do not prevent it. A deposit that uses only private money shows nothing.
 
 **What if only a few people use it?** Then guessing is easier. Encryption still hides each amount, but there are fewer people to hide among. Only more savers fix that.
 
@@ -67,7 +67,7 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The faucet r
 
 **Is it real or a demo?** The vault, the encryption and the transactions are real, on a test network with test money. Sample pages say that they are samples. [What is real](../README.md#what-is-real-and-what-is-not).
 
-**How many people have used it?** One wallet, ours, once from start to finish.
+**How many people have used it?** One wallet, ours. On 1 January 2027 the vault itself had counted 4 deposits and 4 requests, and all of them were our own. [`usage.mjs`](../scripts/usage.mjs) reads the public steps and prints the totals for anybody, without addresses. It also names any part of the chain it could not read.
 
 **What does it cost to use?** On the testnet, the whole journey of eight transactions cost about 0.0007 tBNB. Blintra adds 1/256 of each payout, about 0.39%.
 
@@ -85,7 +85,7 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The faucet r
 
 **But the live vault never runs short. Why wait?** True. Today everybody is paid in full, and the wait is not needed yet. It is the safety rule for a pool that could run short, and the hardest part to add later. A new version could use shorter rounds.
 
-**What if nobody finishes the round?** You can do it yourself, and so can anybody else. If it cannot be calculated within an hour, anybody can cancel it and the requests go back to their goals.
+**What if nobody finishes the round?** You can do it yourself, and so can anybody else. If nobody has finished it an hour after it was closed, anybody can cancel it, and the requests go back to their goals without a fee. So come back within the hour.
 
 **Can one big saver take everything?** No. A request is cut to what the saver holds, and in a shortage everybody gets the same fraction. Splitting the money over many wallets does not help either. [Why](the-maths.md#what-holds-for-every-round).
 
@@ -103,7 +103,7 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The faucet r
 
 **Who built it, and did AI help?** [deeeko](https://github.com/deeeko) directed the product, decided what ships, deployed the vault and made every public transaction. AI coding tools helped to write code, tests and these pages. That is one reason for so many checks that anybody can repeat.
 
-**How do you know it is right?** The contract is compared with plain arithmetic over random rounds, the website is driven through full journeys, and we [plant faults on purpose](security.md#we-broke-it-on-purpose) to see whether the tests notice.
+**How do you know it is right?** The contract is compared with plain arithmetic over random rounds, the website is driven through full journeys, and we [plant faults on purpose](security.md#we-broke-it-on-purpose) to see whether the tests notice. Then we [attacked the finished vault](self-check.md).
 
 **Why BNB Smart Chain?** Zama's protocol runs on its testnet, and the steps are cheap. The vault checks the network when it is created and refuses any other.
 
@@ -111,9 +111,9 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The faucet r
 
 **What can the team do to my money?** In the vault: pause new deposits for a day, and nothing else. We also publish the website, so always read what your wallet asks. [Who can do what](how-it-works.md#who-can-do-what).
 
-**Who else has to be trusted?** Zama's key operators, who could read amounts if enough of them worked together. And the owner of the test token and of Zama's contracts, who can replace that code. [Who has to be trusted](privacy.md#who-has-to-be-trusted).
+**Who else has to be trusted?** Zama's key operators, who could read amounts, or report false ones and take the test tokens, if enough of them worked together. And the owner of the test token and of Zama's contracts, who can replace that code. [Who has to be trusted](privacy.md#who-has-to-be-trusted).
 
-**What if Zama's service stops?** Nothing can be deposited, withdrawn or shown until it is back. We have no way around it.
+**What if Zama's service stops?** Nothing can be deposited, newly requested or shown until it is back. A request already in a round can still be finished and collected by calling the vault directly. We have not tested a real outage.
 
 **What if your website disappears?** The vault carries on without us. The code is public, so anybody can build and host the same app.
 
@@ -123,11 +123,11 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The faucet r
 
 ### Mainnet
 
-**Has it been audited?** No. Everything here is our own checking.
+**Has it been audited?** Not by anybody independent. We attacked our own vault, published [what we found](self-check.md), and have a [package ready for an outside audit](for-auditors.md).
 
 **What is missing before real money?** An independent audit, a different deposit limit, a mainnet version of the contract, a patent licence from Zama, a real token with a private version, and a legal review. [The list](roadmap.md#before-real-money).
 
-**Can somebody block the vault today?** They could use up all 1,000,000 deposits for roughly 150 test BNB. New deposits would stop. Withdrawals would carry on.
+**Can somebody block the vault today?** Only for new money. Using up all 1,000,000 deposits costs about 100 test BNB. Flooding the free test token until nobody can make it private costs about 10, and only the token's owner could repair that. Withdrawals would carry on. A token without a free mint would not have the second problem.
 
 **What comes next?** The [roadmap](roadmap.md) has the steps in order, and what we left out on purpose.
 

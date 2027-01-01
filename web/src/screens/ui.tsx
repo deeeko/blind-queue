@@ -159,7 +159,7 @@ export function AmountField({
                 (deposit
                   ? ''
                   : ' We will ask for all of it only if you confirm.')
-              : (deposit ? 'Wallet balance' : live ? 'Available' : 'In the pool') +
+              : (live ? 'Available' : deposit ? 'Wallet balance' : 'In the pool') +
                 ' ' +
                 formatAmount(available, true) + (preview || live ? ' USDCMock' : '')}
       </p>

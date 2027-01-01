@@ -1,7 +1,7 @@
 import {ended,listed,listFor,recordReceipt} from '../logic/activity-history'
 import {forget,recall,remember} from '../logic/activity-store'
 import {ReserveCheck} from './ReserveCheck'
-import {PlanCopy} from './PlanCopy'
+import {PlanCopy,usePlanCopies} from './PlanCopy'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {GoalCard} from './Savings.tsx'
@@ -22,7 +22,7 @@ import '../styles/dashboard.css'
 import '../styles/account-tools.css'
 import { deployment, receiptState } from '../logic/network'
 import { depositLimit } from '../logic/goal-deposit'
-import { LockControl, nameOf, PublicPart, StepNote, units, useLive, WithdrawSteps } from './Live'
+import { inDays, LockControl, lowGas, nameOf, PublicPart, StepNote, TestMoney, units, useLive, WithdrawSteps } from './Live'
 import { shownAmount } from '../logic/public-amount'
 import { isEmergency } from '../logic/savings'
 import { emergencyFund, plannedDeposit } from '../logic/reserve'
@@ -81,6 +81,8 @@ function TestnetDashboard() {
   const [selected,pick]=useState(0)
   const goal=goals[selected]
   function saveGoals(next:Goal[],index:number){setGoals(next);pick(index)}
+  const copies=usePlanCopies(goals,saved=>saveGoals(saved,0))
+  useEffect(()=>{if(view!=='Savings')copies.left()},[view])
   const [alias,saveAlias]=useState('')
   // 'left' hides the plan because the tab was left. 'chosen' stays until the saver shows it again.
   const [covered,conceal]=useState<'left'|'chosen'>()
@@ -138,9 +140,13 @@ function TestnetDashboard() {
   // A named goal comes back on the next visit to Deposit. Without one, the picked balance stays picked.
   useEffect(()=>{live?.clear();showExact(undefined);choose(old=>goals.length?'':old)},[view])
   const [funded,mark]=useState(false)
+  // What the last look at this wallet showed. Help for a new wallet must never come back for one that holds something.
+  const [seen,see]=useState<{owner?:string;empty:boolean}>()
   useEffect(()=>{
     if(!account)return
-    mark(account.positions.some(p=>p.flexible+p.locked>0n))
+    const holds=account.positions.some(p=>p.flexible+p.locked>0n)
+    mark(holds)
+    see({owner:session.account,empty:!holds && account.plain+account.wallet+account.owed===0n && !account.asks.length && !account.conversions.length})
     setGoals(old=>old.map(g=>g.id && g.kind!=='linked' && account.positions.some(p=>p.id===g.id)?{...g,kind:'linked'}:g))
   },[account])
   const strangers=account?.positions.filter(p=>!goals.some(g=>g.id===p.id))??[]
@@ -157,7 +163,7 @@ function TestnetDashboard() {
   const emergencyHeld=!emergencies.length||!live?0n:account && emergencyFund(emergencies,account.positions)
   const building=!chosen && !!goal && !hidden && isEmergency(goal.plan.label)
   // A lock that already runs leaves later deposits flexible. One that is only planned will take them too.
-  const locking=building && !!goal?.days && !own?.unlockAt
+  const locking=building && !!goal?.days && !goal.released && !own?.unlockAt
   const spendable=account?account.plain+account.wallet:visible?numbers:0n
   async function deposit(amount:bigint){
     if(!live||!account)return
@@ -168,13 +174,14 @@ function TestnetDashboard() {
     const id=goal.id??'0x'+Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('') as `0x${string}`
     const fresh=!goal.id
     // The goal keeps its number only once the deposit itself reaches the wallet. An older number is never dropped.
-    const outcome=await live.run((v,tell)=>v.deposit(id,amount,shown,tell,()=>{
+    const unlocked=!!goal.days && !own?.unlockAt
+    const outcome=await live.run(async(v,tell)=>await v.deposit(id,amount,shown,tell,()=>{
       if(fresh)setGoals(old=>old.map(g=>g===goal?{...g,id,kind:'pending'}:g))
-    }))
+    })+(!unlocked?'':goal.released?' This goal is not locked.':' The lock has not started yet.'))
     if(outcome==='done')setGoals(old=>old.map(g=>g.id===id?{...g,kind:'linked'}:g))
     if(outcome==='nothing' && fresh)setGoals(old=>old.map(g=>g.id===id && g.kind!=='linked'?{kind:'draft',plan:g.plan,days:g.days}:g))
   }
-  function clearPlan(){choose('');mark(false);saveGoals([],0);saveAlias('');conceal(undefined);jam(false);historyItems([])}
+  function clearPlan(){copies.stop();choose('');mark(false);saveGoals([],0);saveAlias('');conceal(undefined);jam(false);historyItems([])}
   // Drafts go when a wallet leaves. A connection that was declined never had one, so it takes nothing away.
   const used=useRef(false)
   if(session.account)used.current=true
@@ -221,14 +228,24 @@ function TestnetDashboard() {
   const controls=<button className="plan-toggle" aria-pressed={!hidden} onClick={()=>{cover();conceal(hidden?undefined:'chosen')}}>
     <Icon name={hidden?'eye':'lock'}/>{hidden?'Show plan':'Hide plan'}
   </button>
+  const locker=live && goal && position && !chosen && !hidden && <LockControl live={live} position={position} days={goal.days} label={goal.plan.label} again={!!goal.released}/>
   const goalCard=<GoalPanel key={'goal-'+revision} goals={goals} selected={selected} pick={i=>{choose('');pick(i)}} save={saveGoals} go={go}
-    funding={live?{saved:position && !chosen?position.flexible+position.locked:undefined,unlockAt:position && !chosen?position.unlockAt:0,
-      extra:goal && position && !chosen && <LockControl live={live} position={position} days={goal.days} label={goal.plan.label}/>}:undefined}/>
+    funding={live?{seen:!!account,saved:position && !chosen?position.flexible+position.locked:undefined,unlockAt:position && !chosen?position.unlockAt:0,over:!!account && !!position && account.time>=position.unlockAt,
+      extra:locker}:undefined}/>
   // The dashboard shows the goal created last. Its plan appears at once, its balance only with revealed numbers.
   const last=goals.at(-1)
   const lastPosition=last?.id?account?.positions.find(p=>p.id===last.id):undefined
   const newest=<GoalCard manual={!lastPosition} plan={last?.plan??null} balance={lastPosition?lastPosition.flexible+lastPosition.locked:0n}
     visible={visible && !hidden} named={!hidden} count={goals.length} unit="USDCMock" open={()=>go('Savings')}/>
+  // Before the first look, only a wallet without any steps on this device can be new, and no fee money at all is the sign of one.
+  const unseen=seen?.owner!==session.account
+  const maybeNew=!!live && !!ready && (unseen?!items.some(row=>row.own):seen!.empty && !items.some(row=>row.own && row.state==='success'))
+  const dry=maybeNew && unseen && Number(ready!.gas)===0
+  // A wallet that arrived without fee money is still new once the fee money is there.
+  const [arrived,welcome]=useState<string>()
+  useEffect(()=>{if(dry)welcome(session.account)},[dry,session.account])
+  const newcomer=maybeNew && (!unseen || dry || arrived===session.account)
+  const matured=!!account?.positions.some(p=>p.unlockAt && account.time>=p.unlockAt)
   const note=live && <StepNote live={live} again={()=>void live.run(v=>v.recheck())}/>
   const steps=[
     {label:'Connect your wallet',done:!!ready},
@@ -257,7 +274,7 @@ function TestnetDashboard() {
               Start <span>saving.</span>
             </h2>
             <p>
-              Set a goal without a wallet, or connect to check your test funds.
+              {live?'Set a goal without a wallet, or connect to save with free test money.':'Set a goal without a wallet, or connect to check your test funds.'}
             </p>
             <img className="vaults" src={vaults} alt="" />
           </div>
@@ -304,11 +321,13 @@ function TestnetDashboard() {
             </div>
             <div className="next">
               <strong>Your next step</strong>
-              <p>{account?.asks.length?'Your withdrawal is in progress. Open Withdrawals to follow it.':account && account.owed>0n?'A payout is ready. Open Withdrawals to collect it.':account?.conversions.length?'A conversion is waiting for its last step. Open Withdrawals to finish it.':!goal?'Choose a savings target and a weekly or monthly contribution.':numbers===0n && !live?'Your wallet has no USDCMock. You can still plan contributions.':!live?'Preview a contribution to your goal. Deposits are closed.':'Deposit into your goal. You approve each step in your wallet.'}</p>
+              <p>{account?.asks.length?'Your withdrawal is in progress. Open Withdrawals to follow it.':account && account.owed>0n?'A payout is ready. Open Withdrawals to collect it.':account?.conversions.length?'A conversion is waiting for its last step. Open Withdrawals to finish it.':matured?'Your lock is over. Open Withdrawals to release the money.':newcomer?'Get your free test money.':!goal && saved>0n?'Your savings are safe. Goal names clear on refresh. If you kept them on this device, open Savings to bring them back.':!goal?'Choose a savings target and a weekly or monthly contribution.':numbers===0n && !live?'Your wallet has no USDCMock. You can still plan contributions.':!live?'Preview a contribution to your goal. Deposits are closed.':'Deposit into your goal. You approve each step in your wallet.'}</p>
+              {newcomer && <TestMoney live={live!} account={session.account!} gas={ready!.gas} empty={!!account || !dry} first/>}
+              {note}
               {ready && visible && <p>{ready.account} · {ready.gas.replace(/(\.\d{6})\d+$/,'$1')} tBNB for fees</p>}
             </div>
             <div className="actions">
-              <Button primary onClick={fund}>Deposit <Icon name="arrow"/></Button>
+              <Button primary={!newcomer} onClick={fund}>Deposit <Icon name="arrow"/></Button>
               <Button onClick={()=>go('Ask to withdraw')}>{live?'Withdraw':'Check access'}</Button>
             </div>
           </Panel>
@@ -336,20 +355,19 @@ function TestnetDashboard() {
           {hidden?!chosen && <option value={selected}>Choose savings</option>:goals.map((g,i)=><option key={g.plan.label} value={i}>{g.plan.label}</option>)}
           {!goal && !chosen && !hidden && <option value={selected}>Choose savings</option>}
           {strangers.map(p=><option key={p.id} value={p.id}>{nameOf(p.id,[])}</option>)}
-        </select></label><span>{chosen||!goal||hidden?'':goal.days?live?position?.unlockAt?'Locked. New deposits to this goal stay flexible.':'Planned lock · '+goal.days+' days. It starts when you confirm it in Savings after your deposit.':'Planned lock · '+goal.days+' days after funding. No early withdrawal or interest.':'Flexible'}</span></div>}
+        </select></label><span>{chosen||!goal||hidden?'':goal.days?live?position?.unlockAt?'Locked. New deposits to this goal stay flexible.':goal.id && !account?'Made for a lock of '+inDays(goal.days)+'. Show your numbers to see if it is running.':goal.released?'The last lock is over. This goal is not locked.':'Planned lock · '+inDays(goal.days)+'. Not locked until you start it after your deposit.':'Planned lock · '+inDays(goal.days)+' after funding. No early withdrawal or interest.':'Flexible'}</span></div>}
 
-        {!ready ? <Button primary onClick={wallet}>Connect wallet</Button> : <>
-          {!visible && <p>Show your wallet balance to choose an amount.</p>}
+        {!ready ? <>{live && <p>New here? After you connect, you can get 1,000 test USDCMock for free.</p>}<Button primary onClick={wallet}>Connect wallet</Button></> : <>
+          {!visible && <p>Show your wallet balance to choose an amount.{maybeNew?' If you have no USDCMock, you can get 1,000 for free after that.':''}</p>}
           <button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : reveal()}>
             <Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}
           </button>
           {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
-          {live && Number(ready.gas)<0.0005 && <p role="status">You need a little tBNB for network fees. <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get free tBNB from BNB Chain</a>, then come back to this tab.</p>}
-          {numbers===0n && !(account && account.wallet) && <p>Your wallet has no USDCMock. tBNB only covers network fees.</p>}
-          {live && account && spendable===0n && <Button primary disabled={live.busy} onClick={()=>live.run((v,tell)=>v.mint(tell))}>Get 1,000 test USDCMock</Button>}
+          {live && (lowGas(ready.gas) || account && spendable===0n) && <TestMoney live={live} account={session.account!} gas={ready.gas} empty={!!account && spendable===0n} first={maybeNew}/>}
+          {!live && numbers===0n && <p>Your wallet has no USDCMock. tBNB only covers network fees.</p>}
           {account && account.wallet>0n && <p>{units(account.wallet)} is already private in your wallet and is used first.</p>}
           {account && !account.open && <p role="status">New deposits are paused until {new Date(account.pausedUntil*1000).toLocaleString()}. Withdrawals still work.</p>}
-          {visible && live && !chosen && (!goal || hidden) && <><p>{hidden?'Show your plan to choose a goal.':'Create a savings goal first. It takes a few seconds.'}</p><Button onClick={()=>go('Savings')}>{hidden?'Open Savings':'Set a savings goal'}</Button></>}
+          {visible && live && !chosen && (!goal || hidden) && <><p>{hidden?'Show your plan to choose a goal.':strangers.length?'Choose your savings above to add to them, or set a new goal.':'Create a savings goal first. It takes a few seconds.'}</p><Button onClick={()=>go('Savings')}>{hidden?'Open Savings':'Set a savings goal'}</Button></>}
           {visible && (!live || spendable>0n && account?.open && (chosen || goal && !hidden)) && <AmountField deposit preview={!live} live={!!live} busy={live?.busy} limit={live?depositLimit:undefined} available={spendable} onSend={amount=>void deposit(amount)} impact={(amount,fill)=>{
             const numbers=spendable
             const reserve=<>
@@ -370,6 +388,7 @@ function TestnetDashboard() {
           }}/>}
         </>}
         {note}
+        {locker}
         <p>{live?'You approve each step in your wallet. One deposit can be up to 1,000 USDCMock.':'Deposits are closed until the vault is verified.'}</p>
         <button className="earn-shortcut" onClick={()=>go('Dashboard')}>Back to dashboard <Icon name="arrow"/></button>
       </Panel><Panel className="planner pool-overview"><div className="goal-heading"><Icon name="goal"/><h2>Deposit destination</h2></div>
@@ -382,7 +401,7 @@ function TestnetDashboard() {
         {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
         {!account && ready && <p>Show your numbers to ask for a withdrawal or follow one.</p>}
         {note}
-        {account && <WithdrawSteps live={live} account={account} goals={hidden?[]:goals}/>}
+        {account && <WithdrawSteps live={live} account={account} goals={hidden?[]:goals} released={id=>setGoals(old=>old.map(g=>g.id===id?{...g,released:true}:g))}/>}
       </>:undefined}/> :
       view === 'Activity' ? <ActivityPanel key={revision} go={go} items={items} record={record} owner={session.account} stuck={stuck} clear={()=>void clearHistory()}/> :
       view === 'Savings' && !calculator ? <>
@@ -391,8 +410,7 @@ function TestnetDashboard() {
           {live && ready && <button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : reveal()}><Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}</button>}
           {note}
           {!hidden && goalCard}
-          {!hidden && session.account && <PlanCopy key={session.account+revision} account={session.account}
-            goals={goals} restore={saved=>saveGoals(saved,0)}/>}
+          {!hidden && session.account && session.choice && <PlanCopy key={session.account+revision} copies={copies} wallet={session.choice.provider} account={session.account} goals={goals}/>}
           {!hidden && <ReserveCheck key={JSON.stringify([revision,selected,goal?.plan.label,String(goal?.plan.contribution)])} contribution={goal?.plan.contribution} fund={emergencyHeld} building={building} locking={locking}/>}
           <div className="plan-intro">
             {hidden && <p>Show your plan to see or edit your goals.</p>}

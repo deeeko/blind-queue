@@ -222,6 +222,7 @@ export function InstalledWallets({ session }: { session: ReturnType<typeof useIn
         </div> : <>
           <h3>No browser wallets detected</h3>
           <p>Enable your wallet extension for this site. On a phone, open this link inside your wallet’s browser. Regular mobile browsers can’t list every installed app.</p>
+          <p>No wallet yet? Get one such as <a href="https://metamask.io/download/" target="_blank" rel="noreferrer">MetaMask from its official site</a>, then refresh this page. Use a new wallet for testing, never one that holds real money.</p>
         </>}
         <Button onClick={() => { update([]); rescan(n => n + 1) }}>Check again</Button>
         <div className="policy-links">

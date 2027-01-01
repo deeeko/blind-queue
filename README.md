@@ -9,13 +9,13 @@ It is for people who keep money in a wallet whose address others know: a friend 
 - **Live app:** [blintra.vercel.app](https://blintra.vercel.app/app)
 - **Live vault:** [on BscScan](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), with its [source checked by Sourcify](https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad)
 - **For judges:** [the two-minute path and 44 answers](guide/for-judges.md)
-- **Guide:** [using it](guide/using-blintra.md), [how it works](guide/how-it-works.md), [privacy](guide/privacy.md), [security](guide/security.md)
+- **Guide:** [using it](guide/using-blintra.md), [how it works](guide/how-it-works.md), [privacy](guide/privacy.md), [security](guide/security.md), [our own security check](guide/self-check.md), [roadmap](guide/roadmap.md)
 
 ![The Blintra dashboard: 430 in private savings, a Laptop goal at 250 of 800, and buttons to deposit and withdraw](guide/images/dashboard.png)
 
 *The real app on a local test chain, with sample numbers.*
 
-**BSC Testnet. Test money only. Not audited.** Never send real money.
+**BSC Testnet. Test money only. Security-reviewed in-house, not yet independently audited.** Never send real money.
 
 ## The problem
 
@@ -31,7 +31,7 @@ On a public blockchain, anyone who knows your wallet address can watch your savi
 
 - **Goals with hidden amounts.** Each goal has its own encrypted balance. Its name and target stay in your browser.
 - **Deposits that do not give you away.** Turning public money into private money shows one number to everyone. Blintra shows a round one, or your whole balance when that is small.
-- **One fair share.** Withdrawals are paid together. If a pool runs short, everybody gets the same fraction, however fast they are.
+- **One fair share.** Withdrawals are paid together. If a pool is short when a round is worked out, everybody in it gets the same fraction, however fast they are.
 - **Locks nobody can open early,** including us. From 1 to 365 days.
 - **Savings Planner and Reserve Check.** See how long a goal takes, and how much you can set aside and still pay your bills.
 
@@ -61,7 +61,7 @@ Our team sees what everyone else sees. Blintra hides amounts. It does not make y
 
 | Part | Status |
 | --- | --- |
-| Vault, encryption, deposit, withdrawal round and conversion back | **Real**, on BSC Testnet. Our own wallet has done the whole journey once. Nobody outside the team has yet |
+| Vault, encryption, deposit, withdrawal round and conversion back | **Real**, on BSC Testnet. Our own wallet has done the whole journey. Nobody outside the team has yet |
 | Locks | **Real code, tested locally.** None started on the public testnet yet |
 | Goal plans, Savings Planner, Reserve Check | **Real**, calculated in your browser |
 | Sample round and landing page examples | **Sample numbers** |
@@ -91,18 +91,19 @@ The live vault never lends money out, so a round there pays in full, minus a fee
 | Claim | How to check | What you see |
 | --- | --- | --- |
 | The whole journey happened | [Deposit](https://testnet.bscscan.com/tx/0x85db3e695244c838a2db40bf88a099a58c7a0faf3052f3e8cd21271a0723f811), [request](https://testnet.bscscan.com/tx/0x8dae444505c41422592f9af0290b2d4dad1c9c0eaa9566a53ad5c8d563eac06d), [finished round](https://testnet.bscscan.com/tx/0x70bc47cf29111e4c72515cde86e112c44f6062f58b4807b589d7d3569ed17e1e), [collection](https://testnet.bscscan.com/tx/0xab943274011b923e2d1b3ba8335da7e5dc1f06594693694691e56b7b0be88e11), [conversion back](https://testnet.bscscan.com/tx/0x5bd75b42e91d4254d7eac7bdc08933a07ee4a6d84ad7af40a1d5fe4fcf9b87f0) | The first four show no amount. The public steps around them gave it away, so [we fixed that](guide/privacy.md#found-and-fixed-our-own-first-deposit) |
-| The fix works | [The public step](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d), then [the deposit](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87) | 100 made private, then a deposit without an amount |
+| A deposit can show a round amount instead of the exact one | [The public step](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d), then [the deposit](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87) | 100 made private, then a deposit without an amount. [What can weaken it](guide/privacy.md#what-someone-could-still-guess) |
 | The live vault runs this code | [Sourcify](https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), or run [`match.mjs`](contracts/ops/deploy/match.mjs) | A match |
 | The vault gives nobody, including us, a way to take or read savings | [Vault tests](contracts/test/open-vault.test.ts) | Strangers and the wallet that deployed the vault are refused |
-| The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 240 checks on 1 January 2027 |
-| The checks notice real faults | [We broke it on purpose](guide/security.md#we-broke-it-on-purpose) | 30 of 30 planted faults caught. The first run missed four, and that led to new tests |
+| The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 269 checks on 1 January 2027 |
+| The checks notice real faults | [We broke it on purpose](guide/security.md#we-broke-it-on-purpose) | 32 of 32 planted faults caught. The first run missed four, and that led to new tests |
 
 ## Limits
 
-- **Not audited.** Real money has to wait for an independent audit.
-- **Blintra depends on Zama.** If enough of the operators who hold the decryption keys worked together, they could read amounts. Whoever controls the test token and Zama's contracts can replace them, which could block withdrawals or move the test tokens. Our vault cannot be changed.
-- **Few savers make guessing easier.** So does converting everything back at once.
-- **The vault accepts 1,000,000 deposits in total.** Somebody could use them up for roughly 150 test BNB. Withdrawals would carry on.
+- **Not independently audited.** We attacked our own vault, published [what we found](guide/self-check.md), and have a [package ready for an outside audit](guide/for-auditors.md). Real money has to wait for that audit.
+- **Blintra depends on Zama.** Enough of its key operators together could read amounts, or report false ones and take the test tokens. Whoever controls the test token and Zama's contracts can change or restrict them, which could block withdrawals or move tokens. If tokens went missing that way, the first to collect would be paid first.
+- **Few savers make guessing easier.** So do converting everything back at once and adding public money again and again.
+- **Your reading signature opens your amounts.** Another site that got one could read everything you save, so [sign only here](guide/privacy.md#the-reading-signature).
+- **The vault accepts 1,000,000 deposits in total.** Somebody could use them up for about 100 test BNB, or stop new private money for about 10 by flooding the free test token. Withdrawals would carry on. [How we got these numbers](guide/the-maths.md#what-it-costs)
 - **We can pause new deposits** for one day, then not again for three. We cannot pause withdrawals.
 - **A lost wallet means lost savings.** There is no recovery.
 

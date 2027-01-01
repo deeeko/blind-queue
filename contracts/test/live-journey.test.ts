@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { network } from 'hardhat';
-import { keccak256 } from 'viem';
+import { keccak256, toFunctionSelector } from 'viem';
 
 // The published screens, a real browser and the real contracts, on a chain inside this process.
 // Only the encryption service is a stand-in. Nothing here reaches a public network.
@@ -38,7 +38,7 @@ async function bench() {
   const owner = saver.account.address.toLowerCase();
   const swap: [string, string][] = [[TOKEN, token.address], [PLAIN, plain.address], ['0x' + '1'.repeat(40), vault.address],
     ['0x' + '2'.repeat(64), keccak256(await pub.getCode({ address: vault.address }))]];
-  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, other: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, meanwhile: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[] };
+  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, other: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, lag: false, opened: 0, meanwhile: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[] };
   async function answer(method: string, params: any[] = []) {
     if (method === 'eth_chainId') return world.chain;
     if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [owner];
@@ -65,6 +65,9 @@ async function bench() {
     const one = async ({ id, method, params }: any) => {
       if (world.hush && method === 'eth_getTransactionReceipt') return { jsonrpc: '2.0', id, result: null };
       if (world.other && method === 'eth_getCode') return { jsonrpc: '2.0', id, result: await answer(method, params) + '00' };
+      // A node that is a few blocks behind: it knows nothing yet about a conversion that has just started.
+      if (world.lag && method === 'eth_call' && params[1] === 'latest' && params[0].data.startsWith(toFunctionSelector('unwrapRequester(bytes32)')))
+        return { jsonrpc: '2.0', id, result: '0x' + '0'.repeat(64) };
       try { return { jsonrpc: '2.0', id, result: await answer(method, params) }; } catch (e) { return { jsonrpc: '2.0', id, error: failure(e) }; }
     };
     return route.fulfill({ json: Array.isArray(sent) ? await Promise.all(sent.map(one)) : await one(sent) });
@@ -91,6 +94,7 @@ async function bench() {
       return [r.externalEuint64, r.inputProof];
     }
     if (name === 'reveal' && world.late-- > 0) throw Error('not ready yet');
+    if (name === 'reveal') world.opened++;
     if (name === 'reveal') return String(await fhevm.helpers.decryptUint64({ euint64: a[2], contractAddress: a[0], userAddress: a[1] }));
     const r = await fhevm.helpers.decryptPublicUint64WithSignatures({ euint64: a[0] });
     return { value: String(r.clearValue), proof: r.checkSignaturesArgs.decryptionProof };
@@ -143,6 +147,21 @@ async function bench() {
         document.dispatchEvent(new Event('visibilitychange'));
       });
     },
+    /** The conversion notes, opened with the key this browser keeps for its own page. */
+    async noted() {
+      const text = await page.evaluate(`(async () => {
+        const db = await new Promise((done, fail) => { const ask = indexedDB.open('blintra-conversions', 1); ask.onupgradeneeded = () => ask.result.createObjectStore('notes'); ask.onsuccess = () => done(ask.result); ask.onerror = fail; });
+        const row = await new Promise(done => { const ask = db.transaction('notes').objectStore('notes').get('all'); ask.onsuccess = () => done(ask.result); });
+        db.close();
+        if (!row) return '{}';
+        const label = new TextEncoder().encode('blintra:97:blintra-conversions:v1');
+        return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv, additionalData: label }, row.key, row.data));
+      })()`) as string;
+      const book = JSON.parse(text);
+      return { waiting: book['blintra.conversions'] ?? [], sent: book['blintra.conversions.sent'] ?? [] };
+    },
+    async code(bytecode: string) { await clock.setCode({ address: saver.account.address, bytecode: bytecode as any }); },
+    async gas(value: bigint) { await clock.setBalance({ address: saver.account.address, value }); },
     async skip(seconds: number) { await clock.increaseTime({ seconds }); await clock.mine({ blocks: 1 }); },
     async held(index = 0n) {
       const [id, flexible, locked, unlockAt] = await vault.read.goalAt([index], { account: saver.account });
@@ -291,12 +310,15 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await says('Everyone will see 100.00. The other 199.609375 stays private.');
   await s.picture('8c-convert');
   await s.fits();
-  const stored = (name: string) => page.evaluate((n: string) => JSON.parse(localStorage.getItem(n) ?? '[]').length, name);
   world.hush = true;
   await click('Convert this amount');
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('blintra.conversions.sent') ?? '[]').length === 1);
-  assert.equal(await stored('blintra.conversions'), 0);
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('blintra.conversions.sent')!)[0].owner), owner);
+  for (let n = 0; (await s.noted()).sent.length !== 1; n++) {
+    assert.ok(n < 150, 'the conversion was not noted before the network answered');
+    await page.waitForTimeout(100);
+  }
+  assert.equal((await s.noted()).waiting.length, 0);
+  assert.equal((await s.noted()).sent[0].owner, owner);
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), '{}', 'nothing readable is left in the browser');
   await s.connect();
   world.hush = false;
   await at('Withdrawals');
@@ -307,7 +329,7 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   assert.equal(await plain.read.balanceOf([owner]), usd(600));
   assert.deepEqual(await moved(), [usd(1000), usd(500), usd(100)], 'the public never sees the payout or what was saved');
   await says('199.609375 cUSDCMock');
-  assert.deepEqual([await stored('blintra.conversions'), await stored('blintra.conversions.sent')], [0, 0]);
+  assert.deepEqual(await s.noted(), { waiting: [], sent: [] });
   await at('Activity');
   // Every transaction the wallet approved is listed by name, also after reloads and a look at another tab.
   const listed = () => page.locator('.receipt-log li').evaluateAll((rows: any[]) => rows.map(r => r.querySelector('strong').textContent));
@@ -361,6 +383,104 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await page.getByLabel('Transaction hash').fill(old);
   await click('Check receipt');
   await page.locator('.receipt-log li').getByText('Get test money').waitFor();
+  await s.end();
+});
+
+test('live screens: a brand-new wallet is shown how to get test money', async () => {
+  const s = await bench();
+  const { page, click, says, at, reveal, world, plain, owner } = s;
+  await page.goto(HOME + '/app');
+  await says('Set a goal without a wallet, or connect to save with free test money.');
+  await page.goto(HOME + '/deposit');
+  await says('New here? After you connect, you can get 1,000 test USDCMock for free.');
+  // No fee money and no test money. The first is known without a signature, the second only once numbers are shown.
+  await s.gas(0n);
+  await s.connect();
+  await says('Get your free test money.');
+  await says(/^First, tBNB for network fees\. It is free\./);
+  // Asking writes the message and opens BNB Chain's own page. The link carries no address and the new tab cannot reach this one.
+  await page.evaluate(() => { (window as any).went = []; window.open = ((...a: any[]) => { (window as any).went.push(a); return null; }) as any; });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: HOME });
+  await click('Ask for free tBNB');
+  await says('Copied. Paste it into their chat.');
+  assert.equal((await page.evaluate(() => navigator.clipboard.readText())).toLowerCase(), 'i would like to get tbnb to my wallet ' + owner);
+  assert.deepEqual(await page.evaluate(() => (window as any).went), [['https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/#request-tbnb-via-discord-or-telegram', '_blank', 'noopener,noreferrer']]);
+  // A browser that refuses to copy shows the message instead.
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(Error('no')); });
+  await click('Ask for free tBNB');
+  await says(/^This browser did not allow copying\. Send this message: I would like to get tBNB to my wallet 0x[\da-f]{40} /i);
+  assert.equal(await page.getByRole('button', { name: 'Get 1,000 test USDCMock' }).count(), 0);
+  await reveal();
+  await s.picture('22-new-wallet');
+  await s.fits();
+  // Pressing it too early explains the fee and sends nothing.
+  await click('Get 1,000 test USDCMock');
+  await says(/^You need more tBNB for the network fee\./);
+  assert.equal(await plain.read.balanceOf([owner]), 0n);
+  await s.picture('23-no-fee');
+  // Somebody sends fee money. Coming back to the tab is enough to notice it.
+  await s.gas(10n ** 16n);
+  await s.away();
+  await page.getByText(/^First, tBNB for network fees/).waitFor({ state: 'detached' });
+  // The next piece of help takes its place at once, before any number is shown.
+  await page.getByRole('button', { name: 'Get 1,000 test USDCMock' }).waitFor();
+  await reveal();
+  // Even with the numbers hidden again, the help goes as soon as the money is there. Otherwise people would press it twice.
+  await at('Savings');
+  await at('Dashboard');
+  await click('Get 1,000 test USDCMock');
+  await page.getByText('Get your free test money.').waitFor({ state: 'detached' });
+  assert.equal(await plain.read.balanceOf([owner]), usd(1000));
+  assert.equal(await page.getByRole('button', { name: 'Get 1,000 test USDCMock' }).count(), 0);
+  await reveal();
+  await says('Choose a savings target and a weekly or monthly contribution.');
+  await s.picture('24-money-added');
+  assert.equal(world.prompts.filter((p: string) => p === 'eth_sendTransaction').length, 1);
+  // From here on it is a normal wallet. None of the help for a new one comes back: not with hidden numbers,
+  // not on another page, not when the fee money runs out, and not after a fresh visit.
+  const help = page.getByText(/Get your free test money|First, tBNB|You need USDCMock|If you have no USDCMock|Get 1,000 test USDCMock/);
+  const normal = async () => {
+    await at('Savings');
+    await at('Dashboard');
+    await page.getByRole('button', { name: 'Show my numbers' }).waitFor();
+    assert.equal(await help.count(), 0);
+    await reveal();
+    await says('1000.000000');
+    assert.equal(await help.count(), 0);
+    await at('Deposit');
+    await says('Show your wallet balance to choose an amount.');
+    assert.equal(await help.count(), 0);
+    await reveal();
+    assert.equal(await help.count(), 0);
+  };
+  await normal();
+  await s.gas(10n ** 14n);
+  await s.away();
+  await normal();
+  await says(/^You are low on tBNB for network fees\./);
+  await s.connect();
+  await page.getByRole('button', { name: 'Show my numbers' }).waitFor();
+  await page.waitForTimeout(500);
+  await normal();
+  // Without fee money a step stops before the wallet opens.
+  await s.gas(0n);
+  await s.goal('Trip');
+  await at('Deposit');
+  await reveal();
+  const before = world.prompts.filter((p: string) => p === 'eth_sendTransaction').length;
+  await page.locator('#amount').fill('5');
+  // A contract account could pay in and never read its savings, so it is stopped. An ordinary account with an add-on is not.
+  await s.code('0x00');
+  await page.locator('form button[type=submit]').click();
+  await says(/^This wallet is a smart contract account\..*Nothing was sent\.$/);
+  await s.code('0xef0100' + '11'.repeat(20));
+  // The numbers are read again after a stop, which empties the field.
+  await reveal();
+  await page.locator('#amount').fill('5');
+  await page.locator('form button[type=submit]').click();
+  await says(/^You need more tBNB for the network fee\./);
+  await s.code('0x');
+  assert.equal(world.prompts.filter((p: string) => p === 'eth_sendTransaction').length, before);
   await s.end();
 });
 
@@ -460,7 +580,8 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   await says(/We can’t tell yet whether the conversion started/);
   world.lose = false;
   const hash = (await s.pub.getBlock()).transactions[0];
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => new Promise(done => { const ask = indexedDB.deleteDatabase('blintra-conversions'); ask.onsuccess = ask.onerror = ask.onblocked = done; }));
+  assert.equal((await s.noted()).sent.length, 0);
   await s.connect();
   await at('Withdrawals');
   await reveal();
@@ -474,13 +595,22 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   await s.fits();
   await at('Withdrawals');
   await reveal();
-  // Cancelling the second half says the conversion is waiting, not that nothing happened.
+  // Cancelling the second half says the conversion is waiting, not that nothing happened. A node that lags behind must not
+  // turn that into "somebody else completed it", because the note would go and the money would still be waiting.
   world.allow = 0;
+  world.lag = true;
   await click('Finish conversion');
   await says('You cancelled in your wallet. Your conversion is still waiting for this step. Finish it in Withdrawals.');
+  assert.equal((await s.noted()).waiting.length, 1);
   world.allow = Infinity;
+  world.lag = false;
+  // Anyone may do the last step. The money still goes to this wallet, the screen says so, and no note stays behind.
+  const [{ id: started }] = (await s.noted()).waiting;
+  const open = await s.fhevm.helpers.decryptPublicUint64WithSignatures({ euint64: started });
+  await s.token.write.finalizeUnwrap([started, open.clearValue, open.checkSignaturesArgs.decryptionProof], { account: s.helper.account });
   await click('Finish conversion');
-  await says('Converted.');
+  await says('Converted. Somebody else completed the last step. The USDCMock is in your wallet and its amount is public.');
+  assert.equal((await s.noted()).waiting.length, 0);
   assert.equal(await plain.read.balanceOf([owner]), coins + usd(40), 'paid once and in full');
   await at('Activity');
   // Another saver's conversion is named as such and never stored here.
@@ -492,7 +622,7 @@ test('live screens: cancelling, a lost answer and a changed network never repeat
   await page.getByLabel('Transaction hash').fill(other);
   await click('Check receipt');
   await says(/It pays another wallet/);
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('blintra.conversions') ?? '[]').length), 0);
+  assert.equal((await s.noted()).waiting.length, 0);
   await at('Withdrawals');
   await reveal();
   assert.equal(await page.getByRole('button', { name: 'Finish conversion' }).count(), 0);
@@ -563,26 +693,51 @@ test('live screens: a lock, a fresh visit and other people’s rounds keep every
   await s.goal('Trip', 30);
   await says(/Planned lock · 30 days · Not started/);
   await at('Deposit');
+  await says('Planned lock · 30 days. Not locked until you start it after your deposit.');
   await reveal();
   await page.locator('#amount').fill('300');
   world.late = 1; // The encryption service learns about the new amount a moment later.
   await page.locator('form button[type=submit]').dblclick();
   await says('Deposited.');
   assert.equal(world.prompts.filter((p: string) => p === 'eth_sendTransaction').length, 3, 'a double click asks once');
+  // A planned lock is not a lock. The deposit says so, and so does the withdrawal it still allows.
+  await says(/Deposited\..*The lock has not started yet\./);
+  await says('Not locked yet.');
+  await s.picture('20-not-locked');
+  await s.fits();
+  await at('Withdrawals');
+  await reveal();
+  await says('You planned to lock “Trip” for 30 days, but no lock is running. You can withdraw this money now. To lock it instead, open Savings.');
+  await s.picture('21-withdraw-unlocked');
   await at('Savings');
   await reveal();
   await says(/300\.00 USDCMock saved/);
+  await says('Not locked yet.');
+  // The names can be kept. Only this wallet's signature opens them again.
+  await page.getByText('Keep plans on this device').click();
+  page.once('dialog', (dialog: any) => dialog.accept());
+  await click('Save copy');
+  await says('Encrypted copy saved.');
+  // It starts where the deposit was made, without a trip to another page.
+  await at('Deposit');
+  await reveal();
   await click('Start the 30-day lock');
   await s.picture('10-lock');
   await click('Confirm lock');
   await says('Locked for 30 days.');
-  await says(/Locked until/);
+  await says('Locked. New deposits to this goal stay flexible.');
+  assert.equal(await page.getByText('Not locked yet.').count(), 0);
   const locked = await s.held();
   assert.equal(locked.locked, usd(300));
   assert.equal(locked.flexible, 0n);
 
-  // A refresh forgets the plan’s name but never the money.
+  // A refresh forgets the plan’s name but never the money, and the screens say so.
   await s.connect();
+  await reveal();
+  await says(/^Your savings are safe\./);
+  await at('Deposit');
+  await reveal();
+  await says('Choose your savings above to add to them, or set a new goal.');
   await at('Withdrawals');
   await reveal();
   await says('Savings ' + locked.id.slice(0, 8));
@@ -591,8 +746,51 @@ test('live screens: a lock, a fresh visit and other people’s rounds keep every
   await s.picture('11-locked');
   await s.skip(30 * 86400 + 1);
   await reveal();
+  await says(/· Lock ended$/);
+  await at('Dashboard');
+  await reveal();
+  await says('Your lock is over. Open Withdrawals to release the money.');
+  // The kept names come back, the lock is read from the vault, and a finished lock is never called unstarted.
+  await at('Savings');
+  await page.getByText('Keep plans on this device').click();
+  await click('Restore copy');
+  await page.getByLabel('Selected savings goal').waitFor();
+  await reveal();
+  await says(/^Lock ended .* · 300\.00 USDCMock saved$/);
+  await at('Withdrawals');
+  await reveal();
+  await says('Trip · Lock ended');
   await click('Release to this goal');
   await says('Released to the same goal.');
+  await page.locator('#amount').waitFor();
+  assert.equal(await page.getByText(/You planned to lock/).count(), 0);
+  await at('Savings');
+  await reveal();
+  await says(/^Lock finished · 300\.00 USDCMock saved$/);
+  await says('The last lock is over.');
+  await page.getByRole('button', { name: 'Start the 30-day lock' }).waitFor();
+  assert.equal(await page.getByText(/Not started|Not locked yet/).count(), 0);
+  await s.picture('25-lock-finished');
+  // Locking again. While the numbers are hidden the app does not know the lock, so it must not say that the money is free.
+  await click('Start the 30-day lock');
+  await click('Confirm lock');
+  await says('Locked for 30 days.');
+  assert.equal((await s.held()).locked, usd(300));
+  await at('Deposit');
+  await says('Made for a lock of 30 days. Show your numbers to see if it is running.');
+  await at('Savings');
+  await says('Made for a lock of 30 days · Show your numbers to see the lock and the balance');
+  assert.equal(await page.getByText(/not locked|Lock finished|last lock is over/i).count(), 0);
+  await s.picture('26-locked-again');
+  await s.fits();
+  await s.skip(30 * 86400 + 1);
+  await at('Withdrawals');
+  await reveal();
+  await click('Release to this goal');
+  await says('Released to the same goal.');
+  await s.connect();
+  await at('Withdrawals');
+  await reveal();
   assert.equal((await s.held()).flexible, usd(300));
   await page.locator('#amount').fill('400');
   await says('We will ask for all of it only if you confirm.');
@@ -888,6 +1086,13 @@ test('live screens: a wallet with only 30 saves 10 and nobody sees the 10', asyn
   await reveal();
   await page.locator('#amount').fill('22');
   await says(/^Others will see 7\.00 USDCMock made private\..*This uses all your private money/);
+  // Amounts already opened are not asked for twice. After half an hour without use they have to be opened again.
+  const asked = world.opened;
+  await reveal();
+  assert.equal(world.opened, asked);
+  await page.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 31 * 60_000; });
+  await reveal();
+  assert.ok(world.opened > asked);
   await s.end();
 });
 

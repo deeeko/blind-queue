@@ -98,7 +98,10 @@
 .pool-overview .price-check,.deposit-board .price-check {margin-block:18px}
 .deposit-board .form {min-width:0;overflow-wrap:anywhere}
 .deposit-board .plan-links {gap:12px;margin-bottom:18px}
-.deposit-board .form a {color:var(--accent);text-decoration:underline}
+.deposit-board .form a,.workspace .test-money a {color:var(--accent);text-decoration:underline}
+.workspace .test-money a {display:inline}
+.workspace .test-money {margin:14px 0}
+.workspace .test-money p {margin:0 0 12px}
 .workspace .deposit-board .form .field {min-width:0}
 .workspace .deposit-board .form .field input {min-width:0}
 @media(max-width:680px){

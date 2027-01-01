@@ -10,19 +10,34 @@
 | 29 to 30 December | Separate encrypted goals and goal locks |
 | 31 December | The council design was retired for a vault nobody has to approve. Live on BSC Testnet, first complete journey: deposit, withdrawal and conversion back |
 | 1 January 2027 | Smooth encryption, public amounts that hide the real one for small and large wallets, an encrypted activity list, and a planner that uses real savings |
+| 1 January | We [attacked our own vault and app](self-check.md), fixed what the app and our texts got wrong, locked saved plans with the saver's wallet, and prepared a [package for an outside auditor](for-auditors.md) |
 
 ## Next, on the testnet
 
 1. Start and release a lock on the public testnet. So far locks are only tested locally.
-2. Three people outside the team complete the journey without help, and we publish what confused them.
-3. Measure speed on phones.
+2. Three people outside the team complete the journey without help, and we publish what confused them. So far every deposit is our own. We count wallets from public steps with [`usage.mjs`](../scripts/usage.mjs), compare them with the vault's own counter, and publish totals, never addresses.
+3. Measure speed on phones, and try wallet apps on them. Saving and restoring goal names already survives a wallet app that covers the page. The other steps still have to be tried.
 4. A round with several independent savers.
+5. Ask Zama to put the vault on its list of admitted contracts. The list is switched off today. Switching it on would stop withdrawals until the vault and the token are on it.
+6. Update the two packages behind npm's warnings. [They do not touch savers](self-check.md#still-open-in-the-app).
+
+## In the next version of the vault
+
+The live vault cannot be changed. None of these lets anybody take money while the vault holds all its tokens, so we will not ask savers to move for them now. A version for real money starts with this list.
+
+| Change | Why |
+| --- | --- |
+| Calculate a late round instead of cancelling it | Today anyone can cancel a healthy round after an hour, and the saver has to ask again |
+| Withdraw everything without an encrypted input | Then a withdrawal could start while Zama's encryption service is down |
+| Share by the tokens really held | If tokens ever went missing, everybody would lose the same part, whoever collects first |
+| Replace an idle round that somebody closed | Today the next saver has to finish it first |
+| Guard the public health check, and remove an unused switch | Fewer surprises for whoever reads or calls it |
 
 ## Before real money
 
 | Needed | Why |
 | --- | --- |
-| Independent audit of the exact code | Our own tests are not enough |
+| Independent audit of the exact code | Our own tests are not enough. The [package for the auditor](for-auditors.md) is ready |
 | A new deposit limit | Today 1,000,000 deposits close the vault to new ones |
 | A mainnet version of the contract | The current one refuses to run anywhere except BSC Testnet |
 | Zama's patent licence | Required for commercial use |
@@ -50,4 +65,4 @@ None of these exist yet.
 | An administrator | Whoever can change the rules can take the money |
 | A freeze list | The live vault cannot freeze anybody |
 | Early exit from a lock | A lock that opens on request is not a lock |
-| Analytics and accounts | A private savings app should not collect a list of savers |
+| Analytics and accounts | The app and the website collect no list of savers. We count wallets only from public steps |

@@ -1,3 +1,5 @@
+import {padded} from './sealed.ts'
+
 const bytes=new TextEncoder()
 const random=()=>crypto.getRandomValues(new Uint8Array(32))
 const encode=(data:ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(data)))
@@ -34,7 +36,7 @@ export async function exportPlans(account:string,text:string,signal:AbortSignal)
   const id=credential.rawId
   const {key,context}=await unlock(account,new Uint8Array(id),signal)
   const iv=crypto.getRandomValues(new Uint8Array(12))
-  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:context},key,bytes.encode(text))
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:context},key,padded(text,8192))
   signal.throwIfAborted()
   return JSON.stringify({version:1,id:encode(id),iv:encode(iv.buffer),data:encode(data)})
 }
@@ -42,11 +44,11 @@ export async function importPlans(account:string,file:File,signal:AbortSignal){
   if(!file.size||file.size>65536)throw Error()
   const row=JSON.parse(await file.text())
   if(row.version!==1)throw Error()
-  const id=decode(row.id,1024),iv=decode(row.iv,12),data=decode(row.data,40000)
+  const id=decode(row.id,1024),iv=decode(row.iv,12),data=decode(row.data,45072)
   if(iv.length!==12||data.length<17)throw Error()
   signal.throwIfAborted()
   const {key,context}=await unlock(account,id,signal)
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:context},key,data)
   signal.throwIfAborted()
-  return new TextDecoder('utf-8',{fatal:true}).decode(plain)
+  return new TextDecoder('utf-8',{fatal:true}).decode(plain).replace(/ +$/,'')
 }

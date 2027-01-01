@@ -6,7 +6,7 @@ From nothing to a goal, a deposit, a withdrawal and public tokens again. Everyth
 
 - **A browser wallet** such as MetaMask. Make a new one for testing. Never use a wallet that holds real money.
 - **BNB Smart Chain Testnet** (chain 97) selected in that wallet.
-- **A little tBNB** for network fees, free from the [BNB Chain faucet](https://www.bnbchain.org/en/testnet-faucet). The faucet only serves an address that also holds 0.002 real BNB, so it refuses a new, empty wallet. Then ask somebody who has tBNB to send you 0.01. The three steps of the first public deposit cost about 0.0002 tBNB together. The whole journey needs well under 0.01.
+- **A little tBNB** for network fees. It is free test money. BNB Chain's online faucet refuses a new, empty wallet, because it wants to see 0.002 real BNB, so a new wallet has to ask through [BNB Chain's Telegram bot or Discord](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/#request-tbnb-via-discord-or-telegram). Connect your wallet first (step 2). If it has almost no tBNB, **Deposit** shows the button **Ask for free tBNB**, and so does Dashboard for a new, empty wallet. It copies the request for you and opens BNB Chain's page. They will see your account name beside your wallet address. Or ask somebody who has tBNB to send you 0.01. The three steps of the first public deposit cost about 0.0002 tBNB together. The whole journey needs well under 0.01.
 
 Blintra never asks for a password, a private key or a recovery phrase. If a page does, it is not Blintra.
 
@@ -20,7 +20,7 @@ Choose **Flexible** to withdraw whenever you like, or **Locked** to plan a lock 
 
 1. Choose **Connect wallet**, read the agreement and pick your wallet. Connecting signs nothing and sends nothing.
 2. Open **Deposit** and choose **Show my numbers**.
-3. Choose **Get 1,000 test USDCMock** if you have none. This is a free test token.
+3. Choose **Get 1,000 test USDCMock** if you have none, and approve it in your wallet. This is a free test token.
 4. Enter an amount, up to 1,000 at a time. **What others will see** shows a round amount instead of your exact one, or your whole balance if it is small. Keep it, unless you have a reason not to.
 5. Choose **Deposit** and approve each step in your wallet: a permission for exactly that amount, making the money private, then the encrypted deposit.
 
@@ -30,12 +30,12 @@ Blintra says "Deposited" only after it has compared your wallet and your goal be
 
 ## 3. See your savings
 
-Choose **Show my numbers** on Dashboard, Savings, Deposit or Withdrawals. Your wallet may ask for a signature. It is free and moves nothing: it proves to the decryption service that you are the owner. The numbers hide again when you open another page, when you leave the tab, after 15 minutes, or when you choose **Hide my numbers**.
+Choose **Show my numbers** on Dashboard, Savings, Deposit or Withdrawals. Your wallet may ask for a signature. It is free and moves nothing: it tells the decryption service that this page may read your amounts for one day. **Sign it only on blintra.vercel.app.** [Why](privacy.md#the-reading-signature). The numbers hide again when you open another page, when you leave the tab, after 15 minutes, or when you choose **Hide my numbers**.
 
 ## 4. Withdraw
 
 1. Open **Withdrawals**, choose **Show my numbers**, enter an amount and choose **Ask to withdraw**. Check what you will get after the fee, then choose **Confirm request**. A request cannot be cancelled.
-2. The round closes five minutes after it opened. Anyone may then choose **Finish round**, shown with its number. It does not have to be you.
+2. The round closes five minutes after it opened. Anyone may then choose **Finish round**, shown with its number. It does not have to be you. Best do it within an hour: a round left unfinished longer can be cancelled by anyone, and then your money returns to its goal without a fee.
 3. After one more minute, choose **Collect**. The money is now in your wallet, still private.
 
 The fee is 1/256 of the payout, about 0.39%. Withdrawing 100 pays 99.609375.
@@ -48,7 +48,7 @@ Our own wallet has [done this on the public testnet](https://testnet.bscscan.com
 
 ## Locking a goal
 
-Only a goal you created as **Locked** can be locked, and you cannot change that after the first deposit. After the deposit, open **Savings**, choose **Show my numbers**, then **Start the 30-day lock** (with your number of days) and **Confirm lock**. It covers the money in the goal at that moment. Later deposits stay flexible. Nobody can open a lock early, including you and us. When it ends, choose **Release to this goal** in Withdrawals, then withdraw as usual.
+Only a goal you created as **Locked** can be locked, and you cannot change that after the first deposit. **Choosing Locked only plans the lock. Your money is not locked until you start it.** Right after the deposit, choose **Start the 30-day lock** (with your number of days) and **Confirm lock**. You find the same button in **Savings** later, after **Show my numbers**. The button needs the goal's plan, which clears when you refresh, close the tab or disconnect. So after your first deposit, save a copy with **Keep plans on this device** in Savings, and choose **Restore copy** when you come back. Without it you can still release and withdraw the money, but the app cannot start a lock on it. The lock covers the money in the goal at that moment. Later deposits stay flexible. Nobody can open a lock early, including you and us. When it ends, choose **Release to this goal** in Withdrawals. Then withdraw as usual, or lock the money again in Savings.
 
 ## When something goes wrong
 
@@ -58,5 +58,6 @@ Only a goal you created as **Locked** can be locked, and you cannot change that 
 | We can't tell yet whether this went through | The network or your wallet did not answer. Look in your wallet's activity, then choose **Show my numbers** to see the result. Do not repeat the step before that. |
 | Your deposit was sent, but it is not confirmed yet | Choose **Check again**. Do not send another. |
 | Encryption is not available right now | Zama's service did not respond. Nothing was sent. Try later. |
-| Your savings have no name after a refresh | Names live in your browser tab. The money is safe. Before you close or refresh, open **Keep plans on this device** in Savings and choose **Save copy**. Afterwards, connect the same wallet and choose **Restore copy**. |
+| Your savings have no name after a refresh | Names live in your browser tab. The money is safe. Before you close or refresh, open **Keep plans on this device** in Savings and choose **Save copy**. Your wallet asks for two free signatures: one to lock the copy, one to check that it will open again. Afterwards, connect the same wallet and choose **Restore copy**. |
+| You sent private tokens straight to the vault's address | They cannot be returned. The vault only records money that arrives through a deposit, so always save with **Deposit** in the app. |
 | A conversion seems lost | Copy its transaction hash from your wallet. Open **Activity**, paste it under **Transaction hash** and choose **Check receipt**. Then open Withdrawals, choose **Show my numbers** and **Finish conversion**. |

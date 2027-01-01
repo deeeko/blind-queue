@@ -36,6 +36,13 @@ test('read-only release has no sample account path, even through old action link
         return null
       }
       if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [window.testUser || user]
+      if (method === 'eth_signTypedData_v4') {
+        await window.hold
+        if (window.decline) throw Object.assign(Error('declined'), {code:4001})
+        // The same wallet and text always give the same signature, as real wallets do.
+        const hash=async n=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n+(window.testUser||user)+params[1]+(window.wobbly?Math.random():''))))
+        return '0x'+[...await hash(1),...await hash(2),27].map(b=>b.toString(16).padStart(2,'0')).join('')
+      }
       if (method === 'eth_getBalance') return '0x0'
       if (method === 'eth_getBlockByNumber') return {number:'0x7',hash:'0x'+'11'.repeat(32)}
       if (method === 'eth_getCode') return '0x12'
@@ -392,18 +399,47 @@ test('read-only release has no sample account path, even through old action link
   assert.equal(await picker.locator('option').count(),1)
   assert.equal(await picker.locator('option:checked').innerText(),'Laptop')
   await page.getByText('Keep plans on this device').click()
+  const stored=()=>page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('blintra-plans');r.onsuccess=()=>resolve(r.result)})
+    const read=db.transaction('drafts').objectStore('drafts').getAll()
+    const rows=await new Promise(resolve=>{read.onsuccess=()=>resolve(read.result)})
+    db.close()
+    return rows.length
+  })
+  await page.evaluate(()=>{window.decline=true})
+  page.once('dialog',dialog=>dialog.accept())
+  await click('Save copy')
+  await page.getByText('You declined in your wallet. Nothing changed.').waitFor()
+  assert.equal(await stored(),0)
+  // A wallet that never signs the same twice could not open its copy again. It is told so now, not when the names are gone.
+  await page.evaluate(()=>{window.decline=false;window.wobbly=true})
+  page.once('dialog',dialog=>dialog.accept())
+  await click('Save copy')
+  await page.getByText(/^Nothing was saved[.] This wallet signs differently each time/).waitFor()
+  assert.equal(await stored(),0)
+  await page.evaluate(()=>{window.wobbly=false})
+  const signed=()=>page.evaluate(()=>window.calls.filter(c=>c==='eth_signTypedData_v4').length)
+  const before=await signed()
   page.once('dialog',dialog=>dialog.accept())
   await click('Save copy')
   await page.getByText('Encrypted copy saved.').waitFor()
+  assert.equal(await signed()-before,2)
+  // Replacing a copy is checked the same way, because the same address can be used through another wallet app.
+  page.once('dialog',dialog=>dialog.accept())
+  await click('Save copy')
+  await page.waitForFunction(n=>window.calls.filter(c=>c==='eth_signTypedData_v4').length===n,before+4)
+  await page.getByText('Encrypted copy saved.').waitFor()
+  assert.equal(await stored(),1)
   assert.equal(await page.evaluate(async()=>{
     const db=await new Promise(resolve=>{const r=indexedDB.open('blintra-plans');r.onsuccess=()=>resolve(r.result)})
     const read=db.transaction('drafts').objectStore('drafts').getAll()
     const [item]=await new Promise(resolve=>{read.onsuccess=()=>resolve(read.result)})
     db.close()
-    return item.key.extractable===false && item.key.algorithm.name==='AES-GCM' &&
-      item.iv.length===12 && !new TextDecoder().decode(item.data).includes('Laptop')
+    // What lies in the browser cannot open itself: there is no key, only the number the wallet has to sign again.
+    return Object.keys(item).sort().join()==='data,iv,salt' && item.salt.length===32 && item.iv.length===12 &&
+      item.data.byteLength===32768+16 && !new TextDecoder().decode(item.data).includes('Laptop')
   }),true)
-  assert.deepEqual(await page.evaluate(()=>window.calls),afterPreview)
+  assert.deepEqual(await page.evaluate(()=>window.calls),[...afterPreview,...Array(7).fill('eth_signTypedData_v4')])
   await click('Savings Planner')
   assert.equal(new URL(page.url()).search,'?view=calculator')
   await page.getByText('50.00 USDCMock per week for 8 weeks').waitFor()
@@ -553,9 +589,49 @@ test('read-only release has no sample account path, even through old action link
   await page.getByRole('button',{name:'Connected',exact:true}).waitFor()
   await click('Savings')
   await page.getByText('Keep plans on this device').click()
+  // A declined signature opens nothing.
+  await page.evaluate(()=>{window.decline=true})
   await click('Restore copy')
+  await page.getByText('You declined in your wallet. Nothing changed.').waitFor()
+  assert.equal(await picker.count(),0)
+  // Some wallets cover the page while they ask. The answer and the message are still there when the saver comes back.
+  const covered=async(action,answer,...visits)=>{
+    await page.evaluate(no=>{window.decline=no;window.hold=new Promise(done=>{window.answer=done})},answer==='no')
+    const asked=await page.evaluate(()=>window.calls.filter(c=>c==='eth_signTypedData_v4').length)
+    await click(action)
+    await page.waitForFunction(n=>window.calls.filter(c=>c==='eth_signTypedData_v4').length>n,asked)
+    const look=away=>page.evaluate(v=>{Object.defineProperty(document,'hidden',{configurable:true,value:v});document.dispatchEvent(new Event('visibilitychange'))},away)
+    await look(true)
+    await page.evaluate(()=>{window.answer();window.hold=undefined})
+    await page.waitForTimeout(300)
+    await look(false)
+    await page.getByRole('button',{name:'Connected',exact:true}).waitFor()
+    for(const place of visits)await click(place)
+    await click('Show plan')
+  }
+  await covered('Restore copy','yes')
   await page.getByText('Drafts restored.').waitFor()
   assert.ok((await picker.innerText()).includes('Laptop'))
+  page.once('dialog',dialog=>dialog.accept())
+  // Nobody has seen this message yet, so another page must not clear it.
+  await covered('Save copy','no','Activity','Savings')
+  await page.getByText('You declined in your wallet. Nothing changed.').waitFor()
+  // A wallet that never answers gives the buttons back, and its late answer changes nothing.
+  await page.evaluate(()=>{
+    window.decline=false
+    window.hold=new Promise(done=>{window.answer=done})
+    const real=window.setTimeout
+    window.setTimeout=(job,ms,...rest)=>real(job,ms===180000?50:ms,...rest)
+    window.calm=()=>{window.setTimeout=real;window.answer();window.hold=undefined}
+  })
+  page.once('dialog',dialog=>dialog.accept())
+  await click('Save copy')
+  const silent=page.getByText('No answer came, so nothing changed.')
+  await silent.waitFor()
+  await page.evaluate(()=>window.calm())
+  await page.waitForTimeout(300)
+  assert.ok(await silent.isVisible())
+  assert.ok(await page.getByRole('button',{name:'Save copy',exact:true}).isEnabled())
   page.once('dialog',dialog=>dialog.accept())
   await click('Erase copy')
   await page.getByText('Saved copy erased.').waitFor()

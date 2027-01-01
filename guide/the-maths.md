@@ -80,3 +80,12 @@ Both run in your browser and move nothing. See [`savings.ts`](../web/src/logic/s
 ## What it costs
 
 The network limits how much encrypted calculation one transaction may contain. Finishing a round is the heaviest step: 5,631,640 of 20,000,000 units, and 3,581,000 of 5,000,000 for steps that must follow each other. We measured the work on a local chain. We read the limits from BSC Testnet on 31 December 2026.
+
+**What it would cost somebody to keep new savers out.** We simulated both ways against the live contracts on 1 January 2027, without sending anything.
+
+| Way | Steps | Gas for each | At 0.1 gwei | At 0.12 gwei |
+| --- | --- | --- | --- | --- |
+| Use up all deposits with empty ones | 1,000,000 | about 870,000 | 87 tBNB | 104 tBNB |
+| Flood the free test token, so nobody can make new money private | 18,445,018 | about 4,700 | 9 tBNB | 10 tBNB |
+
+Neither takes money or stops a withdrawal. Network prices move, so both are rough. The second way exists only because the test token is free.

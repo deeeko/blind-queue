@@ -9,13 +9,15 @@ import type {View} from './Shell'
 import {TransactionLookup,type Lookup} from './Evidence'
 import {deployment,explorer} from '../logic/network'
 import {ended,steps} from '../logic/activity-history'
+import {inDays} from './Live'
 
 const units=(amount:bigint)=>formatAmount(amount,amount%10000n!==0n)
 type Go=(view:View)=>void
-export type Goal=PlanState & {plan:Plan;days:number;id?:`0x${string}`}
+/** `released` marks a goal whose lock ran its full time. It can be locked again, but nothing is waiting to start. */
+export type Goal=PlanState & {plan:Plan;days:number;released?:boolean;id?:`0x${string}`}
 
 export function GoalPanel({goals,selected,save,pick,go,funding}:{
-  funding?:{saved?:bigint;unlockAt:number;extra:ReactNode}
+  funding?:{seen:boolean;saved?:bigint;unlockAt:number;over:boolean;extra:ReactNode}
   goals:Goal[];selected:number;save:(next:Goal[],index:number)=>void;pick:(i:number)=>void;go:Go
 }) {
   const [mode,change]=useState<'summary'|'edit'|'add'|'remove'>('summary')
@@ -49,7 +51,7 @@ export function GoalPanel({goals,selected,save,pick,go,funding}:{
       {locked ? <>
         <label htmlFor="term-days">Days to lock</label>
         <input id="term-days" inputMode="numeric" value={days===' '?'':days} onChange={e=>{edit(e.target.value||' ');agree(false);tell('')}}/>
-        <p role="status">{valid?funding?'The lock starts when you confirm it after your deposit. Started now, the earliest release is '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'.':'If funded now, earliest release '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'. The contract sets the exact time at funding.':'Choose 1 to 365 whole days.'}</p>
+        <p role="status">{valid?funding?'This only plans the lock. It starts when you confirm it after your deposit. Started now, the earliest release is '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'.':'If funded now, earliest release '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'. The contract sets the exact time at funding.':'Choose 1 to 365 whole days.'}</p>
         <p>A lock covers only the money in the goal when it starts. Later deposits stay unlocked.</p>
         <label className="term-check"><input type="checkbox" checked={ack} onChange={e=>agree(e.target.checked)}/>I understand that funded locks cannot be withdrawn early. After release I must request a withdrawal. Locking pays no interest.</label>
       </> : <p>Request available funds in an open round. No interest is paid.</p>}
@@ -79,7 +81,7 @@ export function GoalPanel({goals,selected,save,pick,go,funding}:{
       <div><dt>Contribution</dt><dd>{units(plan.contribution)} per {plan.cadence}</dd></div>
       <div><dt>Time to target</dt><dd>{stats.periods===0n?'Reached':<>{stats.periods} {plan.cadence}{stats.periods===1n?'':'s'} {funding?.saved===undefined?'from zero':'to go'}</>}</dd></div>
     </dl>
-    <p className="goal-term"><Icon name={goal.days?'lock':'wallet'}/>{funding?.unlockAt?'Locked until '+new Date(funding.unlockAt*1000).toLocaleString():goal.days?'Planned lock · '+goal.days+(funding?' days · Not started':' days from funding'):'Flexible'} · {funding?.saved!==undefined?units(funding.saved)+' USDCMock saved':goal.kind==='draft'?'No funds assigned':funding?'Show your numbers to see the balance':'Balance verification required'}</p>
+    <p className="goal-term"><Icon name={goal.days?'lock':'wallet'}/>{funding?.unlockAt?(funding.over?'Lock ended ':'Locked until ')+new Date(funding.unlockAt*1000).toLocaleString():funding && goal.id && !funding.seen && goal.days?'Made for a lock of '+inDays(goal.days):goal.released?'Lock finished':goal.days?'Planned lock · '+inDays(goal.days)+(funding?' · Not started':' from funding'):'Flexible'} · {funding?.saved!==undefined?units(funding.saved)+' USDCMock saved':goal.kind==='draft'?'No funds assigned':funding?.seen?'No confirmed deposit yet':funding?'Show your numbers to see the '+(goal.days?'lock and the balance':'balance'):'Balance verification required'}</p>
     {mode==='summary' && funding?.extra}
     {mode==='remove' && confirmed===goal && goal.kind==='draft'?<>
       <p role="alert">Delete “{plan.label}”? This plan has no funds. You can’t undo this.</p>
@@ -145,7 +147,7 @@ export function WithdrawalPanel({go,compact=false,goal,steps,summary}:{go:Go;com
   const last=payable?4:3
   const action=index===last?'Start over':['Close round','Check allocation','Settle request','Collect sample'][index]
   if(compact) return <aside><Panel className="round compact-round">
-    <h2>Access to savings</h2><p>{summary ?? (goal?.days ? "Planned lock · "+goal.days+" days. No lock has started." : "No verified funds to withdraw.")}</p>
+    <h2>Access to savings</h2><p>{summary ?? (goal?.days ? "Planned lock · "+inDays(goal.days)+". No lock has started." : "No verified funds to withdraw.")}</p>
     <button className="unlock" onClick={()=>go('Ask to withdraw')}>View withdrawals <Icon name="arrow"/></button>
   </Panel></aside>
   return <>

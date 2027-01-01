@@ -43,13 +43,13 @@ function Books() {
 }
 
 // A conversion can be picked up again from its receipt, for example after this browser's site data was cleared.
-function explain(receipt:unknown, owner?:string) {
+async function explain(receipt:unknown, owner?:string) {
   const found=deployment && conversionIn(receipt)
   if(!found)return describeReceipt(receipt)
   const said='This started a conversion to USDCMock. '
   if(!owner)return said+'Connect the wallet it pays, then check again to finish it.'
   if(found.pays!==owner.toLowerCase())return said+'It pays another wallet, so it cannot be finished from this one.'
-  return said+(keep(waiting,owner,found.id)?'If it is unfinished, you can finish it in Withdrawals.':
+  return said+(await keep(waiting,owner,found.id,found.block)?'If it is unfinished, you can finish it in Withdrawals.':
     'This browser does not keep site data. Allow it for this site, then check again to finish it.')
 }
 
@@ -78,7 +78,7 @@ function Receipt({hash,record,owner}: {hash:string} & LogProps) {
         // An earlier step of the connected wallet joins its list again, with its name and time.
         const kind=row.transaction && stepIn(await row.transaction().catch(()=>undefined),owner)
         const step=row.transaction && kind?{own:owner,kind,sent:Number(row.canonical.timestamp)*1000}:{}
-        return {state:row.state,detail:row.state==='success'?explain(row.receipt,owner):'',step}
+        return {state:row.state,detail:row.state==='success'?await explain(row.receipt,owner):'',step}
       }).catch(()=>({state:'error' as const,detail:'',step:{}}))
       if (lifetime.signal.aborted || document.hidden) return
       set(result.state)

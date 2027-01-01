@@ -20,7 +20,7 @@ One round after a payout opens, anyone can publish the share of that round, such
 - Every request and every payout.
 - The total requested in a round, and the cash the vault holds.
 
-Your goal amounts can be opened only by you and the vault. The private token contract also has permission for the amounts that move in and out, and for your private wallet balance. Nobody has permission for a total that includes somebody else's money.
+Your goal amounts can be opened only by you and the vault. The private token contract also has permission for the amounts that move in and out, and for your private wallet balance. No person has permission for a total that includes somebody else's money. The vault and the token contract do.
 
 ## Never sent anywhere
 
@@ -35,6 +35,10 @@ The names and targets of your goals, your plans, and what you type into Savings 
 | You convert a payout to public tokens | The amount of that conversion | Offers round parts, and warns when a part is nearly everything |
 | You convert everything that was left over | The deposit, by subtraction | Warns before the deposit and again before the conversion |
 | You save the same amount every week | The amount, after some months | Says so in the risks. Different amounts help |
+| You keep adding public money | Your total savings, to within about 100 to 500 at each step. Different amounts do not change that | Uses private money first, so some deposits show nothing |
+| You withdraw everything and convert all of it | The amount, because the fee is always 1/256 of it | Warns before the conversion. Keep some private |
+| You ask BNB Chain for test BNB | They see your Telegram or Discord name beside your wallet address, never your amounts | Says so before you press the button. Use a wallet made for testing |
+| Test tokens go missing from the vault, which takes a fault in the token, its owner or Zama's operators | A saver who then collects could learn how much is left, and the amount of each deposit after that | Nothing. Anyone can make the vault say whether its tokens are all there |
 | You have only a few dollars | A good guess, because few amounts are possible | Says that guessing is easy |
 | You are almost alone in the vault | More than in a busy one | States it in the risks. Only more savers can fix it |
 | A public payment arrives in your wallet before a deposit | A likely link between the two | Nothing. That part of the blockchain is public |
@@ -43,22 +47,31 @@ The names and targets of your goals, your plans, and what you type into Savings 
 
 | Kept | How | Who can open it |
 | --- | --- | --- |
-| Goal plans | Only in the open tab, unless you choose **Keep plans on this device** | Saved copies are encrypted (AES-256-GCM) |
-| Activity | One encrypted list per wallet, padded so its size says nothing. It holds no amounts and no goal names | Same browser |
-| Unfinished conversions | The public number of the conversion and your wallet address, **not encrypted**, until it is finished | Anyone who can read this browser's files |
+| Goal plans | Only in the open tab, unless you choose **Keep plans on this device** | You, with the same wallet. The copy is encrypted (AES-256-GCM), and the key is made from a free signature each time and never stored |
+| Activity | One encrypted list per wallet, padded so its size says nothing. It holds no amounts and no goal names | Anyone who can use this browser |
+| Unfinished conversions | The public number of the conversion and your wallet address, encrypted and padded, until it is finished. If somebody else finishes it, until you next show your numbers and the network confirms it | Anyone who can use this browser |
+| The key that reads your amounts | Only in the open page. Forgotten after 30 minutes without use and when you close it | This page |
 | Numbers on screen | Covered after 15 minutes, when you leave the tab, and on request. Figures worked out from them go too | |
 
-The key for these copies stays in your browser. That protects a copied file. It does not protect you from somebody who can use your browser, or from harmful software on your computer.
+The activity list and the conversions have their key in the same browser. Somebody who copies all of its files, can use your browser, or runs harmful software on your computer could open them, and would find no amounts. A saved plan also needs your wallet, and an exported file needs your passkey. Copies saved before this changed, on 1 January 2027, still have their key beside them. Save the copy again to lock it with your wallet.
+
+No encryption helps against somebody who has your recovery phrase, or who controls your computer while your wallet is open.
+
+## The reading signature
+
+**Show my numbers** asks your wallet for a signature. It is free and it cannot move money. It tells Zama's service that the page holding it may read your amounts. Blintra asks for one day.
+
+Another website could ask for the same thing, for up to a year. Whoever holds such a signature can read your goals, requests and payouts, old ones and new ones, and nothing on the blockchain would show it. So sign it only on **blintra.vercel.app**. If a message, a link or a person asks you to sign it somewhere else, do not.
 
 ## Who has to be trusted
 
-- **Zama's operators.** They calculate on encrypted numbers and hold the decryption key in parts. Enough of them working together could read amounts.
-- **The owner of the test token and Zama's contracts.** It is not us. The owner can replace that code, have the token paused, block an address or let somebody read its transfers. A bad change could expose amounts, block withdrawals or move the test tokens. Nobody can change the vault itself.
+- **Zama's operators.** They calculate on encrypted numbers and hold the decryption key in parts. Enough of them working together could read amounts, or report false ones and take the test tokens.
+- **The owner of the test token and Zama's contracts.** It is not us. The owner can replace that code, have the token paused, block an address, admit only contracts on a list, or let somebody read every private amount that moved, including past ones. A bad change could expose amounts, block withdrawals or move the test tokens. Nobody can change the vault itself.
 - **The website.** We publish it, and a hosting company serves it. A changed page could ask for something false, so read every request in your wallet.
-- **Connection providers.** The testnet connection and Zama's service can see your IP address together with your wallet address. The website's host, the store for Zama's public key files and the service that confirms those keys see your IP address. All of them see when you connect.
+- **Connection providers.** The testnet connection and Zama's service can see your IP address together with your wallet address. The website's host, the store for Zama's public key files and the service that confirms those keys see your IP address. All of them see when you connect. The app believes what the testnet connection reports, so a dishonest one could show a wrong state. It cannot move money.
 - **Your wallet app and browser.** They see what you see.
 
-The Blintra team cannot read your numbers and runs no server that collects them. In the vault we can only pause new deposits, for one day at a time.
+The Blintra team cannot read your numbers and runs no server that collects them. We do count public steps on the blockchain, such as how many wallets have saved. We publish totals, never addresses. To count each wallet once, the script keeps their public addresses in a file on the computer that runs it. We do not publish that file. In the vault we can only pause new deposits, for one day at a time.
 
 ## Found and fixed: our own first deposit
 
@@ -73,6 +86,8 @@ We changed the app the same night. This is what the same steps show now:
 | Save again | Another exact amount | Private money is used first. If it covers the deposit, no amount is shown at all |
 | Take a payout back to public | The whole payout, to the last decimal | Round parts are offered, with a warning when a part is nearly everything |
 
-**See it on the public testnet.** The same wallet saved again after the change. Everyone can see that it [made 100 private](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d) and then [made a deposit](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87). Try to find out how much was saved. All the chain says is "100 at most". [How the amount is chosen](the-maths.md#the-public-amount).
+**See it on the public testnet.** The same wallet saved again after the change. Everyone can see that it [made 100 private](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d) and then [made a deposit](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87). At that moment the chain said "100 at most" and nothing more. [How the amount is chosen](the-maths.md#the-public-amount).
+
+**It did not stay that way.** Later public steps of the same wallet gave more away. Every public step can add to what others know.
 
 A blockchain never forgets, so our first deposit stays readable. New ones do not have to be.

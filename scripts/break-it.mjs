@@ -15,11 +15,11 @@ import assert from 'node:assert/strict'
 const root = resolve(import.meta.dirname, '..')
 const Q = 'contracts/contracts/WithdrawalQueue.sol', G = 'contracts/contracts/GoalVault.sol'
 const S = 'contracts/contracts/SavingsVault.sol', V = 'contracts/contracts/BlintraVault.sol'
-const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', L = 'web/src/screens/Live.tsx'
+const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', K = 'web/src/logic/reading-key.ts', L = 'web/src/screens/Live.tsx'
 
 // Behaviour tests only, closest to the live vault first. Comparing code hashes would catch every fault for a boring reason.
 const behaviour = ['open-vault', 'goal-vault', 'attack', 'flow', 'private-account', 'vault', 'wrapper', 'random']
-const journey = { first: 'get test money', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10' }
+const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10' }
 
 export const faults = [
   // Money
@@ -73,7 +73,7 @@ export const faults = [
   { id: 'figure-left-behind', area: 'App', file: C, what: 'The result of a deposit keeps a private figure on screen after Hide my numbers', run: 'first',
     find: "' The rest stays private in your wallet for next time.'", put: "' The other ' + digits(rest) + ' stays private in your wallet for next time.'" },
   { id: 'forgotten-conversion', area: 'App', file: C, what: 'A conversion is not noted before the network answers, so a reload loses it', run: 'first',
-    find: '      keep(sentOff, owner, hash)\n', put: '' },
+    find: '      await keep(sentOff, owner, hash)\n', put: '' },
   { id: 'leftover-permission', area: 'App', file: C, what: 'A larger token permission from a stopped try stays open', run: 'second',
     find: 'if (allowed !== wrapped) await act(', put: 'if (allowed < wrapped) await act(' },
   { id: 'switched-halfway', area: 'App', file: L, what: 'The public amount can be switched on screen while another one is being sent', run: 'second',
@@ -84,6 +84,10 @@ export const faults = [
     find: '      const wrapped = missing && shown\n', put: '      const wrapped = missing && (shown || missing)\n' },
   { id: 'empty-success', area: 'App', file: C, what: 'A conversion that moved nothing is reported as finished', run: 'third',
     find: '      if (!result.value) {\n', put: '      if (result.value < 0n) {\n' },
+  { id: 'amounts-stay', area: 'App', file: K, what: 'Amounts that were opened stay readable without a new signature, however long the page is left alone', run: 'fifth',
+    find: '      if (clock() - used >= idle) forget()\n      used = clock()\n', put: '      used = clock()\n' },
+  { id: 'lagging-node', area: 'App', file: C, what: 'A connection that lags behind makes an open conversion look finished, and the app forgets it', run: 'second',
+    find: 'blockNumber: head > since ? head : since }).catch(() => owner)', put: "blockTag: 'latest' }).catch(() => owner)" },
   { id: 'unchecked-vault', area: 'App', file: C, what: 'The app works with a vault whose code is not the reviewed one', run: 'fourth',
     find: '!found || keccak256(found) !== target.runtimeHash', put: '!found' },
   { id: 'blind-trust', area: 'App', file: D, what: 'The app says “Deposited” without checking that both balances changed by the amount', run: 'unit',

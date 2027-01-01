@@ -1,6 +1,8 @@
 # Security
 
-**Blintra has not been audited.** Everything on this page is our own work: our tests, our faults, our fixes. It shows how we looked for problems. It does not replace somebody independent looking too.
+**Security-reviewed in-house. Not yet independently audited.** Everything on this page is our own work: our tests, our faults, our fixes. It shows how we looked for problems. It does not replace somebody independent looking too.
+
+Two pages go further: [our own security check](self-check.md), with what we attacked and what we found, and the [package for an outside auditor](for-auditors.md).
 
 Found something? [Report it here](../SECURITY.md).
 
@@ -25,14 +27,14 @@ A test that passes proves little if it would also pass on broken code. So we bro
 
 **The first run caught 15 of the 19 faults planted in the contracts.** Four went unnoticed: every request readable by everyone, the hidden total of a round published, a payout that may use locked money when tokens are missing, and deposits that are never counted. The live vault has none of these faults, but our tests would not have warned us. So we wrote three new tests, added faults in the app, and planted everything again.
 
-**Now all 30 are caught.** We also threw out one of our own catches. A test had failed because the clock of the local network was a moment behind, not because it noticed the fault. The script now repeats such a run instead of counting it.
+**Now all 32 are caught.** We also threw out one of our own catches. A test had failed because the clock of the local network was a moment behind, not because it noticed the fault. The script now repeats such a run instead of counting it.
 
 | Where | Planted | Caught | For example |
 | --- | --- | --- | --- |
 | Money | 8 | 8 | Collecting twice, a rounded-up share, a payout that uses locked money |
 | Privacy | 4 | 4 | A request or a hidden total that everyone can read |
 | Control | 7 | 7 | A lock that opens early, a stranger who pauses deposits, a request sent twice |
-| App | 11 | 11 | Showing the exact amount by default, sending on the wrong network, saying "Deposited" without checking |
+| App | 13 | 13 | Showing the exact amount by default, sending on the wrong network, saying "Deposited" without checking |
 
 The [full list](../contracts/results/planted-faults.json) names the exact test that caught each fault. To repeat it, run `node scripts/break-it.mjs`, or add a name to plant only that one, such as `node scripts/break-it.mjs double-pay`.
 
@@ -45,7 +47,7 @@ These were real. We found them in our own code, by reviewing it, by testing it a
 | What was wrong | How it could hurt | What we did |
 | --- | --- | --- |
 | **The vault compared a new deposit with everybody's hidden total** | Somebody could send test deposits, see which ones bounced and work out the total | A deposit is now checked only against a public limit of 1,000 |
-| **Without that check, one huge deposit could fill the vault** | Nobody else could save | The same limit, and at most 1,000,000 deposits. Filling it now costs about 150 test BNB. [Still a limit](../README.md#limits) |
+| **Without that check, one huge deposit could fill the vault** | Nobody else could save | The same limit, and at most 1,000,000 deposits. Filling it now costs about 100 test BNB. [Still a limit](../README.md#limits) |
 | **The app made the exact amount private just before a deposit** | That step is public, so the hidden deposit could be read from it | It shows a round amount, or the whole balance when that is small, so nobody is [forced to show the exact one](the-maths.md#the-public-amount). The rest stays private in your wallet |
 | **Closing the tab during a conversion could lose track of it** | The money stayed safe in the token contract, but the saver could not see how to finish | The app notes the transaction before it waits, and the saver can finish it later in Withdrawals |
 | **Nine council wallets had power over the first design** | People would have had to trust a group | We retired it. The live vault has no council |
@@ -54,11 +56,13 @@ These were real. We found them in our own code, by reviewing it, by testing it a
 
 Everyday faults, such as a page that froze, are in [Design choices](design.md#problems-we-found-by-using-it).
 
+Later we attacked the finished vault and app. [What that found](self-check.md#what-we-found-and-fixed) has its own list.
+
 The fixes to the vault came before the live version. Its code cannot be changed, so a fault found in it now would need a new vault.
 
 ## What we have not tested
 
-- **An attack on the real Zama network.** Our tests run on a local simulator of it. On the live vault, one wallet has done the whole journey once.
+- **An attack on the real Zama network.** Our tests run on a local simulator of it. On the live vault, only our own wallet has done the whole journey.
 - **Locks on the public testnet.** They are tested locally only.
 - **Many savers at once on the public testnet.** So far there has been one wallet, ours.
 - **Phones in people's hands.** We tested phone screen sizes, not real devices.

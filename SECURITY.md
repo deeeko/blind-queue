@@ -1,6 +1,6 @@
 # Security
 
-Blintra runs on BSC Testnet with test money. It has not been audited. Never send real funds.
+Blintra runs on BSC Testnet with test money. It was security-reviewed in-house and has not been independently audited. Never send real funds.
 
 ## Report a problem
 
@@ -16,4 +16,4 @@ You are welcome to test the contracts on the test network, including trying to b
 
 The contracts in `contracts/contracts` that make up `BlintraVault`, and the website at https://blintra.vercel.app.
 
-Known limits are listed in the [README](README.md#limits), and our own findings in the [security guide](guide/security.md).
+Known limits are listed in the [README](README.md#limits), and our own findings in the [security guide](guide/security.md) and in [our own check](guide/self-check.md). Auditors can start with [this package](guide/for-auditors.md).
