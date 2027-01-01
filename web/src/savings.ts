@@ -5,6 +5,8 @@ export type Plan = {
   cadence: 'week' | 'month'
 }
 export const limit = 1_000_000_000_000_000n
+/** Goals named as emergency money. Saving into one never uses the emergency money up. */
+export const isEmergency = (label: string) => label.trim().toLowerCase().startsWith('emergency')
 export function progress(balance: bigint, plan: Plan) {
   const { target, contribution } = plan
   if (

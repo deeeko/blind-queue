@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import config from '../vercel.json' with { type: 'json' }
-import { checkPolicy, checkFiles } from './site.mjs'
+import { checkPolicy, checkFiles, checkEncryption } from './site.mjs'
 
 test('unsafe output roots, changed destinations and weakened headers stop verification', () => {
   checkPolicy(config)
@@ -16,6 +16,16 @@ test('unsafe output roots, changed destinations and weakened headers stop verifi
     change(altered)
     assert.throws(() => checkPolicy(altered))
   }
+})
+
+test('a build that lost the encryption setup cannot be released', () => {
+  checkEncryption('let a;function b(){if(!c())throw new Error("Call setFhevmRuntimeConfig first.");return d()}')
+  checkEncryption("function b() {\n    if (!hasConfig()) {\n        throw new Error('Call setFhevmRuntimeConfig first.');\n    }\n}")
+  checkEncryption('nothing to encrypt here')
+  for (const lost of ['function b(){throw new Error("Call setFhevmRuntimeConfig first.")}',
+    "function b() {\n    {\n        throw new Error('Call setFhevmRuntimeConfig first.');\n    }\n}",
+    'if(!c())throw new Error("Call setFhevmRuntimeConfig first.");function b(){throw Error("Call setFhevmRuntimeConfig first.")}'])
+    assert.throws(() => checkEncryption(lost), /encryption setup is missing/)
 })
 
 test('private documents, debug maps and accidental build inputs cannot enter the release', () => {

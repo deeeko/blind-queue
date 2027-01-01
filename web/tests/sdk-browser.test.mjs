@@ -3,12 +3,17 @@ import assert from 'node:assert/strict'
 import { build } from 'vite'
 import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { checkEncryption } from '../../scripts/site.mjs'
+
+// One spelling of the folder. With c: and C: mixed, the library is packaged twice and loses its setup.
+const here = realpathSync.native(import.meta.dirname)
 
 test('offline browser starts the encryption runtime but cannot submit without verified key settings', async t => {
   // Keep the diagnostic bundle in memory, entirely outside the production site.
-  const entry = resolve(import.meta.dirname, 'browser-probe.js')
+  const entry = resolve(here, 'browser-probe.js')
   const bundle = await build({
-    root: resolve(import.meta.dirname, '..'),
+    root: resolve(here, '..'),
     configFile: false, envFile: false, publicDir: false, logLevel: 'error',
     build: { write: false, minify: false, target: 'esnext', rollupOptions: { input: entry } },
     plugins: [{
@@ -46,6 +51,7 @@ test('offline browser starts the encryption runtime but cannot submit without ve
   })
   const files = new Map(bundle.output.map(file => ['/' + file.fileName, file]))
   const main = bundle.output.find(file => file.isEntry)
+  checkEncryption(main.code)
   const browser = await chromium.launch({ channel: 'chrome' })
   t.after(() => browser.close())
   const page = await browser.newPage({ serviceWorkers: 'block' })

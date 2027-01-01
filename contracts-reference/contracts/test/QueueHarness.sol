@@ -3,12 +3,12 @@ pragma solidity ^0.8.27;
 
 import {FHE, euint16, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
-import {BlindQueue} from "../BlindQueue.sol";
+import {WithdrawalQueue} from "../WithdrawalQueue.sol";
 
 /// @dev TEST ONLY: returns the internal ledger handles, so tests can check that money adds up.
-contract QueueHarness is BlindQueue {
+contract QueueHarness is WithdrawalQueue {
     constructor(IERC7984 t, address a, address admin, address g, address o, uint48[5] memory times)
-        BlindQueue(t, a, admin, g, o, times)
+        WithdrawalQueue(t, a, admin, g, o, times)
     {}
 
     function ledgers() external view returns (euint64, euint64, euint64, euint64) {
@@ -17,13 +17,13 @@ contract QueueHarness is BlindQueue {
 }
 
 /// @dev TEST ONLY: isolates the cost of finding the share.
-contract ShareBench is BlindQueue {
+contract ShareBench is WithdrawalQueue {
     euint64 private r;
     euint64 private c;
     euint16 public jBit;
     euint64 public jLin;
 
-    constructor(IERC7984 t) BlindQueue(t, address(1), msg.sender, msg.sender, msg.sender, [uint48(1), 1, 1, 1, 1]) {}
+    constructor(IERC7984 t) WithdrawalQueue(t, address(1), msg.sender, msg.sender, msg.sender, [uint48(1), 1, 1, 1, 1]) {}
 
     function load(uint64 R, uint64 C) external {
         r = _keep(FHE.asEuint64(R));

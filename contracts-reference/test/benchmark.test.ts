@@ -37,7 +37,7 @@ test('Stage 2.4 rehearsal: ten separate local computations of the sample share',
   // A simulator database read cannot measure live decryption time.
   const report = { mode: 'simulation', chainId, requested: String(requested),
     available: String(available), liveDecryptionMs: null, rows };
-  if (process.env.BLIND_QUEUE_RUN !== undefined) {
+  if (process.env.BLINTRA_RUN !== undefined) {
     writeFileSync(resultPath('share-rehearsal.json'), JSON.stringify(report, null, 2));
   }
   console.log(JSON.stringify(report));

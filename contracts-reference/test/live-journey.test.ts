@@ -681,6 +681,162 @@ test('live screens: a lock, a fresh visit and other people’s rounds keep every
   await s.end();
 });
 
+test('live screens: the planner starts from real savings and the reserve check counts the emergency fund', async () => {
+  const s = await bench();
+  const { page, click, says, at, reveal, plain, owner, world } = s;
+  const reserve = page.locator('.reserve-check'), result = page.locator('.reserve-result');
+  const expect = async (...lines: string[]) => { for (const line of lines) await result.getByText(line).waitFor(); };
+  await plain.write.mint([owner, usd(1000)]);
+  await s.connect();
+  await s.goal('Emergency fund');
+  await says('8 weeks from zero');
+  await at('Deposit');
+  await reveal();
+  await page.locator('#amount').fill('360');
+  await reserve.locator('summary').click();
+  // Building the fund is the point, so only the bills limit it.
+  await reserve.getByText('Uses all the USDCMock in your wallet, public and private, and the deposit amount above.').waitFor();
+  await page.getByLabel('Emergency reserve').fill('1000');
+  // All 1,000 together is a little short, because getting 360 back costs 1/256.
+  await expect('Adds to your emergency money', 'This deposit stays emergency money. You are still 1.406250 USDCMock short of your reserve.');
+  await page.getByLabel('Emergency reserve').fill('998');
+  await expect('This deposit stays emergency money. Your reserve is covered.');
+  await page.getByLabel('Emergency reserve').fill('1000');
+  await page.getByLabel('Upcoming bills').fill('700');
+  await expect('Over your limit', 'Reduce the contribution by 60.00 USDCMock to keep enough for your expenses.');
+  await page.getByLabel('Upcoming bills').fill('100');
+  await expect('You are still 101.406250 USDCMock short of your reserve.');
+  await s.picture('15-emergency-building');
+  await s.fits();
+  await page.locator('form button[type=submit]').click();
+  await says('Deposited.');
+  // 40 is missing now, so the planned 50 would be too much.
+  await click('Use planned contribution');
+  assert.equal(await page.locator('#amount').inputValue(), '40.000000');
+
+  await at('Savings');
+  await says('8 weeks from zero');
+  await reserve.locator('summary').click();
+  await says('Show your numbers to count what is already in your emergency fund.');
+  // Nothing is claimed about the reserve while the fund is unknown.
+  await page.getByLabel('Available funds').fill('100');
+  await page.getByLabel('Emergency reserve').fill('300');
+  await expect('This deposit stays emergency money. Show your numbers to check it against your reserve.');
+  await reveal();
+  await expect('This deposit stays emergency money. Your reserve is covered.');
+  await says('1 week to go');
+  await at('Dashboard');
+  await reveal();
+  const before = world.prompts.length;
+  await click('Savings Planner');
+  // The numbers were showing, so the planner already knows what is saved and asks the wallet for nothing.
+  const saved = page.getByLabel('Already saved');
+  await page.waitForFunction(() => [...document.querySelectorAll('input')].some(e => e.value === '360.00'));
+  await says('40.00 USDCMock to go');
+  await says('40.00 USDCMock per week for 1 week');
+  await says('From the full target you would receive 398.437500 USDCMock.');
+  await page.getByText('What can I save?').click();
+  await says(/Deposits use test money only\. Deposit shows whether they are open\./);
+  assert.equal(await page.getByText('Deposits are closed').count(), 0);
+  await s.picture('16-planner');
+  await s.fits();
+  await saved.fill('200');
+  await says('50.00 USDCMock per week for 4 weeks');
+  await saved.fill('');
+  await says('50.00 USDCMock per week for 8 weeks');
+  assert.equal(world.prompts.length, before);
+  await at('Dashboard');
+  await click('Savings Planner');
+  await says('50.00 USDCMock per week for 8 weeks');
+  assert.equal(await saved.inputValue(), '', 'hidden numbers stay out of the planner');
+  await click('Show my numbers');
+  await page.waitForFunction(() => [...document.querySelectorAll('input')].some(e => e.value === '360.00'));
+  await click('Hide my numbers');
+  await says('50.00 USDCMock per week for 8 weeks');
+  assert.doesNotMatch(await page.locator('main').innerText(), /360\.00/);
+  // An edited copy of the real figure goes too.
+  await click('Show my numbers');
+  await page.waitForFunction(() => [...document.querySelectorAll('input')].some(e => e.value === '360.00'));
+  await saved.fill('360.5');
+  await says('39.50 USDCMock to go');
+  await click('Hide my numbers');
+  await says('50.00 USDCMock per week for 8 weeks');
+  assert.equal(await saved.inputValue(), '');
+
+  // Another goal: the fund pays 358.59375 after the fee, so the rest of a 400 reserve stays in the wallet.
+  await s.goal('Rent', 30);
+  await at('Deposit');
+  await reveal();
+  await page.locator('#amount').fill('620');
+  await reserve.locator('summary').click();
+  await page.getByLabel('Emergency reserve').fill('400');
+  await reserve.getByText('Already in your emergency fund').waitFor();
+  await reserve.getByText('pays 358.593750 after the fee').waitFor();
+  await expect('Over your limit', 'Reduce the contribution by 21.406250 USDCMock to keep your reserve.');
+  await s.picture('17-emergency-counted');
+  // A fund that covers the whole reserve leaves only the bills and the wallet itself as a reason to stop.
+  await page.getByLabel('Emergency reserve').fill('300');
+  await expect('Fits your reserve', '20.00 USDCMock left beyond your reserve and expenses.');
+  await page.getByLabel('Upcoming bills').fill('50');
+  await expect('Reduce the contribution by 30.00 USDCMock to keep enough for your expenses.');
+  await page.getByLabel('Upcoming bills').fill('700');
+  await expect('Even without this contribution, your wallet is short by 60.00 USDCMock. Your emergency fund can cover that.');
+  await page.getByLabel('Upcoming bills').fill('0');
+  await page.getByLabel('Emergency reserve').fill('400');
+  await reserve.getByRole('button', { name: 'Use limit in preview' }).click();
+  await expect('Fits your reserve');
+  assert.equal(await page.locator('#amount').inputValue(), '598.593750');
+  await page.locator('form button[type=submit]').click();
+  await says('Deposited.');
+  await at('Savings');
+  await reveal();
+  // A limit worked out from the private fund leaves the form when the numbers are hidden.
+  await reserve.locator('summary').click();
+  await page.getByLabel('Available funds').fill('600');
+  await page.getByLabel('Proposed contribution').fill('550');
+  await page.getByLabel('Emergency reserve').fill('500');
+  await reserve.getByRole('button', { name: 'Use limit in preview' }).click();
+  assert.equal(await page.getByLabel('Proposed contribution').inputValue(), '458.593750');
+  await click('Hide my numbers');
+  await says('Show your numbers to count what is already in your emergency fund.');
+  assert.equal(await page.getByLabel('Proposed contribution').inputValue(), '50.00');
+  assert.doesNotMatch(await page.locator('main').innerText(), /360|358|458|141/);
+  await reserve.locator('summary').click();
+  await reveal();
+  await click('Start the 30-day lock');
+  await says(/Later deposits to this goal stay unlocked\./);
+  await s.fits();
+
+  // After a refresh the balances have no names. Picking one on Deposit must not change what Savings says about a goal.
+  await s.connect();
+  await s.goal('Emergency fund');
+  await at('Deposit');
+  await reveal();
+  const pick = page.locator('.deposit-board select');
+  const unnamed = (await s.held()).id;
+  await pick.selectOption(unnamed);
+  await at('Savings');
+  await reserve.locator('summary').click();
+  await page.getByLabel('Available funds').fill('600');
+  await page.getByLabel('Proposed contribution').fill('500');
+  await page.getByLabel('Emergency reserve').fill('500');
+  await expect('Adds to your emergency money');
+  await reveal();
+  await expect('Adds to your emergency money');
+  await at('Deposit');
+  await reveal();
+  assert.equal(await pick.locator('option:checked').innerText(), 'Emergency fund', 'Deposit goes to the named goal again');
+  // A lock that is planned will take this money too, so it is not called emergency money.
+  await s.goal('Emergency savings', 30);
+  await reserve.locator('summary').click();
+  await page.getByLabel('Available funds').fill('600');
+  await page.getByLabel('Emergency reserve').fill('500');
+  await expect('Within your funds', 'Your plan locks this goal. Locked money does not count as emergency money.');
+  await s.picture('18-emergency-locked');
+  await s.fits();
+  await s.end();
+});
+
 test('live screens: the dashboard shows the newest goal at once and leads to the rest', async () => {
   const s = await bench();
   const { page, click, at, reveal } = s;

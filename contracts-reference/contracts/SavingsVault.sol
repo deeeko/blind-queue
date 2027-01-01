@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {BlindQueue} from "./BlindQueue.sol";
+import {WithdrawalQueue} from "./WithdrawalQueue.sol";
 import {VaultCouncil} from "./VaultCouncil.sol";
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
@@ -14,7 +14,7 @@ abstract contract CustodyReader {
 
 /// @notice Shared savings accounting. Not audited. Uses the original queue's only collection path.
 /// @dev Construction leaves no administrator, operator or guardian. A control module may add its own.
-abstract contract SavingsCore is BlindQueue, CustodyReader {
+abstract contract SavingsCore is WithdrawalQueue, CustodyReader {
     error InvalidVault();
     error MissingProof();
     error DuplicateRequestInput();
@@ -32,7 +32,7 @@ abstract contract SavingsCore is BlindQueue, CustodyReader {
     error TermUnavailable();
 
     constructor(IERC7984 asset, uint48[5] memory times)
-        BlindQueue(asset, address(this), address(this), address(this), address(this), times)
+        WithdrawalQueue(asset, address(this), address(this), address(this), address(this), times)
     {
         if ((block.chainid != 97 && block.chainid != 31337) || address(asset).code.length == 0)
             revert InvalidVault();

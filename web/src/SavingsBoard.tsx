@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import {network, explorer} from './network'
+import {deployment, network, explorer} from './network'
 import { formatAmount, parseAmount, sampleBnb } from './amount'
 import { historyTotals, depositTerm, type PoolSource } from './pool'
 import { limit, progress, type Plan } from './savings'
@@ -102,14 +102,24 @@ function PriceCheck({ start, total, calculator }: { start: bigint; total: bigint
   )
 }
 
-function SavingsPlanner({plan,lockDays,back,go}:{
+function SavingsPlanner({plan,known,control,lockDays,back,go}:{
   plan:Plan|null
+  known?:bigint
+  control?:ReactNode
   lockDays:number
   back:'Dashboard'|'Savings'
   go:(view:View)=>void
 }) {
   const [target,setTarget]=useState(plan ? units(plan.target) : '')
-  const [saved,setSaved]=useState('')
+  // Starts from the goal's real savings while the numbers are showing, until the saver types something else.
+  const [typed,setSaved]=useState<string>()
+  const saved=typed ?? (known===undefined ? '' : units(known))
+  // An edited figure started as the real one, so hiding the numbers takes it back as well.
+  const showing=useRef(known!==undefined)
+  useLayoutEffect(()=>{
+    if(showing.current && known===undefined)setSaved(undefined)
+    showing.current=known!==undefined
+  },[known])
   const [cadence,setCadence]=useState(plan?.cadence ?? 'month')
   const [duration,setDuration]=useState('')
   const [amount,setAmount]=useState(plan ? units(plan.contribution) : '')
@@ -136,6 +146,8 @@ function SavingsPlanner({plan,lockDays,back,go}:{
         <label>Target in USDCMock<input inputMode="decimal" value={target} onChange={e=>setTarget(e.target.value)}/></label>
         <label>Already saved (optional)<input inputMode="decimal" placeholder="0" value={saved} onChange={e=>setSaved(e.target.value)}/></label>
       </div>
+      {typed===undefined && known!==undefined && <p>Already saved comes from this goal. You can change it.</p>}
+      {control}
       <div className="rate-examples" role="group" aria-label="Frequency">
         {(['week','month'] as const).map(c=><button key={c} aria-pressed={c===cadence} onClick={()=>setCadence(c)}>{c==='week'?'Weekly':'Monthly'}</button>)}
       </div>
@@ -154,18 +166,19 @@ function SavingsPlanner({plan,lockDays,back,go}:{
             {left%payment!==0n && periods>1n && <p>Final contribution · {units(left%payment)} USDCMock</p>}</>}
         </>}
       </div>}
+      {validGoal && <p>Withdrawing costs a fee of 1/256. From the full target you would receive {units(validGoal-validGoal/256n)} USDCMock.</p>}
       <details className="price-check" open={!!lockDays}>
         <summary>Plan a lock <Icon name="down"/></summary>
         <label>Days to lock<input inputMode="numeric" value={days} onChange={e=>setDays(e.target.value)}/></label>
-        <p role="status">{term ? 'If funded now, earliest release '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'. No early access. Only a confirmed deposit starts a lock.' : 'Choose 1 to 365 whole days.'}</p>
+        <p role="status">{term ? 'If funded now, earliest release '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'. No early access. Only a confirmed deposit can be locked. Later deposits stay unlocked.' : 'Choose 1 to 365 whole days.'}</p>
       </details>
       <details className="price-check funding-guide">
           <summary>What can I save? <Icon name="down" /></summary>
-          <p>BSC Testnet only. Keep USDCMock for savings and tBNB for fees. Deposits are closed. Do not buy or send real USDC, USDT or BNB.</p>
-          <p>The planned route uses <a href={explorer('address', network.plain)!} target="_blank" rel="noreferrer">USDCMock</a> in your wallet.
+          <p>BSC Testnet only. Keep USDCMock for savings and tBNB for fees. {deployment?'Deposits use test money only. Deposit shows whether they are open.':'Deposits are closed.'} Do not buy or send real USDC, USDT or BNB.</p>
+          <p>{deployment?'Deposits use':'The planned route uses'} <a href={explorer('address', network.plain)!} target="_blank" rel="noreferrer">USDCMock</a> in your wallet.
             Wrapping it creates <a href={explorer('address', network.token)!} target="_blank" rel="noreferrer">cUSDCMock</a> at one unit per token.
             Both are test tokens with no cash value.</p>
-          <p>Wrapping can reveal the public amount. It does not stake funds, earn interest or exchange BNB for dollars.
+          <p>{deployment?'Wrapping shows a public amount. Deposit can make it a round one.':'Wrapping can reveal the public amount.'} Wrapping does not stake funds, earn interest or exchange BNB for dollars.
             Never send assets directly to a contract.</p>
           <button className="earn-shortcut" onClick={()=>go('On-chain checks')}>Check token contracts <Icon name="arrow" /></button>
         </details>
@@ -181,6 +194,8 @@ export function SavingsBoard({
   calculatorReturn = 'Savings',
   pool,
   plan,
+  known,
+  control,
   visible,
   toggle,
   connect,
@@ -193,6 +208,8 @@ export function SavingsBoard({
   calculatorReturn?: 'Dashboard' | 'Savings'
   pool: PoolSource | null
   plan: Plan | null
+  known?: bigint
+  control?: ReactNode
   visible: boolean
   toggle: ReactNode
   connect: () => void
@@ -252,7 +269,7 @@ export function SavingsBoard({
     setPeriod('90')
     choose('Save')
   }
-  if (calculator) return <SavingsPlanner plan={plan} lockDays={lockDays} back={calculatorReturn} go={go}/>
+  if (calculator) return <SavingsPlanner plan={plan} known={known} control={control} lockDays={lockDays} back={calculatorReturn} go={go}/>
   return (
     <>
       <Panel className="planner">

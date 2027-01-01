@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 // CI writes fresh measurements outside the reviewed fixtures consumed by the web app.
 export function resultPath(name: string) {
-  const run = process.env.BLIND_QUEUE_RUN;
+  const run = process.env.BLINTRA_RUN;
   if (run === undefined) return join('results', name);
   if (!/^verify-[a-zA-Z0-9]+$/.test(run)) throw Error('Invalid verification directory');
   return join('cache', run, name);

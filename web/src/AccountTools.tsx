@@ -41,6 +41,7 @@ export function GoalPanel({goals,selected,save,pick,go,funding}:{
         <label htmlFor="term-days">Days to lock</label>
         <input id="term-days" inputMode="numeric" value={days===' '?'':days} onChange={e=>{edit(e.target.value||' ');agree(false);tell('')}}/>
         <p role="status">{valid?funding?'The lock starts when you confirm it after your deposit. Started now, the earliest release is '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'.':'If funded now, earliest release '+new Date(Date.now()+Number(days)*86400000).toLocaleString()+'. The contract sets the exact time at funding.':'Choose 1 to 365 whole days.'}</p>
+        <p>A lock covers only the money in the goal when it starts. Later deposits stay unlocked.</p>
         <label className="term-check"><input type="checkbox" checked={ack} onChange={e=>agree(e.target.checked)}/>I understand that funded locks cannot be withdrawn early. After release I must request a withdrawal. Locking pays no interest.</label>
       </> : <p>Request available funds in an open round. No interest is paid.</p>}
       {error && <p role="alert">{error}</p>}
@@ -55,7 +56,7 @@ export function GoalPanel({goals,selected,save,pick,go,funding}:{
     }} cancel={()=>change('summary')}/>
   if(!goal)return <div className="planner-goal"><button onClick={()=>startEdit(true)}><Icon name="goal"/>Set a savings goal <Icon name="arrow"/></button></div>
   const {plan}=goal
-  const stats=progress(0n,plan)
+  const stats=progress(funding?.saved??0n,plan)
   return <div className="goal-summary">
     <div className="planner-goal goal-picker">
       <Icon name="goal"/>
@@ -67,7 +68,7 @@ export function GoalPanel({goals,selected,save,pick,go,funding}:{
     <dl className="goal-stats">
       <div><dt>Target</dt><dd>{units(plan.target)} USDCMock</dd></div>
       <div><dt>Contribution</dt><dd>{units(plan.contribution)} per {plan.cadence}</dd></div>
-      <div><dt>Time to target</dt><dd>{stats.periods} {plan.cadence}{stats.periods===1n?'':'s'} from zero</dd></div>
+      <div><dt>Time to target</dt><dd>{stats.periods===0n?'Reached':<>{stats.periods} {plan.cadence}{stats.periods===1n?'':'s'} {funding?.saved===undefined?'from zero':'to go'}</>}</dd></div>
     </dl>
     <p className="goal-term"><Icon name={goal.days?'lock':'wallet'}/>{funding?.unlockAt?'Locked until '+new Date(funding.unlockAt*1000).toLocaleString():goal.days?'Planned lock · '+goal.days+(funding?' days · Not started':' days from funding'):'Flexible'} · {funding?.saved!==undefined?units(funding.saved)+' USDCMock saved':goal.kind==='draft'?'No funds assigned':funding?'Show your numbers to see the balance':'Balance verification required'}</p>
     {mode==='summary' && funding?.extra}

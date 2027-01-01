@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { formatAmount, parseAmount } from './amount'
-import { limit, progress, type Plan } from './savings'
+import { isEmergency, limit, progress, type Plan } from './savings'
 import { Button, Icon, Panel } from './ui'
 import { previewWithdrawal, type PoolSource } from './pool'
 import './savings.css'
@@ -129,7 +129,7 @@ export function Editor({
           onChange={(e) => name(e.target.value)}
           aria-invalid={attempted && invalidName}
         />
-        {planning && label.trim().toLowerCase()==='emergency fund' && <p>Keep this goal flexible. Requests still wait for settlement. A lock prevents early access, even in an emergency.</p>}
+        {planning && isEmergency(label) && <p>Keep this goal flexible. Requests still wait for settlement. A lock prevents early access, even in an emergency.</p>}
         <label htmlFor="target">Target in {planning ? "USDCMock" : "test dollars"}</label>
         <input
           id="target"

@@ -121,7 +121,7 @@ Before any live use, review the exact deployed code and permissions, key configu
 
 | Date | Milestone | Evidence and limits |
 | --- | --- | --- |
-| 23 Dec 2026 | Reference queue and simulation | [Solidity contract](contracts-reference/contracts/BlindQueue.sol) and [worked round](contracts-reference/results/worked-example.json) added in `0c81e1a`. Local simulation. |
+| 23 Dec 2026 | Reference queue and simulation | [Solidity contract](contracts-reference/contracts/WithdrawalQueue.sol) and [worked round](contracts-reference/results/worked-example.json) added in `0c81e1a`. Local simulation. |
 | 24 Dec 2026 | Landing page and withdrawal illustration | [Landing page](landing/index.html) added in `0ee217c`. Illustrated request through payout in `04e2bba`. |
 | 24 Dec 2026 | Sample savings journey | [Dashboard](web/src/Shell.tsx), separate profiles, manual planning and withdrawal walkthrough in `ac220d2`. Sample site published on Vercel. |
 | 24 Dec 2026 | Local encryption check | The SDK checked the public key and proof parameters against public testnet records and encrypted one sample amount. No transaction or wallet connection. |
@@ -269,7 +269,7 @@ The savings variant rejects reused encrypted request handles while accepting fre
 
 ### What can be verified on-chain?
 
-The vault is at [`0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad`](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad). Its code hash is `0xc37fe542082c77ffabdc171c64492695b241aa5a8ad36b37da3c6f2a6c3550c5`. The [deploy tool](contracts-reference/ops/deploy/verify.mjs) compares the finalized code with the local build before it writes the [record](web/src/deployment.json). The app checks the same code hash before it trusts any number or button.
+The vault is at [`0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad`](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad). Its code hash is `0xc37fe542082c77ffabdc171c64492695b241aa5a8ad36b37da3c6f2a6c3550c5`. The [deploy tool](contracts-reference/ops/deploy/verify.mjs) compares the finalized code with the local build before it writes the [record](web/src/deployment.json). Names and comments in the source changed after the deployment, which alters only the compiler's 32-byte record of the source text. After compiling, `node contracts-reference/ops/deploy/match.mjs` checks that every instruction on the network is still the one in this repository. The app checks the same code hash before it trusts any number or button.
 
 A code hash cannot verify the implementation behind a proxy, such as the token contracts. A receipt does not prove a transfer amount. Only an authorized, isolated balance comparison can establish what arrived. There is no requirement to give a reviewer access to collect.
 
@@ -318,7 +318,7 @@ The default suite runs seeds 1 and 2 and writes the ten local measurements to `s
 ```powershell
 Set-Location contracts-reference
 $env:SEEDS = (3..20) -join ','
-$env:BLIND_QUEUE_RUN = node -e "console.log(require('node:path').basename(require('node:fs').mkdtempSync('cache/verify-')))"
+$env:BLINTRA_RUN = node -e "console.log(require('node:path').basename(require('node:fs').mkdtempSync('cache/verify-')))"
 node node_modules/hardhat/dist/src/cli.js test --no-compile test/random.test.ts
 ```
 

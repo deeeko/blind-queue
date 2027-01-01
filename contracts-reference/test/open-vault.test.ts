@@ -186,6 +186,32 @@ test('open vault: a stranger closing or cancelling a round cannot block finishin
   await assert.rejects(collect(bob, 2n), /NothingToDo/);
 });
 
+test('open vault: finishing or settling for somebody else never lets you read their money', async () => {
+  const s = await open();
+  const { q, as, alice, bob, save, goal, ask, skip } = s;
+  const owner = alice.account.address;
+  const readBy = async (user: typeof alice, handle: string) => s.fhevm.helpers.decryptUint64(
+    { euint64: handle, contractAddress: q.address, userAddress: user.account.address });
+  await save(alice, rent, usd(50));
+  await ask(alice, rent, usd(20));
+  await skip(T.round);
+  await q.write.finishRound(as(bob));
+  await skip(T.cooling);
+  await q.write.settle([1n, owner], as(bob));
+  assert.equal(await goal(alice, rent), usd(30));
+  // Settling wrote new encrypted amounts. Only their owner may read each of them, whoever paid for the step.
+  const amounts: [string, string, bigint][] = [
+    ['goal', await q.read.goalBalance([rent], as(alice)), usd(30)],
+    ['payout', await q.read.owedTo([owner]), net(usd(20))],
+    ['request', await q.read.requestOf([1n, owner]), usd(20)],
+  ];
+  await skip(60);
+  for (const [name, handle, amount] of amounts) {
+    assert.equal(await readBy(alice, handle), amount, name);
+    await assert.rejects(readBy(bob, handle), name + ' stays closed to whoever settles');
+  }
+});
+
 test('open vault: test dollars to private goal and back, with every unit accounted for', async () => {
   const s = await open();
   const { viem, users, as, pub, enc, read, skip, fhevm } = s;

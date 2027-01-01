@@ -7,7 +7,7 @@
   "redirects": [
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "blind-queue.vercel.app" }],
+      "missing": [{ "type": "host", "value": "blintra.vercel.app" }],
       "destination": "https://blintra.vercel.app/$1",
       "permanent": true
     }

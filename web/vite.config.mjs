@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import { readFileSync, cpSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { checkEncryption } from '../scripts/site.mjs'
 
 // Build the dashboard illustration from the same local artwork as the landing page.
 const landing = readFileSync('../landing/index.html', 'utf8')
@@ -31,6 +32,13 @@ export default defineConfig(({ mode }) => ({
   // Encryption runs in a module worker that loads its engine only when needed.
   worker: {
     format: 'es',
+    // Stops every build that lost the encryption setup, also when the host builds the site itself.
+    plugins: () => [{
+      name: 'encryption-setup',
+      generateBundle(_, files) {
+        for (const file of Object.values(files)) if (file.type === 'chunk') checkEncryption(file.code)
+      },
+    }],
     rollupOptions: {
       output: {
         manualChunks(id) {

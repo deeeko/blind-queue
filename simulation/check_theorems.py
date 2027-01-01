@@ -1,5 +1,5 @@
-"""Numerical checks of every result in Part 4 of the PDF. Seeded; writes results/theorem_checks.json.
-A check that passes is evidence, not a proof. The proofs are in the PDF."""
+"""Numerical checks of the rules behind the equal-share queue. Seeded; writes results/theorem_checks.json.
+A check that passes is evidence, not a proof."""
 import json, math, itertools, random
 from fractions import Fraction as F
 from collections import OrderedDict

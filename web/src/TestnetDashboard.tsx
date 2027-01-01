@@ -24,6 +24,8 @@ import { deployment, receiptState } from './network'
 import { depositLimit } from './goal-deposit'
 import { LockControl, nameOf, PublicPart, StepNote, units, useLive, WithdrawSteps } from './Live'
 import { shownAmount } from './public-amount'
+import { isEmergency } from './savings'
+import { emergencyFund, plannedDeposit } from './reserve'
 import type { Account } from './vault-client'
 
 const SavingsBoard=lazy(()=>import('./SavingsBoard').then(m=>({default:m.SavingsBoard})).catch(()=>({
@@ -132,8 +134,9 @@ function TestnetDashboard() {
   // The choice belongs to one wallet, so a look at another tab keeps it and another account never inherits it.
   const [exactFor,showExact]=useState<string>()
   const exact=!!session.account && exactFor===session.account
-  useEffect(()=>{live?.clear();showExact(undefined)},[view])
   const [other,choose]=useState('')
+  // A named goal comes back on the next visit to Deposit. Without one, the picked balance stays picked.
+  useEffect(()=>{live?.clear();showExact(undefined);choose(old=>goals.length?'':old)},[view])
   const [funded,mark]=useState(false)
   useEffect(()=>{
     if(!account)return
@@ -141,10 +144,20 @@ function TestnetDashboard() {
     setGoals(old=>old.map(g=>g.id && g.kind!=='linked' && account.positions.some(p=>p.id===g.id)?{...g,kind:'linked'}:g))
   },[account])
   const strangers=account?.positions.filter(p=>!goals.some(g=>g.id===p.id))??[]
-  const chosen=strangers.find(p=>p.id===other)
+  // Only Deposit works on an unnamed balance. Every other page is about the selected goal.
+  const chosen=view==='Deposit'?strangers.find(p=>p.id===other):undefined
   const position=chosen??account?.positions.find(p=>p.id===goal?.id)
   const saved=account?.positions.reduce((sum,p)=>sum+p.flexible+p.locked,0n)??0n
   const fixed=account?.positions.reduce((sum,p)=>sum+p.locked,0n)??0n
+  // What the goal really holds, for the planner. Unknown while the numbers or the plan are hidden.
+  const own=goal?.id?account?.positions.find(p=>p.id===goal.id):undefined
+  const known=account && goal && !hidden?(own?own.flexible+own.locked:0n):undefined
+  // Emergency goals count toward a reserve, but only the part that is not locked.
+  const emergencies=hidden?[]:goals.filter(g=>g.id && isEmergency(g.plan.label)).map(g=>g.id)
+  const emergencyHeld=!emergencies.length||!live?0n:account && emergencyFund(emergencies,account.positions)
+  const building=!chosen && !!goal && !hidden && isEmergency(goal.plan.label)
+  // A lock that already runs leaves later deposits flexible. One that is only planned will take them too.
+  const locking=building && !!goal?.days && !own?.unlockAt
   const spendable=account?account.plain+account.wallet:visible?numbers:0n
   async function deposit(amount:bigint){
     if(!live||!account)return
@@ -183,7 +196,9 @@ function TestnetDashboard() {
     }
   },[view,calculator])
   /** From the dashboard, a deposit goes to the goal its card shows. */
-  function fund(){choose('');if(goals.length)pick(goals.length-1);go('Deposit')}
+  function fund(){if(goals.length)pick(goals.length-1);go('Deposit')}
+  // The dashboard shows the newest goal, so its planner opens with that one and keeps numbers that were showing.
+  function planner(){if(goals.length)pick(goals.length-1);carry.current=visible;go('Savings',true)}
   const cover = () => {reader.hide();reset(n => n + 1)}
   function wallet() { cover(); session.show(true) }
   function go(next: View, planning=false) {
@@ -256,7 +271,7 @@ function TestnetDashboard() {
               {goal?'My goals':'Plan savings'}
             </Button>
           </div>
-          <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Savings Planner <Icon name="arrow"/></button>
+          <button className="earn-shortcut" onClick={planner}>Savings Planner <Icon name="arrow"/></button>
         </Panel>
         {guide}
       </div> : view === 'Dashboard' ? <>
@@ -300,7 +315,7 @@ function TestnetDashboard() {
         </div>
         <div className="goal-stack">
           {newest}
-          <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Savings Planner <Icon name="arrow"/></button>
+          <button className="earn-shortcut" onClick={planner}>Savings Planner <Icon name="arrow"/></button>
           <WithdrawalPanel compact go={go} goal={visible && !hidden?goal:undefined} summary={live?account?account.asks.length?'A request is in progress.':units(saved-fixed)+' USDCMock available to withdraw.':'Show your numbers to see what you can withdraw.':undefined}/>
           {guide}
         </div>
@@ -338,7 +353,7 @@ function TestnetDashboard() {
           {visible && (!live || spendable>0n && account?.open && (chosen || goal && !hidden)) && <AmountField deposit preview={!live} live={!!live} busy={live?.busy} limit={live?depositLimit:undefined} available={spendable} onSend={amount=>void deposit(amount)} impact={(amount,fill)=>{
             const numbers=spendable
             const reserve=<>
-              <ReserveCheck wallet={numbers} proposal={amount} fill={fill}/>
+              <ReserveCheck wallet={numbers} proposal={amount} both={!!account} fund={emergencyHeld} building={building} locking={locking} fill={fill}/>
               {account && amount && amount<=numbers && amount<=depositLimit && <PublicPart account={account} amount={amount} exact={exact} busy={!!live?.busy} choose={on=>showExact(on?session.account:undefined)}/>}
             </>
             if (!goal || hidden || !numbers || chosen) return reserve
@@ -346,8 +361,9 @@ function TestnetDashboard() {
             const already=position?position.flexible+position.locked:0n
             const target=goal.plan.target>already?goal.plan.target-already:0n
             const remaining=amount && amount<target?target-amount:0n
+            const planned=plannedDeposit(contribution,target,live?depositLimit:undefined)
             return <div className="goal-preview">
-              {contribution<=numbers && <button type="button" className="goal-fill" onClick={()=>fill(formatAmount(contribution,true))}>Use planned contribution</button>}
+              {planned>0n && planned<=numbers && <button type="button" className="goal-fill" onClick={()=>fill(formatAmount(planned,true))}>Use planned contribution</button>}
               {amount && amount<=numbers && <p role="status">{amount>=target?(live?'This covers your target.':'This preview covers your target.'):(live?'This leaves ':'This preview leaves ')+formatAmount(remaining,remaining%10000n!==0n)+' USDCMock to reach your target.'}</p>}
               {reserve}
             </div>
@@ -377,7 +393,7 @@ function TestnetDashboard() {
           {!hidden && goalCard}
           {!hidden && session.account && <PlanCopy key={session.account+revision} account={session.account}
             goals={goals} restore={saved=>saveGoals(saved,0)}/>}
-          {!hidden && <ReserveCheck key={JSON.stringify([revision,selected,goal?.plan.label,String(goal?.plan.contribution)])} contribution={goal?.plan.contribution}/>}
+          {!hidden && <ReserveCheck key={JSON.stringify([revision,selected,goal?.plan.label,String(goal?.plan.contribution)])} contribution={goal?.plan.contribution} fund={emergencyHeld} building={building} locking={locking}/>}
           <div className="plan-intro">
             {hidden && <p>Show your plan to see or edit your goals.</p>}
             <ul>
@@ -390,7 +406,11 @@ function TestnetDashboard() {
         </Panel>
         <div className="plan-links page-tools"><button onClick={()=>go('Deposit')}>Deposit <Icon name="arrow"/></button><button onClick={()=>go('Dashboard')}>Back to dashboard</button></div>
       </> :
-      view === 'Savings' ? <Suspense fallback={<p role="status">Loading planner…</p>}><SavingsBoard key={revision} calculator pool={null} plan={hidden ? null : goal?.plan ?? null} lockDays={hidden ? 0 : goal?.days}
+      view === 'Savings' ? <Suspense fallback={<p role="status">Loading planner…</p>}><SavingsBoard key={revision} calculator pool={null} plan={hidden ? null : goal?.plan ?? null} known={known}
+        control={live && ready && goal?.id && !hidden && <>
+          <button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : reveal()}><Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}</button>
+          {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
+        </>} lockDays={hidden ? 0 : goal?.days}
         visible toggle={null} connect={wallet} update={() => {}} deposit={() => {}} go={go} /></Suspense> :
       view === 'Privacy & help' ? <><Panel className="plan-help">
         <h2>Protect your savings</h2>

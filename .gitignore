@@ -17,7 +17,6 @@ playwright-report/
 # private working notes, never in the public repo
 /*.md
 !/README.md
-!/Blind-Queue-Agent-Guide.md
 /.*/
 !/.github/
 /docs/
@@ -25,4 +24,5 @@ playwright-report/
 /experiments/
 /web/check-encryption.mjs
 research/
-source/main.log
+/source/
+/*.pdf

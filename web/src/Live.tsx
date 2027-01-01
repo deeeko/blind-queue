@@ -227,7 +227,7 @@ export function LockControl({ live, position, days, label }: { live: Live; posit
   if (!days || position.unlockAt || !position.flexible) return null
   const term = days + (days === 1 ? ' day' : ' days')
   return asking ? <>
-    <p role="alert">Lock all {units(position.flexible)} USDCMock in “{label}” for {term}? You can’t withdraw early. A lock pays no interest.</p>
+    <p role="alert">Lock all {units(position.flexible)} USDCMock in “{label}” for {term}? You can’t withdraw early. Later deposits to this goal stay unlocked. A lock pays no interest.</p>
     <div className="plan-links">
       <Button disabled={live.busy} onClick={() => { ask(false); void live.run((v, tell) => v.lock(position, days, tell)) }}>Confirm lock</Button>
       <Button onClick={() => ask(false)}>Cancel</Button>

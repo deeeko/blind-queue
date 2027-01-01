@@ -1,4 +1,4 @@
-"""Seeded crisis model behind Part 9 of the PDF. These are MODEL PREDICTIONS built on assumed behaviour,
+"""Seeded crisis model of a rush to withdraw. These are MODEL PREDICTIONS built on assumed behaviour,
 not observations. Three pools face the same savers, the same shock and the same cash:
   FCFS    pays in order of arrival, in full, until the cash is gone
   PUBLIC  equal share, every amount visible

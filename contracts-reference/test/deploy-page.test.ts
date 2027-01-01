@@ -13,6 +13,7 @@ const { createSite } = await load('server.mjs');
 const { loadBuild, expectedRuntime, checkBuild } = await load('build.mjs');
 const { inspect } = await load('verify.mjs');
 const flow = await load('page/flow.js');
+const { compare } = await load('match.mjs');
 
 const TOKEN = '0xbD875FBC6048461f703691793049Da082CeF9e78', PLAIN = '0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc';
 const build = loadBuild();
@@ -85,6 +86,15 @@ async function bench({ fault = straight, answerWallet = straight, account = acco
 }
 type Bench = Awaited<ReturnType<typeof bench>>;
 const deliver = async (b: Bench, hash: string) => { const a = await flow.report({ hash, notes: b.notes, api: b.api }); await b.site.tick(); return a; };
+
+test('match tool: a changed comment is not changed code, and one changed instruction is', () => {
+  const code = expectedRuntime(build, '0x' + '1'.repeat(40), '0x' + '2'.repeat(40));
+  const change = (at: number) => code.slice(0, at) + (code[at] === '0' ? '1' : '0') + code.slice(at + 1);
+  assert.equal(compare(code, code), 'exact');
+  assert.equal(compare(change(code.length - 60), code), 'program', 'only the record of the source text');
+  for (const at of [2, 4000, code.length - 107]) assert.equal(compare(change(at), code), 'different');
+  for (const broken of ['0x', code.slice(0, -2), code + '00', change(code.length - 3)]) assert.throws(() => compare(broken, code), /source record/);
+});
 
 test('deploy page: one approval creates the vault, and the check records it', async () => {
   const b = await bench();

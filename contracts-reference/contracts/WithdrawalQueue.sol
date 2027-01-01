@@ -8,11 +8,11 @@ import {IERC7984Receiver} from "@openzeppelin/confidential-contracts/interfaces/
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 
-/// @title  Blind Queue: a confidential, equal-share withdrawal queue (REFERENCE CODE, NOT AUDITED)
+/// @title  Blintra withdrawal queue: confidential and equal-share (REFERENCE CODE, NOT AUDITED)
 /// @notice Savers deposit a confidential token. To leave, they file an encrypted request. When the round
 ///         closes, the contract compares total requests R with cash C, both encrypted, and gives every
 ///         request the same fraction j/J. Nothing is decrypted to work out the result.
-contract BlindQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTransient, IERC7984Receiver {
+contract WithdrawalQueue is ZamaMultiChainConfig, AccessControl, ReentrancyGuardTransient, IERC7984Receiver {
     // ------------------------------------------------------------------ constants
     bytes32 public constant GUARDIAN_ROLE = keccak256("GUARDIAN_ROLE"); // freeze list only
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE"); // lending and deposit pause only

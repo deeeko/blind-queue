@@ -12,8 +12,9 @@ export function checkPolicy(config) {
     '/request', '/round/1', '/withdraw', '/activity', '/dashboard']
   assert.deepEqual(config.rewrites.map(r => r.source).sort(), routes.sort())
   for (const rule of config.rewrites) assert.equal(rule.destination, '/dashboard.html')
-  // The first address is retired. Every visit goes to the same page here, so only one Blintra can be opened. '/:path*' would miss the front page.
-  assert.deepEqual(config.redirects, [{ source: '/(.*)', has: [{ type: 'host', value: 'blind-queue.vercel.app' }],
+  // One public address. Every other address of this project forwards here, so add a new domain to the rule before using it.
+  // '/:path*' would miss the front page.
+  assert.deepEqual(config.redirects, [{ source: '/(.*)', missing: [{ type: 'host', value: 'blintra.vercel.app' }],
     destination: 'https://blintra.vercel.app/$1', permanent: true }])
   assert.equal(config.headers.length, 1)
   assert.equal(config.headers[0].source, '/(.*)')
@@ -34,6 +35,15 @@ export function checkPolicy(config) {
     assert.ok(csp.includes(directive), 'Missing ' + directive)
   }
   assert.equal(new Set(csp.map(v => v.split(' ')[0])).size, csp.length)
+}
+
+// When the packaging tool meets one library under two paths it may decide that the encryption setup never ran,
+// and then replaces the setup check with a step that always fails. Such a build looks normal until somebody deposits.
+export function checkEncryption(code) {
+  const message = 'Call setFhevmRuntimeConfig first.'
+  for (let at = code.indexOf(message); at >= 0; at = code.indexOf(message, at + 1))
+    assert.match(code.slice(Math.max(0, at - 120), at), /if\s*\(!(?:\(0,\s*)?[\w$.]+\)?\(\)\)\s*\{?\s*throw (?:new )?Error\(["'`]$/,
+      'The encryption setup is missing from this build')
 }
 
 export function checkFiles(names) {
@@ -66,7 +76,9 @@ export function verifySite(root) {
   for (const file of files.filter(name => name.endsWith('.js'))) {
     // The encryption engine loads only when a saver acts, so it alone may be larger.
     const engine = /_bg\.wasm\.base64-/.test(file)
-    assert.ok(readFileSync(join(site, file)).length <= (engine ? 2_000_000 : 500_000), 'Too large: ' + file)
+    const code = readFileSync(join(site, file))
+    assert.ok(code.length <= (engine ? 2_000_000 : 500_000), 'Too large: ' + file)
+    checkEncryption(code.toString())
   }
   for (const file of pages) {
     assert.ok(readFileSync(join(root, 'landing', file)).equals(readFileSync(join(site, file))), 'Changed ' + file)

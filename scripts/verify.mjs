@@ -16,7 +16,7 @@ function run(label, directory, ...args) {
   console.log('\nChecking', label)
   const result = spawnSync(process.execPath, args, {
     cwd: directory, stdio: 'inherit', timeout: 900000,
-    env: { ...process.env, BLIND_QUEUE_RUN: basename(output), SEEDS: '1,2' },
+    env: { ...process.env, BLINTRA_RUN: basename(output), SEEDS: '1,2' },
   })
   if (result.error) throw result.error
   if (result.status !== 0) throw Error(label + ' failed: ' + (result.signal ?? result.status))
@@ -29,7 +29,7 @@ for (const directory of [contracts, web]) {
 }
 run('site guard tests', root, '--test', 'scripts/verify.test.mjs')
 run('offline testnet readiness checks', root, '--test', 'scripts/readiness.test.mjs', 'scripts/vault-monitor.test.mjs')
-// The freeze-cost test imports the compiled BlindQueue JSON during type checking.
+// The freeze-cost test imports the compiled WithdrawalQueue JSON during type checking.
 run('compile contracts', contracts, 'node_modules/hardhat/dist/src/cli.js', 'compile')
 run('contract types', contracts, 'node_modules/typescript/bin/tsc', '--noEmit')
 run('local contract suite', contracts, 'node_modules/hardhat/dist/src/cli.js', 'test')
