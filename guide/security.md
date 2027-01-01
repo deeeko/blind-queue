@@ -45,7 +45,7 @@ These were real. We found them in our own code, by reviewing it, by testing it a
 | What was wrong | How it could hurt | What we did |
 | --- | --- | --- |
 | **The vault compared a new deposit with everybody's hidden total** | Somebody could send test deposits, see which ones bounced and work out the total | A deposit is now checked only against a public limit of 1,000 |
-| **Without that check, one huge deposit could fill the vault** | Nobody else could save | The same limit, and at most 1,000,000 deposits. Filling it now costs about 150 test BNB. [Still a limit](../README.md#known-limits-and-the-way-to-real-money) |
+| **Without that check, one huge deposit could fill the vault** | Nobody else could save | The same limit, and at most 1,000,000 deposits. Filling it now costs about 150 test BNB. [Still a limit](../README.md#limits) |
 | **The app made the exact amount private just before a deposit** | That step is public, so the hidden deposit could be read from it | It shows a round amount, or the whole balance when that is small, so nobody is [forced to show the exact one](the-maths.md#the-public-amount). The rest stays private in your wallet |
 | **Closing the tab during a conversion could lose track of it** | The money stayed safe in the token contract, but the saver could not see how to finish | The app notes the transaction before it waits, and the saver can finish it later in Withdrawals |
 | **Nine council wallets had power over the first design** | People would have had to trust a group | We retired it. The live vault has no council |
@@ -64,4 +64,4 @@ The fixes to the vault came before the live version. Its code cannot be changed,
 - **Phones in people's hands.** We tested phone screen sizes, not real devices.
 - **Wallets and browsers beyond Chrome.** The full journeys use Chrome and a test wallet.
 
-The known limits of the design itself are in the [README](../README.md#known-limits-and-the-way-to-real-money).
+The known limits of the design itself are in the [README](../README.md#limits).

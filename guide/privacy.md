@@ -2,6 +2,8 @@
 
 Blintra hides **amounts**. It does not hide **that you use it**.
 
+![Left, what a saver sees, with sample numbers: an emergency fund with 250 of 400. Right, what everyone else sees of a real testnet deposit: a wallet, a time, a fee and an encrypted amount.](images/two-views.png)
+
 ## Always public
 
 - Your wallet address and every step it takes, with the time and the network fee.
