@@ -65,6 +65,7 @@ const messages = {
 }
 
 export function useInstalledWallet() {
+  const [ended, end] = useState(0)
   const [status, set] = useState<Status>()
   const [choice, pick] = useState<Choice>()
   const [open, show] = useState(false)
@@ -159,7 +160,7 @@ export function useInstalledWallet() {
       setSwitching(false)
       set(undefined)
     }
-    const leave = () => { away = false; clear(); show(false) }
+    const leave = () => { away = false; disconnect(); show(false) }
     document.addEventListener('visibilitychange', hide)
     window.addEventListener('pagehide', leave)
     return () => {
@@ -169,15 +170,17 @@ export function useInstalledWallet() {
       stop.current?.()
     }
   }, [])
+  // Only this is the saver's own goodbye. A wallet that locks itself or a closed dialog can look the same for a moment.
+  function disconnect() { clear(); end(n => n + 1) }
   function close() {
     if (status?.state !== 'ready') clear()
     show(false)
   }
-  return { account: status?.state==='ready' ? verified.current?.account : undefined, status, choice, open, connect, switchToTestnet, close, clear, show, missing, switching }
+  return { account: status?.state==='ready' ? verified.current?.account : undefined, status, choice, open, connect, switchToTestnet, close, clear, disconnect, ended, show, missing, switching }
 }
 
 export function InstalledWallets({ session }: { session: ReturnType<typeof useInstalledWallet> }) {
-  const { status, choice, connect, clear, close, switchToTestnet } = session
+  const { status, choice, connect, clear, disconnect, close, switchToTestnet } = session
   const [accepted,accept]=useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const [choices, update] = useState<Choice[]>([])
@@ -200,7 +203,7 @@ export function InstalledWallets({ session }: { session: ReturnType<typeof useIn
       <p>{choice?.name} · {status.account}</p>
       <p>{status.gas.replace(/(\.\d{6})\d+$/,'$1')} tBNB · BSC Testnet</p>
       <FundingBalance read={status.publicBalance} inspect={status.funding} />
-      <Button onClick={clear}>Disconnect from this page</Button>
+      <Button onClick={disconnect}>Disconnect from this page</Button>
       <p>Disconnecting clears this page’s session. Revoke site access in your wallet.</p>
     </> : !accepted ? <Consent network decline={close} accept={()=>{accept(true);dialog.current?.scrollTo(0,0)}}/> : <>
       {status && <p role="status">{status.state === 'pending' ?

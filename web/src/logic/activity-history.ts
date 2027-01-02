@@ -5,6 +5,7 @@ export const steps:Record<string,string>={
   mint:'Get test money',approve:'Allow USDCMock',wrap:'Make private',confidentialTransferAndCall:'Deposit',
   requestGoal:'Ask to withdraw',finishRound:'Finish round',collect:'Collect',withdraw:'Collect',
   lockGoal:'Start lock',releaseGoal:'Release lock',unwrap:'Convert to USDCMock',finalizeUnwrap:'Receive USDCMock',
+  allow:'Allow a proof',prove:'Make a proof',
 }
 const states=['success','failed','replaced','pending','unknown','error']
 /** A step that has its last result. */

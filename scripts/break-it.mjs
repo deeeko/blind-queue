@@ -16,10 +16,11 @@ const root = resolve(import.meta.dirname, '..')
 const Q = 'contracts/contracts/WithdrawalQueue.sol', G = 'contracts/contracts/GoalVault.sol'
 const S = 'contracts/contracts/SavingsVault.sol', V = 'contracts/contracts/BlintraVault.sol'
 const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', K = 'web/src/logic/reading-key.ts', L = 'web/src/screens/Live.tsx', T = 'web/src/screens/TestnetDashboard.tsx', N = 'web/src/logic/next-step.ts', Y = 'web/src/logic/demo-lock.ts'
+const O = 'contracts/contracts/LockProof.sol', E = 'web/src/logic/lock-proof.ts', H = 'web/src/screens/LockProof.tsx'
 
 // Behaviour tests only, closest to the live vault first. Comparing code hashes would catch every fault for a boring reason.
 const behaviour = ['open-vault', 'goal-vault', 'attack', 'flow', 'private-account', 'vault', 'wrapper', 'random']
-const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10', sixth: 'two paydays', seventh: 'can stop says where', eighth: 'already saved can be locked', ninth: 'never more than one', tenth: 'newest goal at once' }
+const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10', sixth: 'two paydays', seventh: 'can stop says where', eighth: 'already saved can be locked', ninth: 'never more than one', tenth: 'goal looked at last', eleventh: 'two locks give', twelfth: 'proves a lock with' }
 
 export const faults = [
   // Money
@@ -119,7 +120,7 @@ export const faults = [
   { id: 'half-a-check', area: 'App', file: C, what: 'Only the private balance is compared before the app says the money is private', run: 'seventh',
     find: 'is - was === amount && before.coins - after.coins === amount', put: 'is - was === amount' },
   { id: 'not-for-good', area: 'App', file: C, what: 'The app says the money is private although the network took the step back', run: 'seventh',
-    find: 'if (!final) throw', put: 'if (!final && !exact) throw' },
+    find: "if (!final) throw new Stop('The network has not confirmed this step", put: "if (!final && !exact) throw new Stop('The network has not confirmed this step" },
   { id: 'hollow-step', area: 'App', file: C, what: 'A wallet that reports success without moving anything is believed', run: 'seventh',
     find: 'if (!moved) throw', put: 'if (!moved && !receipt) throw' },
   { id: 'false-cancel', area: 'App', file: C, what: 'A step the wallet carried out in another way is called cancelled', run: 'seventh',
@@ -184,6 +185,35 @@ export const faults = [
     find: "      if (amount !== s.amount || until !== s.until) throw new Mismatch('Another lock')\n", put: '' },
   { id: 'blind-trust', area: 'App', file: D, what: 'The app says “Deposited” without checking that both balances changed by the amount', run: 'unit goal-deposit',
     find: 'before.wallet - after.wallet !== amount || after.flexible - before.flexible !== amount ||', put: '' },
+  // Proof of a lock
+  { id: 'proof-unsealed', area: 'Proof', file: O, what: 'The saver’s whole amount can be passed on as the number, and the reader may open it', run: 'contract lock-proof',
+    find: '        if (inputProof.length == 0) revert MissingProof();\n', put: '' },
+  { id: 'proof-opens-amount', area: 'Proof', file: O, what: 'The reader of a proof may also open the full amount', run: 'contract lock-proof',
+    find: '        FHE.allow(atLeast, reader);\n', put: '        FHE.allow(atLeast, reader);\n        FHE.allow(principal, reader);\n' },
+  { id: 'proof-for-all', area: 'Proof', file: O, what: 'Everybody can open the answer of a proof, not only its reader', run: 'contract lock-proof',
+    find: '        FHE.allow(enough, reader);\n', put: '        FHE.allow(enough, reader);\n        FHE.makePubliclyDecryptable(enough);\n' },
+  { id: 'proof-off-by-one', area: 'Proof', file: O, what: 'A lock that holds exactly the number is said to hold less', run: 'contract lock-proof',
+    find: 'FHE.ge(principal, atLeast)', put: 'FHE.gt(principal, atLeast)' },
+  { id: 'proof-of-ended-lock', area: 'Proof', file: O, what: 'A lock that has ended can still be proved', run: 'contract lock-proof',
+    find: '        if (unlockAt <= block.timestamp) revert NoLock();\n', put: '        if (unlockAt == 0) revert NoLock();\n' },
+  { id: 'proof-strange-code', area: 'Proof', file: E, what: 'The page shows an answer that comes from another contract', run: 'unit lock-proof',
+    find: " || keccak256(await read('eth_getCode', [target.address, 'latest'])) !== target.runtimeHash", put: " || !await read('eth_getCode', [target.address, 'latest'])" },
+  { id: 'proof-too-early', area: 'Proof', file: E, what: 'The page shows an answer that the network could still take back', run: 'unit lock-proof',
+    find: "['finalized', false]", put: "['latest', false]" },
+  { id: 'proof-old-block', area: 'Proof', file: E, what: 'When the network is slow to confirm, a lock that has ended still looks alive', run: 'unit lock-proof',
+    find: 'Math.max(Number(block.timestamp), Number(newest.timestamp))', put: 'Number(block.timestamp)' },
+  { id: 'proof-link-late', area: 'Proof', file: C, what: 'The only copy of a link appears after the wait, so closing the page costs it', run: 'eleventh',
+    find: "        keep(link, 'waiting')\n        const waiting", put: '        const waiting' },
+  { id: 'proof-link-shared', area: 'Proof', file: T, what: 'Another wallet in the same tab sees the links of the one before', run: 'eleventh',
+    find: 'proved.filter(row=>row.owner===session.account)', put: 'proved' },
+  { id: 'proof-comes-back', area: 'Proof', file: T, what: 'A link comes back after the saver disconnected, for the next person at this device', run: 'eleventh',
+    find: '      if(since!==goodbyes.current)return\n', put: '' },
+  { id: 'proof-picked', area: 'Proof', file: H, what: 'With two locks, one is picked for the saver', run: 'eleventh',
+    find: 'locks.find(p => p.id === chosen)', put: 'locks.find(p => p.id === chosen) ?? locks[0]' },
+  { id: 'proof-after-end', area: 'Proof', file: H, what: 'A lock that ended while the answer was on its way is still shown as locked', run: 'eleventh',
+    find: ' - Math.max(found.now * 1000, looked)', put: '' },
+  { id: 'proof-key-lost', area: 'Proof', file: H, what: 'Jumping to the content with the keyboard takes the proof away', run: 'twelfth',
+    find: 'if (readCard(location.hash)) move(location.hash)', put: 'move(location.hash)' },
 ]
 
 const lf = text => text.replaceAll('\r\n', '\n')
@@ -246,6 +276,9 @@ if (import.meta.main) {
     if (unit) return [[unit, await run(join(lane, 'web'), ['--test', 'tests/' + unit + '.test.mjs'])]]
     const built = await run(contracts, [hardhat, 'compile'])
     assert.equal(built.code, 0, 'Did not compile: ' + (fault.id ?? 'clean copy') + '\n' + built.log.slice(-2000))
+    // A contract that only one test file is about.
+    const own = fault.run?.startsWith('contract ') && fault.run.slice(9)
+    if (own) return [[own, await run(contracts, [hardhat, 'test', 'nodejs', '--no-compile', 'test/' + own + '.test.ts'])]]
     if (fault.run) return [[fault.run + ' journey', await run(contracts, [hardhat, 'test', 'nodejs', '--no-compile', '--grep', journey[fault.run], 'test/live-journey.test.ts'])]]
     const results = []
     for (const name of behaviour) {

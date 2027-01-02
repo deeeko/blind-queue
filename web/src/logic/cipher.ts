@@ -64,12 +64,13 @@ function lane(owner: Address, scope: readonly Address[], signer: WalletClient) {
   } }
 }
 
-/** Loaded only when a saver acts. The work and the reading key live in workers, so the page never freezes. */
-export function openCipher(owner: Address, scope: readonly Address[], signer: WalletClient): Cipher {
+/** Loaded only when a saver acts. The work and the reading key live in workers, so the page never freezes.
+ *  `both` is false for somebody who only reads, so Zama's large public key is not fetched for nothing. */
+export function openCipher(owner: Address, scope: readonly Address[], signer: WalletClient, both = true): Cipher {
   // Reading and encrypting are apart, so a failure in one never costs the other.
   const reader = lane(owner, scope, signer), locker = lane(owner, scope, signer)
   let closed = false
-  let warmed = false
+  let warmed = !both
   const run = <T>(where: typeof reader, type: string, ...input: unknown[]) =>
     closed ? Promise.reject<T>(Error('Closed')) : where.run<T>(type, ...input)
   return {

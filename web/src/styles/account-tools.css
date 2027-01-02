@@ -209,3 +209,18 @@
 .workspace .real-lock p[role=status]:empty {margin:0}
 .workspace .real-lock p .icon {color:var(--accent);vertical-align:-.2em}
 .workspace .real-lock p a {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.workspace .proof-link {margin-block:16px;padding:16px;border:1px solid var(--accent);border-radius:16px}
+.workspace .proof-link h3 {font-size:18px;margin:0 0 6px}
+.workspace .proof-link p {margin:0 0 12px;color:var(--quiet)}
+.workspace .proof-link input {width:100%;min-width:0;min-height:44px;margin-bottom:12px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:16px;text-overflow:ellipsis}
+.workspace .proof-link .plan-links {flex-wrap:wrap}
+.workspace .proof-link .plan-links a {color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding-block:10px}
+.workspace .proof-link label {font-weight:650}
+.workspace .proof-link label input {margin-top:6px;font-weight:400}
+.workspace .proof-link div+div:not(.plan-links) {margin-top:18px;padding-top:18px;border-top:1px solid var(--edge)}
+.workspace .proof-link div > p[role=status] {margin:12px 0 0}
+.workspace .proof-check :is(h2,h3):focus {outline:none}
+.workspace .proof-check .goal-row a {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.workspace .proof-check section p {margin:8px 0 0}
+.workspace .prove-lock p {margin-block:12px}
+.workspace .prove-lock > .secondary {margin-block:4px 14px}

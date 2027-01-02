@@ -19,7 +19,7 @@ const menu = {
   'On-chain checks': 'round',
   'Privacy & help': 'help',
 } as const
-export type View = keyof typeof menu | 'Savings goal' | 'Watch the demo' | 'On-chain checks'
+export type View = keyof typeof menu | 'Savings goal' | 'Watch the demo' | 'On-chain checks' | 'Check a proof'
 export function Shell({
   testnet = false,
   mode,
@@ -52,7 +52,7 @@ export function Shell({
   }
   const title=(name:View)=>testnet && name==='Ask to withdraw'?'Withdrawals':name
   const section = view === 'Savings goal' ? 'Savings' :
-    view === 'Watch the demo' || view === 'On-chain checks' ? 'Privacy & help' : view
+    view === 'Watch the demo' || view === 'On-chain checks' || view === 'Check a proof' ? 'Privacy & help' : view
   const links = (
     <nav aria-label="Dashboard navigation">
       {(Object.keys(menu) as (keyof typeof menu)[]).filter(name =>
@@ -77,7 +77,12 @@ export function Shell({
   )
   return (
     <div className={'workspace' + (collapsed ? ' compact' : '')}>
-      <a className="skip" href="#main">
+      <a className="skip" href="#main" onClick={e => {
+        // The address stays as it is, because a link to a proof holds its key there.
+        e.preventDefault()
+        const main = document.getElementById('main')
+        main?.focus()
+      }}>
         Skip to content
       </a>
       <header>

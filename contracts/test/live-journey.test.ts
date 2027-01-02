@@ -6,7 +6,9 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { network } from 'hardhat';
-import { keccak256, parseAbi, toFunctionSelector } from 'viem';
+import { decodeFunctionData, keccak256, parseAbi, toFunctionSelector } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { openWithKey } from './helpers.js';
 
 // The published screens, a real browser and the real contracts, on a chain inside this process.
 // Only the encryption service is a stand-in. Nothing here reaches a public network.
@@ -38,11 +40,11 @@ async function bench() {
   const owner = saver.account.address.toLowerCase();
   const swap: [string, string][] = [[TOKEN, token.address], [PLAIN, plain.address], ['0x' + '1'.repeat(40), vault.address],
     ['0x' + '2'.repeat(64), keccak256(await pub.getCode({ address: vault.address }))]];
-  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, other: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, lag: false, behind: false, blind: false, opened: 0, skew: 0n, coins: 0n, fork: false, armed: false, blank: false, forget: false, otherBlock: undefined as undefined | { number: string, hash: string }, swaps: [] as string[], meanwhile: undefined as undefined | (() => Promise<unknown>), asking: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[] };
+  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, other: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, early: 0, who: '', pause: 0, lag: false, behind: false, blind: false, opened: 0, skew: 0n, coins: 0n, fork: false, armed: false, blank: false, forget: false, otherBlock: undefined as undefined | { number: string, hash: string }, swaps: [] as string[], meanwhile: undefined as undefined | (() => Promise<unknown>), asking: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[], keys: [] as `0x${string}`[] };
   let mined = false;
   async function answer(method: string, params: any[] = []) {
     if (method === 'eth_chainId') return world.chain;
-    if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [owner];
+    if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [world.who || owner];
     return provider.request({ method, params });
   }
   /** The wallet sends a step, and a little later the same step with a higher fee, an empty one that cancels it, or a call to itself that may have carried it out. */
@@ -59,10 +61,12 @@ async function bench() {
     return first;
   }
   /** The local chain only makes a block for a step, so its clock stands still while a page is looked at. The public one never does. */
-  async function today() {
+  let turn: Promise<unknown> = Promise.resolve();
+  // One after the other: a page opens several values at once, and the chain refuses a clock that is set to the same second twice.
+  const today = () => turn = turn.catch(() => {}).then(async () => {
     const now = BigInt(Math.floor(Date.now() / 1000));
     if ((await pub.getBlock()).timestamp + 3n < now) { await clock.setNextBlockTimestamp({ timestamp: now }); await clock.mine({ blocks: 1 }); }
-  }
+  });
   const failure = (e: any) => ({ code: e?.code ?? -32000, message: String(e?.message ?? 'failed'), data: typeof e?.data === 'string' ? e.data : e?.data?.data });
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
@@ -119,6 +123,11 @@ async function bench() {
         if (found?.blockNumber === world.otherBlock.number) found.blockHash = world.otherBlock.hash;
         return { jsonrpc: '2.0', id, result: found };
       }
+      // A node that is a few blocks behind: it does not have the permission from the step before yet.
+      if (world.early && method === 'eth_estimateGas' && params[0].data.startsWith('0x342edf7b')) {
+        world.early--;
+        return { jsonrpc: '2.0', id, error: { code: 3, message: 'execution reverted', data: toFunctionSelector('PermissionFirst()') } };
+      }
       // A node that is a few blocks behind: it knows nothing yet about a conversion that has just started.
       if (world.lag && method === 'eth_call' && params[1] === 'latest' && params[0].data.startsWith(toFunctionSelector('unwrapRequester(bytes32)')))
         return { jsonrpc: '2.0', id, result: '0x' + '0'.repeat(64) };
@@ -157,13 +166,18 @@ async function bench() {
       return [r.externalEuint64, r.inputProof];
     }
     if (name === 'reveal' && world.late-- > 0) throw Error('not ready yet');
-    if (name === 'reveal') { world.opened++; await today(); }
+    if (name === 'reveal') { world.opened++; await today(); if (world.pause) await new Promise(done => setTimeout(done, world.pause)); }
+    // Somebody who opens a link has no wallet, only the key in it.
+    const key = name === 'reveal' && world.keys.find(k => privateKeyToAccount(k).address === a[1]);
+    if (key) return String((await openWithKey({ fhevm, pub }, key, a[0], [a[2]]))[0]);
     if (name === 'reveal') return String(await fhevm.helpers.decryptUint64({ euint64: a[2], contractAddress: a[0], userAddress: a[1] }) + world.skew);
     const r = await fhevm.helpers.decryptPublicUint64WithSignatures({ euint64: a[0] });
     return { value: String(r.clearValue), proof: r.checkSignaturesArgs.decryptionProof };
   });
   await context.addInitScript(() => {
-    (window as any).ethereum = { on() {}, removeListener() {}, async request({ method, params }: any) {
+    const ears = new Set<[string, () => void]>();
+    (window as any).fire = (event: string) => { for (const [name, hear] of [...ears]) if (name === event) hear(); };
+    (window as any).ethereum = { on(name: string, hear: () => void) { ears.add([name, hear]); }, removeListener(name: string, hear: () => void) { for (const ear of ears) if (ear[0] === name && ear[1] === hear) ears.delete(ear); }, async request({ method, params }: any) {
       const { result, error } = await (window as any).walletCall(method, params);
       if (error) throw Object.assign(Error(error.message), error);
       return result;
@@ -182,7 +196,7 @@ async function bench() {
     await click('Show my numbers');
     await page.getByRole('button', { name: 'Hide my numbers' }).first().waitFor({ timeout: 20000 });
   };
-  return { world, page, click, says, at, reveal, vault, token, plain, owner, saver, helper, pub, fhevm, swap,
+  return { world, page, click, says, at, reveal, viem, vault, token, plain, owner, saver, helper, pub, fhevm, swap,
     async connect(stay = false) {
       // After disconnecting, the wallet window is still open.
       if (!stay) { await page.goto(HOME + '/app'); await page.locator('header').getByRole('button', { name: 'Connect wallet' }).click(); }
@@ -1519,7 +1533,7 @@ test('live screens: a visitor without a wallet checks a real lock, and every dou
 test('live screens: money already saved can be locked after a refresh, and never the wrong goal', async () => {
   const s = await bench();
   const { world, page, click, says, at, reveal, vault, token, plain, owner, saver, fhevm } = s;
-  const me = { account: saver.account }, goal = (c: string) => '0x' + c.repeat(64) as any, box = page.locator('.lock-saved');
+  const me = { account: saver.account }, goal = (c: string) => '0x' + c.repeat(64) as any, box = page.locator('.lock-saved:not(.prove-lock)');
   const save = async (id: string, n: number) => {
     const e = await fhevm.helpers.encryptUint64({ contractAddress: token.address, userAddress: owner, value: usd(n) });
     await token.write.confidentialTransferAndCall([vault.address, e.externalEuint64, e.inputProof, '0x474f414c' + id.slice(2)], me);
@@ -1744,7 +1758,7 @@ test('live screens: money already saved can be locked after a refresh, and never
   await s.end();
 });
 
-test('live screens: the dashboard shows the newest goal at once and leads to the rest', async () => {
+test('live screens: the dashboard shows the goal looked at last and leads to the rest', async () => {
   const s = await bench();
   const { page, click, says, at, reveal, world, plain, owner } = s;
   const card = page.locator('.goal-card');
@@ -1793,10 +1807,18 @@ test('live screens: the dashboard shows the newest goal at once and leads to the
   assert.deepEqual(await page.getByLabel('Selected savings goal').locator('option').allInnerTexts(), ['Laptop', 'Rent']);
   await page.getByLabel('Selected savings goal').selectOption({ label: 'Laptop' });
   await at('Dashboard');
-  await card.getByRole('heading', { name: 'Rent' }).waitFor();
-  // Deposit goes to the goal on the card, not to the one last opened in Savings.
+  await card.getByRole('heading', { name: 'Laptop' }).waitFor();
+  assert.equal(await page.getByText('Rent').count(), 0);
+  await s.picture('14-goal-looked-at');
+  // Deposit and the planner go to the goal on the card.
   await page.locator('.actions').getByRole('button', { name: 'Deposit' }).click();
-  assert.equal(await page.locator('.deposit-board select option:checked').innerText(), 'Rent');
+  assert.equal(await page.locator('.deposit-board select option:checked').innerText(), 'Laptop');
+  await page.locator('.deposit-board select').selectOption({ label: 'Rent' });
+  await at('Dashboard');
+  await card.getByRole('heading', { name: 'Rent' }).waitFor();
+  await at('Activity');
+  await at('Dashboard');
+  await card.getByRole('heading', { name: 'Rent' }).waitFor();
   // A plan the saver hid stays hidden when the numbers are shown.
   await at('Savings');
   await click('Hide plan');
@@ -2336,5 +2358,343 @@ test('live screens: every way that making money private can stop says where the 
   await at('Activity');
   await says('Allow USDCMock');
   await says('Make private');
+  await s.end();
+});
+
+test('live screens: a saver proves a lock with a private link, and the reader learns one number and yes or no', async () => {
+  const s = await bench();
+  const { world, page, click, says, at, reveal, viem, vault, token, plain, owner, saver, swap, fhevm, pub } = s;
+  const me = { account: saver.account }, ACL = '0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D', LIST = '0x9Adac873Ae2f737AF011f0778305Cff0B220ac36';
+  const proof = await viem.deployContract('LockProof', [vault.address]);
+  swap.push([LIST, ACL], ['0x' + '7'.repeat(40), proof.address], ['0x' + '8'.repeat(64), keccak256(await pub.getCode({ address: proof.address }))]);
+  const box = page.locator('.prove-lock'), number = page.getByLabel('At least how much'), links = page.locator('.proof-link input'), link = links.first(), seen = page.locator('.proof-check');
+  const sent = () => world.data.length, made = async () => (await proof.getEvents.Proved({}, { fromBlock: 0n })).length;
+  await plain.write.mint([owner, usd(900)]);
+  await s.connect();
+  await s.goal('New laptop', 180);
+  await at('Deposit');
+  await reveal();
+  await page.locator('#amount').fill('900');
+  await page.locator('form button[type=submit]').click();
+  await says('Deposited.');
+  await at('Savings');
+  await reveal();
+  assert.equal(await box.count(), 0, 'Money that is not locked cannot be proved');
+  await click('Start the 180-day lock');
+  await click('Confirm lock');
+  await says('The savings you chose are locked for 180 days.');
+  await box.waitFor();
+  if (process.env.JOURNEY_SHOTS) {
+    const old = await page.addStyleTag({ content: '.prove-lock{display:none}' });
+    await s.picture('50-proof-before');
+    await old.evaluate((e: any) => e.remove());
+  }
+  await s.picture('51-proof-folded');
+  await box.locator('summary').click();
+  await says('Use the number they asked for, not your full amount.');
+  for (const [wrong, why] of [['0', 'Enter an amount, such as 100.'], ['abc', 'Enter an amount, such as 100.'], ['-5', 'Enter an amount, such as 100.'], ['900.000001', 'This lock holds less than that.']]) {
+    await number.fill(wrong);
+    await says(why);
+    assert.equal(await box.getByRole('button').count(), 0, 'No proof for ' + wrong);
+  }
+  await number.fill('900');
+  await says(/That is your full amount\./);
+  await number.fill('750');
+  await says(/They will read: At least 750\.00 USDCMock is locked until /);
+  assert.equal(await page.getByText('That is your full amount.').count(), 0);
+  await s.fits();
+  await s.picture('52-proof-form');
+
+  // Another contract at that address, a declined step and an encryption service that is away all end without a proof.
+  const before = sent();
+  world.other = true;
+  await click('Make the proof');
+  await says('The proof contract could not be verified. Nothing was sent.');
+  world.other = false;
+  await reveal();
+  assert.equal(await number.inputValue(), '750', 'A failed try keeps what was typed');
+  world.mute = true;
+  await click('Make the proof');
+  await says('Encryption is not available right now. Nothing was sent.');
+  world.mute = false;
+  assert.equal(sent(), before, 'The wallet was not asked');
+  assert.equal(await number.inputValue(), '750', 'A failed try keeps what was typed');
+  world.refuse = 'eth_send';
+  await click('Make the proof');
+  await says('You cancelled in your wallet. Nothing was sent.');
+  world.refuse = '';
+  assert.equal(await number.inputValue(), '750', 'A failed try keeps what was typed');
+  world.allow = 1;
+  await click('Make the proof');
+  await says('You cancelled in your wallet. No proof was made. The permission from step 1 stays. It shows nobody the amount.');
+  world.allow = Infinity;
+  assert.equal(await made(), 0);
+  assert.equal(await link.count(), 0);
+
+  // The permission is there already, so this time the wallet asks once.
+  assert.equal(await number.inputValue(), '750', 'A failed try keeps what was typed');
+  const last = sent();
+  await click('Make the proof');
+  await says('Proof made. Your link is in Savings.');
+  assert.equal(sent(), last + 1);
+  assert.equal(await made(), 1);
+  const url = await link.inputValue();
+  assert.match(url, /^https:\/\/review\.invalid\/proof#[\da-f]{40}\.[\da-f]{64}$/);
+  world.keys.push('0x' + url.slice(-64) as any);
+  assert.ok(!JSON.stringify(world.data).includes(url.slice(-64)), 'The key in the link never reaches the chain');
+  // The local stand-in writes the plain number into its own fake encryption proof, so only the rest of the step can be checked here.
+  const [, code, inside] = decodeFunctionData({ abi: proof.abi, data: world.data.at(-1)! as any }).args as string[], plainly = (750_000000).toString(16);
+  assert.ok(!code.includes(plainly) && !world.data.at(-1)!.replace(inside.slice(2), '').includes(plainly), 'The number is not readable in the step');
+  await click('Hide my numbers');
+  assert.equal(await link.inputValue(), url, 'The link stays while the numbers are hidden');
+  await s.fits();
+  await s.picture('53-proof-made');
+
+  // Lost in the last step: the link is kept, because its key exists nowhere else.
+  await reveal();
+  assert.equal(await number.isVisible(), false, 'A made proof leaves the form closed and empty');
+  await box.locator('summary').click();
+  assert.equal(await number.inputValue(), '');
+  await number.fill('901');
+  await says('This lock holds less than that.');
+  await number.fill('100');
+  world.lose = true;
+  await click('Make the proof');
+  await says('We can’t tell yet whether the proof was made. Open its link in Savings in a minute.');
+  world.lose = false;
+  const second = await link.inputValue();
+  assert.notEqual(second, url);
+  assert.deepEqual(await links.evaluateAll((all: any[]) => all.map(e => e.value)), [second, url], 'A new proof never costs the earlier link');
+  await says('Not confirmed yet. Open it yourself before you send it.');
+  await s.picture('53-proof-links');
+  world.keys.push('0x' + second.slice(-64) as any, '0x' + 'cd'.repeat(32) as any);
+
+  // The reader. No wallet is asked for anything, and nobody is contacted before the press.
+  const asked = world.prompts.length;
+  const visit = async (to: string) => { await page.goto('about:blank'); await page.goto(to); await seen.waitFor(); };
+  const open = async () => { await click('Open the proof'); };
+  await visit(HOME + '/proof');
+  await says('This page needs the whole link you were given.');
+  await visit(url.slice(0, -1));
+  await says('This page needs the whole link you were given.');
+  await visit(url);
+  await says('Somebody gave you this link to show that they have money locked in Blintra');
+  await s.picture('54-proof-closed');
+  world.down = true;
+  await open();
+  await says('The test network or Zama’s test service did not answer, so this is not a result.');
+  world.down = false;
+  world.other = true;
+  await open();
+  await says('The answer does not come from our proof contract');
+  world.other = false;
+  world.late = 9;
+  await open();
+  await says('did not answer, so this is not a result.');
+  // Zama's service can be a few seconds behind a new proof. The page asks again by itself.
+  world.late = 2;
+  assert.equal(await seen.getByText(/^Yes|^No,/).count(), 0, 'A failure is never an answer');
+  await open();
+  await page.getByRole('heading', { name: 'Yes, at least 750.00 USDCMock is locked' }).waitFor();
+  assert.match(await page.evaluate(() => document.activeElement?.textContent ?? ''), /^Yes, at least/, 'The keyboard goes on with the answer');
+  assert.doesNotMatch(await page.locator('main').innerText(), /900/, 'The full amount never appears');
+  await says('Who owns the wallet. Anybody can pass this link on.');
+  await s.fits();
+  await s.picture('55-proof-yes');
+  // The first stop of the keyboard jumps to the content. The key after the # has to survive that.
+  await page.locator('.skip').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(page.url(), url);
+  await page.evaluate(() => { location.hash = '#main'; });
+  await page.getByRole('heading', { name: 'Yes, at least 750.00 USDCMock is locked' }).waitFor();
+  await visit(second);
+  await open();
+  await page.getByRole('heading', { name: 'Yes, at least 100.00 USDCMock is locked' }).waitFor();
+
+  // A wrong key or another saver finds no proof. A proof made without this page can also say no.
+  await visit(url.slice(0, -64) + 'ab'.repeat(32));
+  await open();
+  await says('There is no proof behind this link yet.');
+  await visit(HOME + '/proof#' + '12'.repeat(20) + url.slice(-65));
+  await open();
+  await says('There is no proof behind this link yet.');
+  const goal = (await s.held()).id, key = '0x' + 'cd'.repeat(32) as any;
+  const e = await fhevm.helpers.encryptUint64({ contractAddress: proof.address, userAddress: owner, value: usd(901) });
+  await proof.write.prove([goal, e.externalEuint64, e.inputProof, privateKeyToAccount(key).address], me);
+  await visit(HOME + '/proof#' + owner.slice(2) + '.' + key.slice(2));
+  await open();
+  await page.getByRole('heading', { name: 'No, this lock holds less than 901.00 USDCMock' }).waitFor();
+  await s.picture('56-proof-no');
+
+  // After the end of the lock an old yes is no answer any more.
+  await s.skip(181 * 86400);
+  await visit(url);
+  await open();
+  await says('This proof is out of date. The lock ended on');
+  assert.equal(await seen.getByText(/^Yes/).count(), 0);
+  await s.picture('57-proof-over');
+  assert.equal(world.prompts.length, asked, 'The reader’s wallet is never asked');
+  assert.equal(BigInt(await token.read.confidentialBalanceOf([proof.address])), 0n);
+  await s.end();
+});
+
+test('live screens: two locks give two separate proofs, and a link stays with its goal and its wallet', async () => {
+  const s = await bench();
+  const { world, page, click, says, at, reveal, viem, vault, plain, owner, helper, swap, pub } = s;
+  const ACL = '0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D', LIST = '0x9Adac873Ae2f737AF011f0778305Cff0B220ac36';
+  const proof = await viem.deployContract('LockProof', [vault.address]);
+  swap.push([LIST, ACL], ['0x' + '7'.repeat(40), proof.address], ['0x' + '8'.repeat(64), keccak256(await pub.getCode({ address: proof.address }))]);
+  const box = page.locator('.prove-lock'), number = page.getByLabel('At least how much'), pick = page.getByLabel('Lock to prove');
+  const rows = page.locator('.proof-link label'), links = page.locator('.proof-link input');
+  const made = async () => (await proof.getEvents.Proved({}, { fromBlock: 0n })).length;
+  const names = async () => (await rows.allInnerTexts()).map((t: string) => t.trim());
+  await plain.write.mint([owner, usd(500)]);
+  await s.connect();
+  for (const [name, days, amount] of [['New laptop', 180, '300'], ['Moving out', 1, '200']] as const) {
+    await s.goal(name, days);
+    await at('Deposit');
+    await reveal();
+    await page.locator('#amount').fill(amount);
+    await page.locator('form button[type=submit]').click();
+    await says('Deposited.');
+    await at('Savings');
+    await reveal();
+    await click('Start the ' + days + '-day lock');
+    await click('Confirm lock');
+    await says('The savings you chose are locked for ' + days + (days === 1 ? ' day.' : ' days.'));
+    // The page reads the numbers again after a step, and adding a goal on the same page does not hide them.
+    await click('Hide my numbers');
+  }
+  await reveal();
+
+  // With two locks nothing is picked for the saver, and a declined step costs neither the choice nor the number.
+  await box.locator('summary').click();
+  assert.deepEqual(await pick.locator('option').allInnerTexts(), ['Choose a lock', 'New laptop · 300.00', 'Moving out · 200.00']);
+  assert.equal(await number.count(), 0, 'No number before a lock is chosen');
+  await pick.selectOption({ label: 'Moving out · 200.00' });
+  await number.fill('250');
+  await says('This lock holds less than that.');
+  await pick.selectOption({ label: 'New laptop · 300.00' });
+  await says(/At least 250\.00 USDCMock is locked until /);
+  await pick.selectOption({ label: 'Moving out · 200.00' });
+  await number.fill('150');
+  await s.fits();
+  await s.picture('60-two-locks');
+  world.refuse = 'eth_send';
+  await click('Make the proof');
+  await says('You cancelled in your wallet. Nothing was sent.');
+  world.refuse = '';
+  await number.waitFor();
+  assert.equal(await number.inputValue(), '150');
+  assert.equal(await pick.locator('option:checked').innerText(), 'Moving out · 200.00');
+  assert.equal(await links.count(), 0, 'A declined step leaves no link');
+
+  // The link is there as soon as the step is on its way, so a page that is closed too early does not cost it.
+  world.early = 3;
+  world.asking = async () => { world.asking = async () => { world.hush = true; }; };
+  await click('Make the proof');
+  await links.first().waitFor();
+  await says('Not confirmed yet. Open it yourself before you send it.');
+  world.hush = false;
+  await s.skip(1);
+  await says('Proof made. Your link is in Savings.');
+  assert.equal(await page.getByText('Not confirmed yet.').count(), 0);
+  await reveal();
+  await box.locator('summary').click();
+  assert.equal(await pick.inputValue(), '', 'The next proof starts with a new choice');
+  await pick.selectOption({ label: 'New laptop · 300.00' });
+  await number.fill('250');
+  await click('Make the proof');
+  await page.waitForFunction(() => document.querySelectorAll('.proof-link input').length === 2);
+  await says('Proof made. Your link is in Savings.');
+  assert.equal(await made(), 2);
+  await reveal();
+  assert.deepEqual(await names(), ['New laptop · at least 250.00', 'Moving out · at least 150.00']);
+  await s.fits();
+  await s.picture('61-two-links');
+  const [laptop, moving] = await links.evaluateAll((all: any[]) => all.map(e => e.value));
+  world.keys.push('0x' + laptop.slice(-64) as any, '0x' + moving.slice(-64) as any);
+
+  // Hidden numbers take the number out of the name, and a hidden plan takes the goal out.
+  await click('Hide my numbers');
+  assert.deepEqual(await names(), ['New laptop', 'Moving out']);
+  await click('Hide plan');
+  assert.doesNotMatch((await names()).join(), /New laptop|Moving out|250|150/);
+  assert.equal(await links.count(), 2);
+  await click('Show plan');
+
+  // Each link tells about its own lock and nothing about the other one. The saver's page stays as it is.
+  const ends = [await s.held(0n), await s.held(1n)].map(h => Number(h.unlockAt));
+  const day = (at: number) => page.evaluate((at: number) => new Date(at * 1000).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' }), at);
+  const reader = async (link: string, ahead = 0) => {
+    const tab = await page.context().newPage();
+    if (ahead) await tab.addInitScript((ms: number) => { const now = Date.now; Date.now = () => now() + ms; }, ahead * 1000);
+    await tab.goto(link);
+    await tab.getByRole('button', { name: 'Open the proof' }).click();
+    return tab;
+  };
+  for (const [link, number, until, other] of [[laptop, '250.00', ends[0], ends[1]], [moving, '150.00', ends[1], ends[0]]] as const) {
+    const tab = await reader(link);
+    await tab.getByRole('heading', { name: 'Yes, at least ' + number + ' USDCMock is locked' }).waitFor();
+    const text = await tab.locator('main').innerText();
+    assert.ok(text.includes(await day(until)) && !text.includes(await day(other)), 'The end date belongs to this lock');
+    assert.doesNotMatch(text, /New laptop|Moving out|300\.00|200\.00/);
+    await tab.close();
+  }
+
+  // A wallet that changes network, or another wallet in the same tab, never shows or loses somebody's links.
+  const event = async (name: string) => { await page.evaluate((name: string) => (window as any).fire(name), name); await says('Wallet changed. Reconnect to check the new account.'); assert.equal(await links.count(), 0); };
+  const back = async () => { await page.locator('header').getByRole('button', { name: /wallet/i }).first().click(); await s.connect(true); await at('Savings'); };
+  await event('chainChanged');
+  // Closing the dialog without connecting is no goodbye either.
+  await page.locator('header').getByRole('button', { name: /wallet/i }).first().click();
+  await page.locator('dialog[open]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  await back();
+  assert.deepEqual(await links.evaluateAll((all: any[]) => all.map(e => e.value)), [laptop, moving], 'The links came back with their wallet');
+  world.who = helper.account.address.toLowerCase();
+  await event('accountsChanged');
+  await back();
+  assert.equal(await links.count(), 0, 'Another wallet never sees the links');
+  world.who = '';
+  await event('accountsChanged');
+  await back();
+  assert.equal(await links.count(), 2);
+  // Disconnecting forgets them, also the one that is still on its way.
+  await reveal();
+  await box.locator('summary').click();
+  await pick.selectOption({ index: 1 });
+  await number.fill('50');
+  world.asking = async () => { world.hush = true; };
+  await click('Make the proof');
+  await says('Not confirmed yet. Open it yourself before you send it.');
+  assert.equal(await links.count(), 3);
+  await page.getByRole('button', { name: 'Connected', exact: true }).click();
+  await click('Disconnect from this page');
+  world.hush = false;
+  await s.skip(1);
+  await s.connect(true);
+  await at('Savings');
+  await page.waitForTimeout(4000);
+  assert.equal(await links.count(), 0, 'Disconnecting forgets them');
+
+  // A device whose clock is days off is told so, instead of waiting for an answer that cannot come.
+  const wrong = await reader(moving, 3 * 86400);
+  await wrong.getByText('The date or time of this device looks wrong. Correct it, then open the proof again.').waitFor();
+  await wrong.close();
+  // A lock that ends while the answer is on its way is over, not a yes.
+  const now = Number((await pub.getBlock()).timestamp);
+  await s.skip(ends[1] - now - 20);
+  world.pause = 24000;
+  const late = await reader(moving, ends[1] - 20 - Math.floor(Date.now() / 1000));
+  await late.getByText('This proof is out of date. The lock ended on').waitFor({ timeout: 40000 });
+  assert.equal(await late.getByText(/^Yes, at least/).count(), 0);
+  world.pause = 0;
+  await late.close();
+  // The other lock still runs, and its link still says so.
+  const still = await reader(laptop, ends[1] - Math.floor(Date.now() / 1000));
+  await still.getByRole('heading', { name: 'Yes, at least 250.00 USDCMock is locked' }).waitFor();
+  await still.close();
   await s.end();
 });

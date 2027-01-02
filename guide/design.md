@@ -16,7 +16,7 @@ Blintra is for someone who saves, not for someone who knows encryption. These ar
 - **Every money screen answers three questions first:** did it work, where is the money, and what comes next and when.
 - A wait names a clock time, not only a countdown, so you can close the page.
 - You can plan before you connect a wallet.
-- The dashboard shows your newest goal and leads to the rest.
+- The dashboard shows the goal you looked at last and leads to the rest.
 - The public amount that hides yours is already selected. Choosing the exact amount is a deliberate step.
 - **Wallet balance** is the big number on Dashboard. It is everything in your wallet, public and private. Making money private or a finished conversion does not change that number. While a conversion waits for its last step, its amount is missing from it.
 - **Saved** is one line below it. The amount is always there. Open the line to see how much is locked and how much you can withdraw.

@@ -90,6 +90,28 @@ The last change of the day took no function away. It [puts one next step first](
 
 All except the last one have a test now, and a [planted fault](security.md#we-broke-it-on-purpose) that proves the test notices. The lesson for us: a test checks what you thought of. Somebody has to ask what you did not.
 
+## The new choice: Prove a lock
+
+*Built and tested. Not on the testnet yet.*
+
+A saver can show one person that a lock holds at least some number, [without showing the amount](../contracts/contracts/LockProof.sol). It is a small separate contract. It holds no money, nobody controls it, and the vault did not change. Three reviews attacked it from the side of the contract, the app and a first-time reader. Then others tried to disprove every finding. These survived, and they are fixed:
+
+| What was wrong | How it could hurt | What we did |
+| --- | --- | --- |
+| **The contract accepted a number without an encryption proof** | A changed page could have passed on the saver's whole amount as "the number", and the reader could have opened it. Only with the saver's own confirmation, but they would not have known | The contract refuses it |
+| **The saver was not told that the link shows their wallet address** | The reader could connect a real person to everything that wallet does in public | The form says so before the wallet opens |
+| **"Ask the person to confirm the address" proved nothing** | The address is in the link, so anybody who got it could confirm it | The page says that anybody can pass the link on |
+| **The link appeared only after the wait** | It exists nowhere else. Closing the page too early lost it, while the public step stayed | It appears as soon as the step is sent, marked as not confirmed |
+| **A wallet that locked itself deleted the links** | The saver had to pay for a new proof | They wait, unseen, for the same wallet. No other wallet sees them |
+| **Jumping to the content with the keyboard removed the key from the address** | The answer disappeared | The address stays as it is |
+| **"Yes" could stay on screen after the lock had ended** | The money could already be gone | The time counts from the look at the network, not from the answer |
+| **A link could come back after disconnecting** | A step that was still running put it back, for the next person at the same device | After a disconnect nothing brings a link back |
+| **Every declined step emptied the form** | The saver had to choose and type again, and could pick the wrong lock | The form keeps both |
+
+Trying it on the real network found one more. The public node does not answer questions about the newest final block by its name, only by its number. Every local test had passed.
+
+**What it gives away.** Everybody can see that a proof was made, for which goal, and when. The app makes no proof that would say no, so they can guess that the answer is yes. They see neither the number nor the amount. A proof cannot be taken back.
+
 ## Still open in the app
 
 **A rare way to lose sight of a conversion.** If a wallet with an add-on replaces the first step of a conversion with a step of its own, this browser can forget that conversion. The money is safe. Copy the transaction hash from your wallet, and [finish it from Activity](using-blintra.md#when-something-goes-wrong).

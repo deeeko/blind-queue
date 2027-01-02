@@ -27,7 +27,7 @@ A test that passes proves little if it would also pass on broken code. So we bro
 
 **The first run caught 15 of the 19 faults planted in the contracts.** Four went unnoticed: every request readable by everyone, the hidden total of a round published, a payout that may use locked money when tokens are missing, and deposits that are never counted. The live vault has none of these faults, but our tests would not have warned us. So we wrote three new tests, added faults in the app, and planted everything again. When the app learned to [make money private when it arrives](self-check.md#the-new-step-make-it-private), it got 25 more. The demo page for a real lock added three, and the choice to [lock money already saved](self-check.md#the-new-choice-lock-money-already-saved) added seven. The [calmer screens](self-check.md#the-calmer-screens) added eleven.
 
-**Now all 78 are caught.** We also threw out one of our own catches. A test had failed because the clock of the local network was a moment behind, not because it noticed the fault. The script now repeats such a run instead of counting it.
+**Now all 92 are caught.** We also threw out one of our own catches. A test had failed because the clock of the local network was a moment behind, not because it noticed the fault. The script now repeats such a run instead of counting it.
 
 | Where | Planted | Caught | For example |
 | --- | --- | --- | --- |
@@ -36,6 +36,7 @@ A test that passes proves little if it would also pass on broken code. So we bro
 | Control | 7 | 7 | A lock that opens early, a stranger who pauses deposits, a request sent twice |
 | App | 56 | 56 | Showing the exact amount by default, saying "Deposited" without checking, the same deposit sent twice, a lock on the wrong goal |
 | Demo | 3 | 3 | Calling a failed answer a refusal, showing a lock that is not ours |
+| Proof of a lock | 14 | 14 | Opening the whole amount to the reader, saying yes after the lock has ended |
 
 The [full list](../contracts/results/planted-faults.json) names the exact test that caught each fault. To repeat it, run `node scripts/break-it.mjs`, or add a name to plant only that one, such as `node scripts/break-it.mjs double-pay`.
 

@@ -9,6 +9,8 @@ import type { Cipher, Pair } from './cipher'
 import { drop, dropOld, keep, notes, sentOff, waiting } from './conversions'
 import { openedAmounts } from './reading-key'
 import type { Provider } from './wallet-read'
+import { generatePrivateKey, privateKeyToAccount } from './link-key'
+import { cardLink, lockProof } from './lock-proof'
 
 const vaultAbi = parseAbi([
   'function depositsOpen() view returns (bool)', 'function pausedUntil() view returns (uint48)',
@@ -34,6 +36,11 @@ const tokenAbi = parseAbi([
 const plainAbi = parseAbi(['function balanceOf(address) view returns (uint256)', 'function mint(address to, uint256 amount)',
   'function allowance(address, address) view returns (uint256)', 'function approve(address, uint256) returns (bool)',
   'event Transfer(address indexed from, address indexed to, uint256 value)'])
+
+const listAbi = parseAbi(['function allow(bytes32 handle, address account)', 'function persistAllowed(bytes32, address) view returns (bool)'])
+const proofAbi = parseAbi(['function prove(bytes32 goal, bytes32 handle, bytes proof, address reader)',
+  'function proofs(address, address) view returns (bytes32 enough, bytes32 atLeast, bytes32 goal, uint48 lockedUntil, uint48 madeAt)',
+  'error NoReader()', 'error MissingProof()', 'error NoLock()', 'error PermissionFirst()'])
 
 const phases = ['None', 'Open', 'Closed', 'Computed', 'Void'] as const
 export type VaultRound = { id: bigint; phase: (typeof phases)[number]; closesAt: number; payableAt: number; people: number }
@@ -65,6 +72,7 @@ const refusals: Record<string, string> = {
   WrongPhase: 'This round has already moved on. Show your numbers again.', TooEarly: 'It is too early for this step. Wait for the timer.',
   NothingToDo: 'There is nothing left to do here. Show your numbers again.', InvalidTerm: 'This goal already has a lock.',
   InvalidGoal: 'This goal changed. Show your numbers again.', TermUnavailable: 'This lock has not ended yet.',
+  NoLock: 'This lock has ended, so there is nothing to prove any more.', PermissionFirst: 'The permission from step 1 is not there yet. Try again in a minute.',
 }
 const kept = 'Collected. The money is now in your private wallet balance and its amount is still hidden.'
 const changed = 'Your balance changed. Enter the amount again.'
@@ -265,8 +273,8 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
     for (let turn = 0; ; turn++) {
       try { gas = await client.estimateContractGas({ ...call, account: owner } as any); break } catch (error) {
         const reason = explain(error)
-        // A node that has not seen the previous step yet answers with a plain refusal.
-        if (turn === 4 || (reason && turn >= 1)) throw new Stop(reason ?? 'The network refused this step. Nothing was sent.')
+        // A node that has not seen the previous step yet answers with a plain refusal. So does the proof contract, in its own words.
+        if (turn === 4 || (reason && reason !== refusals.PermissionFirst && turn >= 1)) throw new Stop(reason ?? 'The network refused this step. Nothing was sent.')
         await wait(1500)
       }
     }
@@ -550,6 +558,51 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
     async release(goal: Hex, tell: Tell) {
       await act({ address: vault, abi: vaultAbi, functionName: 'releaseGoal', args: [goal] }, tell, 'Releasing the lock.')
       return 'Released to the same goal. You can now ask to withdraw it.'
+    },
+    /** Lets one link show that a lock holds at least this much. `keep` gets the link as soon as the step is with the network, because its
+     *  key exists only here. It hears again when the proof is final, or when it will surely never exist. */
+    async prove(position: Position, atLeast: bigint, keep: (link: string, state: 'waiting' | 'ready' | 'gone') => void, tell: Tell) {
+      const at = lockProof?.address
+      if (!at) throw new Stop('Proofs are not open yet.')
+      if (await queued()) throw new Stop(inLine)
+      const code = await client.getCode({ address: at })
+      if (!code || keccak256(code) !== lockProof!.runtimeHash) throw new Stop('The proof contract could not be verified. Nothing was sent.')
+      const [[principal, unlockAt], block] = await Promise.all([client.readContract({ address: vault, abi: vaultAbi, functionName: 'goalTerms', args: [owner, position.id] }),
+        client.getBlock()])
+      // A lock never changes while it runs. Another end date means another lock than the one on screen.
+      if (!unlockAt || unlockAt !== position.unlockAt || BigInt(unlockAt) <= block.timestamp) throw new Stop('This lock has ended or changed. Show your numbers again. Nothing was sent.')
+      // A proof that says no helps nobody and still gives something away.
+      if (atLeast <= 0n || atLeast > position.locked) throw new Stop('This lock holds less than that. Nothing was sent.')
+      tell('Encrypting the number on this device. This can take a minute, or longer on a phone. Keep this tab open.')
+      const [handle, proof] = await sealed(at, atLeast)
+      const allowed = (blockNumber?: bigint) => client.readContract({ address: network.acl, abi: listAbi, functionName: 'persistAllowed', args: [principal, at], blockNumber })
+      const first = !await allowed()
+      if (first) {
+        const { blockNumber } = await act({ address: network.acl, abi: listAbi, functionName: 'allow', args: [principal, at] }, tell, 'Step 1 of 2: let the proof contract compare this lock. It can’t move money.')
+        if (!await patient(() => allowed(blockNumber)).catch(() => true)) throw new Stop('Your wallet finished this step, but the permission did not arrive. No proof was made.', false, true)
+      }
+      const key = generatePrivateKey(), reader = privateKeyToAccount(key).address
+      const link = cardLink(location.origin, { saver: owner, key })
+      const text = (first ? 'Step 2 of 2: m' : 'M') + 'ake the proof.'
+      let sent
+      try {
+        const hash = await send({ address: at, abi: proofAbi, functionName: 'prove', args: [position.id, handle, proof, reader] }, tell, text)
+        keep(link, 'waiting')
+        const waiting = (next: Hex) => tell(text + ' Waiting for the network. Keep this tab open.', next)
+        waiting(hash)
+        sent = await settled(hash, waiting)
+      } catch (error) {
+        if (error instanceof Stop && error.maybe) { keep(link, 'waiting'); throw new Stop('We can’t tell yet whether the proof was made. Open its link in Savings in a minute. If it shows nothing, make a new one.', false, true) }
+        keep(link, 'gone')
+        throw error instanceof Stop && first ? partway(error, 'No proof was made. The permission from step 1 stays. It shows nobody the amount.') : error
+      }
+      // A wallet that passes steps on through its own contract can report success although nothing was made in this saver's name.
+      const row = await patient(() => client.readContract({ address: at, abi: proofAbi, functionName: 'proofs', args: [owner, reader], blockNumber: sent.blockNumber })).catch(() => undefined)
+      if (row && !row[4]) { keep(link, 'gone'); throw new Stop('Your wallet finished this step, but no proof was made.', false, true) }
+      const final = await finality(sent.blockNumber, sent.blockHash).catch(() => false)
+      if (!final) throw new Stop('The network has not confirmed this proof for good yet. Open its link in Savings in a minute before you send it.', false, true)
+      keep(link, 'ready')
+      return 'Proof made. Your link is in Savings.'
     },
     async convert(amount: bigint, tell: Tell) {
       // A repeat would make a second amount public.

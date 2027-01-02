@@ -26,6 +26,8 @@ The first of the four files below had another name when the vault was deployed. 
 
 **Not in scope:** the older council parts inside those files (`CouncilControl`, and the contracts `SavingsVault` and `GoalVault`), which the live vault does not contain, `VaultCouncil.sol` and `ReserveCheck.sol`, which are not live, and everything in `contracts/contracts/test`. The website in [`web/`](../web/src) is worth a review of its own, because whoever can change it can ask a saver for any signature. Its money code is [`vault-client.ts`](../web/src/logic/vault-client.ts). `makePrivate` never calls the vault. [What we found in it](self-check.md#the-new-step-make-it-private). The newest part, locking money already saved, does. [What we found there](self-check.md#the-new-choice-lock-money-already-saved).
 
+Separate from the vault, and not deployed yet: [`LockProof.sol`](../contracts/contracts/LockProof.sol). It compares one lock with a number that its saver chose, and lets one address open the answer. It holds no money and has no owner. [What we found in it](self-check.md#the-new-choice-prove-a-lock).
+
 ## Who can call what
 
 | Caller | Power |

@@ -102,8 +102,8 @@ The live vault never lends money out, so a round there pays in full, minus a fee
 | A lock runs in the live vault | [The lock starts](https://testnet.bscscan.com/tx/0xb90dd913ff56dabe316b7287ac7405553e094dc24e4799fb59e3bc624799d0cf). Then try to take the money out on the [demo page](https://blintra.vercel.app/demo), without a wallet | Locked until 2 January 2028. The vault refuses an early release |
 | The live vault runs this code | [Sourcify](https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), or run [`match.mjs`](contracts/ops/deploy/match.mjs) | A match |
 | The vault gives nobody, including us, a way to take or read savings | [Vault tests](contracts/test/open-vault.test.ts) | Strangers and the wallet that deployed the vault are refused |
-| The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 290 checks on 2 January 2027 |
-| The checks notice real faults | [We broke it on purpose](guide/security.md#we-broke-it-on-purpose) | 78 of 78 planted faults caught. The first run missed four, and that led to new tests |
+| The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 302 checks on 2 January 2027 |
+| The checks notice real faults | [We broke it on purpose](guide/security.md#we-broke-it-on-purpose) | 92 of 92 planted faults caught. The first run missed four, and that led to new tests |
 
 ## Limits
 

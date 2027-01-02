@@ -1,6 +1,9 @@
 import { network } from 'hardhat';
 import { zeroAddress } from 'viem';
 import { join } from 'node:path';
+import { createWalletClient, custom } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { hardhat } from 'viem/chains';
 
 // CI writes fresh measurements outside the reviewed fixtures consumed by the web app.
 export function resultPath(name: string) {
@@ -92,4 +95,19 @@ export async function setup(cls = 'QueueHarness') {
   const share = async (id: bigint) => BigInt(await db.readUint16({ euint16: (await q.read.rounds([id]))[6] }));
   const round = async (id: bigint) => { await skip(T.round); await api.close(); await api.compute(); void id; };
   return { fhevm, viem, pub, clock, db, token, adapter, q, admin, guardian, operator, users, ...api, skip, ledgers, bal, owed, wallet, share, round, enc, log, as, read, done };
+}
+
+/** Opens values with the key of a proof link, through the same calls of Zama's toolkit that the app makes. */
+export async function openWithKey({ fhevm, pub }: any, key: `0x${string}`, contract: string, handles: readonly string[]) {
+  const reader = privateKeyToAccount(key), chain = { ...hardhat, id: await pub.getChainId() };
+  const signer = createWalletClient({ account: reader.address, chain, transport: custom({ async request({ method, params }: any) {
+    if (method !== 'eth_signTypedData_v4') throw Error('Not allowed: ' + method);
+    return reader.signTypedData(JSON.parse(params[1]));
+  } }) });
+  const client = fhevm.client, transportKeyPair = await client.generateTransportKeyPair();
+  const signedPermit = await client.signLegacyDecryptionPermit({ contractAddresses: [contract], 
+    // The earlier of both clocks, as in the app. Two days, because the tests move the local clock up to one day ahead.
+    startTimestamp: Math.min(Number((await pub.getBlock()).timestamp), Math.floor(Date.now() / 1000)) - 60, durationSeconds: 2 * 86400, signerAddress: reader.address, signer, transportKeyPair });
+  const clear = await client.decryptValuesFromPairs({ transportKeyPair, signedPermit, pairs: handles.map(encryptedValue => ({ encryptedValue, contractAddress: contract })) });
+  return clear.map((v: any) => BigInt(v.value)) as bigint[];
 }

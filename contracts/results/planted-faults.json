@@ -675,7 +675,7 @@
     "what": "“Deposited” shows the total of another goal than the one that got the money",
     "file": "web/src/screens/TestnetDashboard.tsx",
     "caught": true,
-    "by": "live screens: the dashboard shows the newest goal at once and leads to the rest",
+    "by": "live screens: the dashboard shows the goal looked at last and leads to the rest",
     "where": "tenth journey",
     "said": "locator.waitFor: Timeout 15000ms exceeded. - waiting for getByText('Total in this goal') to be visible"
   },
@@ -685,7 +685,7 @@
     "what": "A deposit that arrives while the saver is on another page changes the goal picked there",
     "file": "web/src/screens/TestnetDashboard.tsx",
     "caught": true,
-    "by": "live screens: the dashboard shows the newest goal at once and leads to the rest",
+    "by": "live screens: the dashboard shows the goal looked at last and leads to the rest",
     "where": "tenth journey",
     "said": "AssertionError: Expected values to be strictly equal - Expected"
   },
@@ -778,5 +778,145 @@
     "by": "a successful receipt cannot substitute for matching isolated balance changes",
     "where": "goal-deposit",
     "said": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: + actual - expected"
+  },
+  {
+    "id": "proof-unsealed",
+    "area": "Proof",
+    "what": "The saver’s whole amount can be passed on as the number, and the reader may open it",
+    "file": "contracts/contracts/LockProof.sol",
+    "caught": true,
+    "by": "lock proof: no proof without a running lock, without permission or with somebody else’s lock",
+    "where": "lock-proof",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "proof-opens-amount",
+    "area": "Proof",
+    "what": "The reader of a proof may also open the full amount",
+    "file": "contracts/contracts/LockProof.sol",
+    "caught": true,
+    "by": "lock proof: the reader learns yes or no and the number asked for, and nobody learns the amount",
+    "where": "lock-proof",
+    "said": "AssertionError: Expected values to be strictly deep-equal - Expected"
+  },
+  {
+    "id": "proof-for-all",
+    "area": "Proof",
+    "what": "Everybody can open the answer of a proof, not only its reader",
+    "file": "contracts/contracts/LockProof.sol",
+    "caught": true,
+    "by": "lock proof: the reader learns yes or no and the number asked for, and nobody learns the amount",
+    "where": "lock-proof",
+    "said": "AssertionError: A proof for one reader is never public - Expected"
+  },
+  {
+    "id": "proof-off-by-one",
+    "area": "Proof",
+    "what": "A lock that holds exactly the number is said to hold less",
+    "file": "contracts/contracts/LockProof.sol",
+    "caught": true,
+    "by": "lock proof: the reader learns yes or no and the number asked for, and nobody learns the amount",
+    "where": "lock-proof",
+    "said": "AssertionError: Expected values to be strictly deep-equal - Expected"
+  },
+  {
+    "id": "proof-of-ended-lock",
+    "area": "Proof",
+    "what": "A lock that has ended can still be proved",
+    "file": "contracts/contracts/LockProof.sol",
+    "caught": true,
+    "by": "lock proof: no proof without a running lock, without permission or with somebody else’s lock",
+    "where": "lock-proof",
+    "said": "AssertionError: Missing expected rejection."
+  },
+  {
+    "id": "proof-strange-code",
+    "area": "Proof",
+    "what": "The page shows an answer that comes from another contract",
+    "file": "web/src/logic/lock-proof.ts",
+    "caught": true,
+    "by": "another network, other code or a strange answer is never shown as a proof",
+    "where": "lock-proof",
+    "said": "AssertionError [ERR_ASSERTION]: Missing expected rejection (Doubt): {\"code\":\"0x6002\"} generatedMessage: false,"
+  },
+  {
+    "id": "proof-too-early",
+    "area": "Proof",
+    "what": "The page shows an answer that the network could still take back",
+    "file": "web/src/logic/lock-proof.ts",
+    "caught": true,
+    "by": "the public part of a proof is read as it is, and only read",
+    "where": "lock-proof",
+    "said": "AssertionError [ERR_ASSERTION]: Only what can no longer change is shown, asked by the number that the public node accepts '0x65' !== '0x64'"
+  },
+  {
+    "id": "proof-old-block",
+    "area": "Proof",
+    "what": "When the network is slow to confirm, a lock that has ended still looks alive",
+    "file": "web/src/logic/lock-proof.ts",
+    "caught": true,
+    "by": "the public part of a proof is read as it is, and only read",
+    "where": "lock-proof",
+    "said": "AssertionError [ERR_ASSERTION]: A final block from before the end of a lock must not make it look alive 1000 !== 2500"
+  },
+  {
+    "id": "proof-link-late",
+    "area": "Proof",
+    "what": "The only copy of a link appears after the wait, so closing the page costs it",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: two locks give two separate proofs, and a link stays with its goal and its wallet",
+    "where": "eleventh journey",
+    "said": "locator.waitFor: Timeout 15000ms exceeded. - waiting for locator('.proof-link input').first() to be visible"
+  },
+  {
+    "id": "proof-link-shared",
+    "area": "Proof",
+    "what": "Another wallet in the same tab sees the links of the one before",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: two locks give two separate proofs, and a link stays with its goal and its wallet",
+    "where": "eleventh journey",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "proof-comes-back",
+    "area": "Proof",
+    "what": "A link comes back after the saver disconnected, for the next person at this device",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: two locks give two separate proofs, and a link stays with its goal and its wallet",
+    "where": "eleventh journey",
+    "said": "AssertionError: Disconnecting forgets them - Expected"
+  },
+  {
+    "id": "proof-picked",
+    "area": "Proof",
+    "what": "With two locks, one is picked for the saver",
+    "file": "web/src/screens/LockProof.tsx",
+    "caught": true,
+    "by": "live screens: two locks give two separate proofs, and a link stays with its goal and its wallet",
+    "where": "eleventh journey",
+    "said": "AssertionError: No number before a lock is chosen - Expected"
+  },
+  {
+    "id": "proof-after-end",
+    "area": "Proof",
+    "what": "A lock that ended while the answer was on its way is still shown as locked",
+    "file": "web/src/screens/LockProof.tsx",
+    "caught": true,
+    "by": "live screens: two locks give two separate proofs, and a link stays with its goal and its wallet",
+    "where": "eleventh journey",
+    "said": "locator.waitFor: Timeout 40000ms exceeded. - waiting for getByText('This proof is out of date. The lock ended on') to be visible"
+  },
+  {
+    "id": "proof-key-lost",
+    "area": "Proof",
+    "what": "Jumping to the content with the keyboard takes the proof away",
+    "file": "web/src/screens/LockProof.tsx",
+    "caught": true,
+    "by": "live screens: a saver proves a lock with a private link, and the reader learns one number and yes or no",
+    "where": "twelfth journey",
+    "said": "locator.waitFor: Timeout 15000ms exceeded. - waiting for getByRole('heading', { name: 'Yes, at least 750.00 USDCMock is locked' }) to be visible"
   }
 ]

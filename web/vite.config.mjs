@@ -125,6 +125,7 @@ export default defineConfig(({ mode }) => ({
         if (mode === 'closed' && id === '../deployment.json') return '\0closed'
         if (mode === 'rehearsal' && id === '../deployment.json') return resolve('tests/rehearsal/deployment.json')
         if (mode === 'rehearsal' && id === '../demo-lock.json') return resolve('tests/rehearsal/demo-lock.json')
+        if (mode === 'rehearsal' && id === '../lock-proof.json') return resolve('tests/rehearsal/lock-proof.json')
       },
       load(id) {
         if (id === '\0closed') return 'export default null'

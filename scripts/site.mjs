@@ -9,7 +9,7 @@ const pages = ['index.html', 'terms.html', 'risks.html', 'privacy.html', '404.ht
 export function checkPolicy(config) {
   assert.equal(config.outputDirectory, 'web/dist/site')
   const routes = ['/app', '/savings', '/demo', '/privacy', '/network', '/deposit',
-    '/request', '/round/1', '/withdraw', '/activity', '/dashboard']
+    '/request', '/round/1', '/withdraw', '/activity', '/dashboard', '/proof']
   assert.deepEqual(config.rewrites.map(r => r.source).sort(), routes.sort())
   for (const rule of config.rewrites) assert.equal(rule.destination, '/dashboard.html')
   // One public address. Every other address of this project forwards here, so add a new domain to the rule before using it.
@@ -51,7 +51,7 @@ export function checkFiles(names) {
   for (const file of [...pages, 'dashboard.html']) assert.ok(files.has(file), 'Missing ' + file)
   for (const name of names) {
     assert.ok(pages.includes(name) || name === 'dashboard.html' ||
-      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:react-runtime|SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1|vault-client|cipher|cipher-worker|worker-chain|wasmBaseUrl|(?:kms_lib|tfhe)(?:_bg\.wasm\.base64)?)-[\w-]+\.js|tfhe_bg-[\w-]+\.wasm|tfhe-worker-[\w-]+\.mjs|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
+      /^assets\/(?:index-[\w-]+\.(?:css|js)|(?:react-runtime|SavingsBoard|Demo|ccip|Testnet|bscTestnet|withTimeout|secp256k1|vault-client|link-key|serializeSignature|cipher|cipher-worker|worker-chain|wasmBaseUrl|(?:kms_lib|tfhe)(?:_bg\.wasm\.base64)?)-[\w-]+\.js|tfhe_bg-[\w-]+\.wasm|tfhe-worker-[\w-]+\.mjs|mark-[\w-]+\.svg|rethink-sans-[\w-]+\.woff2)$/.test(name),
     'Unexpected public file')
   }
 }

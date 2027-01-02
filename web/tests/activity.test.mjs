@@ -73,7 +73,7 @@ test('only this wallet and these contracts count as a Blintra step', () => {
   const tx = (to, input, from = me) => ({ from, to, input })
   const deposit = '0x' + '00'.repeat(4)
   assert.equal(stepIn(tx(vault, deposit), me, vault), undefined)
-  const selectors = { wrap: ['0xbf376c7a', network.token], approve: ['0x095ea7b3', network.plain], withdraw: ['0x3ccfd60b', vault] }
+  const selectors = { wrap: ['0xbf376c7a', network.token], approve: ['0x095ea7b3', network.plain], withdraw: ['0x3ccfd60b', vault], allow: ['0xb9496b62', network.acl], prove: ['0x342edf7b', null] }
   assert.equal(stepIn(tx(network.token, selectors.wrap[0] + word(me)), me, vault), 'wrap')
   assert.equal(stepIn(tx(vault, selectors.withdraw[0]), me, vault), 'withdraw')
   assert.equal(stepIn(tx(network.plain, selectors.approve[0] + word(network.token)), me, vault), 'approve')
@@ -81,6 +81,11 @@ test('only this wallet and these contracts count as a Blintra step', () => {
   assert.equal(stepIn(tx(other, selectors.withdraw[0]), me, vault), undefined)
   assert.equal(stepIn(tx(vault, selectors.withdraw[0], other), me, vault), undefined)
   assert.equal(stepIn(tx(vault, selectors.withdraw[0]), undefined, vault), undefined)
+  const proof = '0x' + '7'.repeat(40), step = (to, name, rest) => stepIn(tx(to, selectors[name][0] + rest), me, vault, proof)
+  assert.equal(step(network.acl, 'allow', word('0x01') + word(proof)), 'allow')
+  assert.equal(step(network.acl, 'allow', word('0x01') + word(other)), undefined, 'A permission for somebody else is not our step')
+  assert.equal(step(proof, 'prove', ''), 'prove')
+  assert.equal(stepIn(tx(proof, selectors.prove[0]), me, vault, undefined), undefined)
   for (const bad of [null, undefined, {}, tx(null, '0x'), tx(vault, null)]) assert.equal(stepIn(bad, me, vault), undefined)
 })
 test('every named step has a plain label', () => {

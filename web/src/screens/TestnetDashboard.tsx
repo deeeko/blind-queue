@@ -25,6 +25,8 @@ import { deployment, receiptState } from '../logic/network'
 import { depositLimit } from '../logic/goal-deposit'
 import { inDays, LockControl, LockSaved, lowGas, MakePrivate, nameOf, PublicPart, StepNote, TestMoney, units, useLive, WithdrawSteps } from './Live'
 import { RealLock } from './RealLock'
+import { ProofCheck, ProofLinks, ProveLock, noDraft, type Proved } from './LockProof'
+import { lockProof } from '../logic/lock-proof'
 import { shownAmount } from '../logic/public-amount'
 import { isEmergency } from '../logic/savings'
 import { emergencyFund, plannedDeposit } from '../logic/reserve'
@@ -35,10 +37,11 @@ const SavingsBoard=lazy(()=>import('./SavingsBoard').then(m=>({default:m.Savings
 })))
 const routes = { Dashboard: '/app', Savings: '/savings', 'Watch the demo': '/demo',
   Deposit:'/deposit', 'Ask to withdraw':'/request', 'Round & result':'/round/1', Activity:'/activity',
-  'Privacy & help': '/privacy', 'On-chain checks': '/network' } as const
+  'Privacy & help': '/privacy', 'On-chain checks': '/network', 'Check a proof':'/proof' } as const
 function current(): View {
   if (location.pathname==='/withdraw'||location.pathname==='/round/1') return 'Ask to withdraw'
-  return (Object.keys(routes) as (keyof typeof routes)[]).find(k => routes[k] === location.pathname) ?? 'Dashboard'
+  // Without a proof contract there is nothing to check, so that address shows the dashboard.
+  return (Object.keys(routes) as (keyof typeof routes)[]).find(k => routes[k] === location.pathname && (k !== 'Check a proof' || lockProof)) ?? 'Dashboard'
 }
 
 const mask = (<span className="mask">
@@ -116,7 +119,8 @@ function TestnetDashboard() {
   const [selected,pick]=useState(0)
   const goal=goals[selected]
   function saveGoals(next:Goal[],index:number){setGoals(next);pick(index)}
-  const copies=usePlanCopies(goals,saved=>saveGoals(saved,0))
+  // The last goal in a copy is the newest one, so that is the one to start with.
+  const copies=usePlanCopies(goals,saved=>saveGoals(saved,saved.length-1))
   useEffect(()=>{if(view!=='Savings')copies.left()},[view])
   const [alias,saveAlias]=useState('')
   // 'left' hides the plan because the tab was left. 'chosen' stays until the saver shows it again.
@@ -177,6 +181,20 @@ function TestnetDashboard() {
   // A named goal comes back on the next visit to Deposit. Without one, the picked balance stays picked.
   useEffect(()=>{live?.clear();showExact(undefined);choose(old=>goals.length?'':old)},[view])
   const [funded,mark]=useState(false)
+  // Private links to proofs, and the wallet that made them. Another wallet never sees them.
+  const [proved,keepLinks]=useState<(Proved & {owner?:string})[]>([])
+  const proving=useRef(noDraft())
+  // A wallet that locks itself or changes network often comes back. Its links wait for it, unseen, until the saver disconnects.
+  const goodbyes=useRef(0)
+  goodbyes.current=session.ended
+  useEffect(()=>keepLinks([]),[session.ended])
+  /** What a running step says about its link. After a disconnect nothing it says brings a link back. */
+  function keeper(owner:string|undefined,since:number){
+    return (row:Proved|{link:string;state:'gone'})=>{
+      if(since!==goodbyes.current)return
+      keepLinks(old=>row.state==='gone'?old.filter(o=>o.link!==row.link):old.some(o=>o.link===row.link)?old.map(o=>o.link===row.link?{...o,...row}:o):[{...row,owner},...old])
+    }
+  }
   // What the last look at this wallet showed. Help for a new wallet must never come back for one that holds something.
   const [seen,see]=useState<{owner?:string;empty:boolean}>()
   useEffect(()=>{
@@ -247,7 +265,7 @@ function TestnetDashboard() {
     if(outcome==='done')setGoals(old=>old.map(g=>g.id===id?{...g,kind:'linked'}:g))
     if(outcome==='nothing' && fresh)setGoals(old=>old.map(g=>g.id===id && g.kind!=='linked'?{kind:'draft',plan:g.plan,days:g.days}:g))
   }
-  function clearPlan(){copies.stop();settle();choose('');mark(false);saveGoals([],0);saveAlias('');conceal(undefined);jam(false);historyItems([])}
+  function clearPlan(){copies.stop();settle();proving.current=noDraft();choose('');mark(false);saveGoals([],0);saveAlias('');conceal(undefined);jam(false);historyItems([])}
   // Drafts go when a wallet leaves. A connection that was declined never had one, so it takes nothing away.
   const used=useRef(false)
   // The link for a wallet that still waits for fee money leads to the sample round, not to the top of that page.
@@ -270,10 +288,10 @@ function TestnetDashboard() {
       fold.querySelector('summary')?.focus({preventScroll:true})
     }
   },[view,calculator])
-  /** From the dashboard, a deposit goes to the goal its card shows. */
-  function fund(){if(goals.length)pick(goals.length-1);go('Deposit')}
-  // The dashboard shows the newest goal, so its planner opens with that one and keeps numbers that were showing.
-  function planner(){if(goals.length)pick(goals.length-1);carry.current=visible;go('Savings',true)}
+  // Every page works on the same goal: the one the saver looked at last, or the one just made.
+  function fund(){go('Deposit')}
+  // The planner keeps numbers that were showing.
+  function planner(){carry.current=visible;go('Savings',true)}
   const cover = () => {reader.hide();reset(n => n + 1)}
   function wallet() { cover(); session.show(true) }
   function go(next: View, planning=false) {
@@ -300,10 +318,8 @@ function TestnetDashboard() {
   const goalCard=<GoalPanel key={'goal-'+revision} goals={goals} selected={selected} pick={i=>{choose('');pick(i)}} save={saveGoals} go={go}
     funding={live?{seen:!!account,saved:position && !chosen?position.flexible+position.locked:undefined,unlockAt:position && !chosen?position.unlockAt:0,over:!!account && !!position && account.time>=position.unlockAt,
       extra:locker}:undefined}/>
-  // The dashboard shows the goal created last. Its plan appears at once, its balance only with revealed numbers.
-  const last=goals.at(-1)
-  const lastPosition=last?.id?account?.positions.find(p=>p.id===last.id):undefined
-  const newest=<GoalCard manual={!lastPosition} plan={last?.plan??null} balance={lastPosition?lastPosition.flexible+lastPosition.locked:0n}
+  // The dashboard shows the goal the saver looked at last. Its plan appears at once, its balance only with revealed numbers.
+  const card=<GoalCard manual={!own} plan={goal?.plan??null} balance={own?own.flexible+own.locked:0n}
     visible={visible && !hidden} named={!hidden} count={goals.length} unit="USDCMock" open={()=>go('Savings')}/>
   // Before the first look, only a wallet without any steps on this device can be new, and no fee money at all is the sign of one.
   const unseen=seen?.owner!==session.account
@@ -467,7 +483,7 @@ function TestnetDashboard() {
           </Panel>
         </div>
         <div className="goal-stack">
-          {newest}
+          {card}
           <button className="earn-shortcut" onClick={planner}>Savings Planner <Icon name="arrow"/></button>
           {!live && <WithdrawalPanel compact go={go} goal={visible && !hidden?goal:undefined}/>}
           {guide}
@@ -477,6 +493,7 @@ function TestnetDashboard() {
       {!live && <button className="savings-map savings-link" onClick={()=>go('Savings')}><Icon name="goal"/><strong>Plan my savings</strong><Icon name="arrow"/></button>}
     </> : view === 'Watch the demo' ?
       <><RealLock/><WithdrawalPanel go={go}/></> :
+      view === 'Check a proof' ? <ProofCheck/> :
       view === 'Deposit' ? <div className="grid deposit-board"><Panel className="form">
         <h2 ref={formTitle} tabIndex={-1}>{paid?'Deposited':making || moving?'Make it private':live?'Deposit':'Preview a deposit'}</h2>
         {paid && ready?<>
@@ -563,7 +580,9 @@ function TestnetDashboard() {
           {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
           {!hidden && goalCard}
           {live && account && !hidden && <LockSaved key={'lock-'+revision} live={live} account={account} goals={goals}/>}
+          {live && account && !hidden && <ProveLock key={'prove-'+revision} live={live} account={account} goals={goals} draft={proving.current} keep={keeper(session.account,session.ended)}/>}
           {note}
+          <ProofLinks rows={proved.filter(row=>row.owner===session.account)} goals={hidden?[]:goals} visible={visible}/>
           {!hidden && session.account && session.choice && <PlanCopy key={session.account+revision} copies={copies} wallet={session.choice.provider} account={session.account} goals={goals}/>}
           {!hidden && <ReserveCheck key={JSON.stringify([revision,selected,goal?.plan.label,String(goal?.plan.contribution)])} contribution={goal?.plan.contribution} fund={emergencyHeld} building={building} locking={locking}/>}
           <div className="plan-intro">
@@ -592,8 +611,8 @@ function TestnetDashboard() {
           <p>It is not saved in a goal until you deposit it. It isn’t locked and earns nothing. To spend it, convert it back in Withdrawals. That takes two steps and shows the amount.</p>
         </details>}
         <details className="price-check"><summary>{live?'How private balances work':'How private balances would work'}</summary>
-          <p>{live?'The testnet vault keeps an encrypted amount for each goal. Reading yours needs a free signature from your wallet. A proof of savings is not available.':'The local Zama prototype tracks encrypted amounts for each wallet. Reading a private balance requires authorization. The testnet vault and proof of savings are not available here.'}</p>
-          <p>A future eligibility check could confirm a threshold without revealing a full balance. No proof or third-party disclosure is needed to withdraw.</p>
+          <p>{live?'The testnet vault keeps an encrypted amount for each goal. Reading yours needs a free signature from your wallet. '+(lockProof?'You can prove that a lock holds at least some amount, in Savings.':'A proof of savings is not available.'):'The local Zama prototype tracks encrypted amounts for each wallet. Reading a private balance requires authorization. The testnet vault and proof of savings are not available here.'}</p>
+          <p>{lockProof?'A proof is always your choice.':'A future eligibility check could confirm a threshold without revealing a full balance.'} No proof or third-party disclosure is needed to withdraw.</p>
         </details>
         <details className="price-check"><summary>About Blintra</summary>
           <p>Blintra Savings helps you plan goals. Blintra Reserve checks a withdrawal against your plans locally. {live?'Blintra Vault is open for test money. It is not audited.':'Blintra Vault is a prototype with deposits closed.'}</p>
