@@ -8,7 +8,7 @@ It is for people who keep money in a wallet whose address others know: a friend 
 
 - **Live app:** [blintra.vercel.app](https://blintra.vercel.app/app)
 - **Live vault:** [on BscScan](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), with its [source checked by Sourcify](https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad)
-- **For judges:** [the two-minute path and 45 answers](guide/for-judges.md)
+- **For judges:** [the two-minute path and 50 answers](guide/for-judges.md)
 - **Guide:** [using it](guide/using-blintra.md), [how it works](guide/how-it-works.md), [privacy](guide/privacy.md), [security](guide/security.md), [our own security check](guide/self-check.md), [roadmap](guide/roadmap.md)
 
 ![The Blintra dashboard: 430 in private savings, a Laptop goal at 250 of 800, and buttons to deposit and withdraw](guide/images/dashboard.png)
@@ -32,7 +32,7 @@ On a public blockchain, anyone who knows your wallet address can watch your savi
 - **Goals with hidden amounts.** Each goal has its own encrypted balance. Its name and target stay in your browser.
 - **Deposits that do not give you away.** Make your money private when it arrives, and what you save from it later shows no amount. If you skip that, Blintra shows a round number, or your whole balance when that is small.
 - **One fair share.** Withdrawals are paid together. If a pool is short when a round is worked out, everybody in it gets the same fraction, however fast they are.
-- **Locks nobody can open early,** not you and not us. From 1 to 365 days. The amount stays encrypted, the end date is public.
+- **Locks nobody can open early,** not you and not us. From 1 to 365 days, also on money you already saved. The amount stays encrypted, the end date is public.
 - **Savings Planner and Reserve Check.** See how long a goal takes, and how much you can set aside and still pay your bills.
 
 ## Why not just a private wallet?
@@ -100,8 +100,8 @@ The live vault never lends money out, so a round there pays in full, minus a fee
 | A deposit can show a round amount instead of the exact one | [The public step](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d), then [the deposit](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87) | 100 made private, then a deposit without an amount. [What can weaken it](guide/privacy.md#what-someone-could-still-guess) |
 | The live vault runs this code | [Sourcify](https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), or run [`match.mjs`](contracts/ops/deploy/match.mjs) | A match |
 | The vault gives nobody, including us, a way to take or read savings | [Vault tests](contracts/test/open-vault.test.ts) | Strangers and the wallet that deployed the vault are refused |
-| The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 282 checks on 1 January 2027 |
-| The checks notice real faults | [We broke it on purpose](guide/security.md#we-broke-it-on-purpose) | 60 of 60 planted faults caught. The first run missed four, and that led to new tests |
+| The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 283 checks on 1 January 2027 |
+| The checks notice real faults | [We broke it on purpose](guide/security.md#we-broke-it-on-purpose) | 67 of 67 planted faults caught. The first run missed four, and that led to new tests |
 
 ## Limits
 

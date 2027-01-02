@@ -136,7 +136,15 @@
 .workspace .deposit-board .pool-overview strong {overflow-wrap:anywhere}
 .workspace .deposit-board .pool-overview .goal-row {border-bottom:1px solid var(--edge)}
 .workspace .reserve-check {margin-block:18px;overflow-wrap:anywhere}
-.savings-home:has(.goal-editor) .reserve-check {display:none}
+.savings-home:has(.goal-editor) :is(.reserve-check,.lock-saved) {display:none}
+.lock-saved select {max-width:100%;text-overflow:ellipsis}
+.lock-saved + .price-check {border-top:0}
+.workspace .lock-saved .secondary {color:var(--text)}
+.workspace .lock-saved > :is(p,.secondary):last-child {margin-bottom:10px}
+.workspace .savings-home :is(.goal-term + :is(p,.secondary),p[role=status] + .secondary) {margin-top:12px}
+.workspace .savings-home .receipt-result {margin-block:16px}
+.workspace .lock-question {margin-top:16px}
+.workspace .lock-question p {margin:0 0 8px;color:var(--text)}
 .workspace .reserve-check p {margin:10px 0;color:var(--quiet);font-size:15px;line-height:1.5}
 .workspace .reserve-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin:18px 0}
 .workspace .reserve-fields label {min-width:0;font-size:15px;font-weight:650}

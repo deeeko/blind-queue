@@ -14,6 +14,7 @@
 | 1 January | **Make it private.** Money can be made private when it arrives, so later deposits that fit inside it show no amount and take one confirmation instead of three. [How much this helps](the-maths.md#the-public-amount). Before release we attacked it, and [closed a way to send the same step twice](self-check.md#the-new-step-make-it-private) |
 | 1 January | The first screen now says what Blintra does and what it hides, in words we checked against the vault. A shared link shows a picture |
 | 1 January | An honest answer to [why not just a private wallet](for-judges.md#use-case), with the studies that speak against locks next to the ones that speak for them. A page on which anybody can try to open a real lock without a wallet is built and tested locally. It appears once that lock runs on the testnet |
+| 1 January | **Lock money already saved.** A lock can be started on any goal that holds money and has no lock yet, also after a refresh. Before release we attacked it, and [closed a way to end up with the wrong number of days](self-check.md#the-new-choice-lock-money-already-saved) |
 
 ## Next, on the testnet
 
@@ -53,7 +54,7 @@ The live vault cannot be changed. None of these lets anybody take money while th
 - **Prove one thing.** Show a landlord that your deposit fund holds at least one month's rent, without showing the amount.
 - **Hide the way in.** Collect many people's conversions into one, so a single public amount no longer points to one person.
 - **A nudge when new money arrives.** Making it private works today, but the saver has to think of it. The app could say "500 arrived and is public", without doing anything by itself.
-- **Fees without a link.** Let a service pay the network fee, so a saver does not need tBNB first. It must not become a new place that sees everything.
+- **Fees without a link.** Let a service pay the network fee, so a saver does not need tBNB first. BNB Chain [describes one for ordinary wallets](https://docs.bnbchain.org/bnb-smart-chain/developers/paymaster/overview/). It must not become a new place that sees everything.
 - **Gentle reminders.** "Your round is ready", without the message revealing that you save or how much.
 - **Yield, only if it stays private.** We will add it only if amounts, positions and redemptions stay encrypted all the way, and a loss is shared fairly. The equal share already exists for the day such a pool runs short.
 

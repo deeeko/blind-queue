@@ -22,7 +22,7 @@ import '../styles/dashboard.css'
 import '../styles/account-tools.css'
 import { deployment, receiptState } from '../logic/network'
 import { depositLimit } from '../logic/goal-deposit'
-import { inDays, LockControl, lowGas, MakePrivate, nameOf, PublicPart, StepNote, TestMoney, units, useLive, WithdrawSteps } from './Live'
+import { inDays, LockControl, LockSaved, lowGas, MakePrivate, nameOf, PublicPart, StepNote, TestMoney, units, useLive, WithdrawSteps } from './Live'
 import { RealLock } from './RealLock'
 import { shownAmount } from '../logic/public-amount'
 import { isEmergency } from '../logic/savings'
@@ -271,7 +271,7 @@ function TestnetDashboard() {
   const controls=<button className="plan-toggle" aria-pressed={!hidden} onClick={()=>{cover();conceal(hidden?undefined:'chosen')}}>
     <Icon name={hidden?'eye':'lock'}/>{hidden?'Show plan':'Hide plan'}
   </button>
-  const locker=live && goal && position && !chosen && !hidden && <LockControl live={live} position={position} days={goal.days} label={goal.plan.label} again={!!goal.released}/>
+  const locker=live && goal && position && !chosen && !hidden && <LockControl key={position.id+goal.days} live={live} position={position} days={goal.days} label={goal.plan.label} again={!!goal.released} time={account!.time}/>
   const goalCard=<GoalPanel key={'goal-'+revision} goals={goals} selected={selected} pick={i=>{choose('');pick(i)}} save={saveGoals} go={go}
     funding={live?{seen:!!account,saved:position && !chosen?position.flexible+position.locked:undefined,unlockAt:position && !chosen?position.unlockAt:0,over:!!account && !!position && account.time>=position.unlockAt,
       extra:locker}:undefined}/>
@@ -400,7 +400,7 @@ function TestnetDashboard() {
           {hidden?!chosen && <option value={selected}>Choose savings</option>:goals.map((g,i)=><option key={g.plan.label} value={i}>{g.plan.label}</option>)}
           {!goal && !chosen && !hidden && <option value={selected}>Choose savings</option>}
           {strangers.map(p=><option key={p.id} value={p.id}>{nameOf(p.id,[])}</option>)}
-        </select></label><span>{chosen||!goal||hidden?'':goal.days?live?position?.unlockAt?'Locked. New deposits to this goal stay flexible.':goal.id && !account?'Made for a lock of '+inDays(goal.days)+'. Show your numbers to see if it is running.':goal.released?'The last lock is over. This goal is not locked.':'Planned lock · '+inDays(goal.days)+'. Not locked until you start it after your deposit.':'Planned lock · '+inDays(goal.days)+' after funding. No early withdrawal or interest.':'Flexible'}</span></div>}
+        </select></label><span>{live && account && position?.unlockAt && (chosen||!hidden)?account.time>=position.unlockAt?'The lock has ended. Release the money in Withdrawals. New deposits stay flexible.':'Locked. New deposits to this goal stay flexible.':chosen||!goal||hidden?'':goal.days?live?goal.id && !account?'Made for a lock of '+inDays(goal.days)+'. Show your numbers to see if it is running.':goal.released?'The last lock is over. This goal is not locked.':'Planned lock · '+inDays(goal.days)+'. Not locked until you start it after your deposit.':'Planned lock · '+inDays(goal.days)+' after funding. No early withdrawal or interest.':live && goal.id && !account?'Made as a flexible goal. Show your numbers to see if a lock is running.':'Flexible'}</span></div>}
 
         {!ready ? <>{live && !hiding && <p>New here? After you connect, you can get 1,000 test USDCMock for free.</p>}<Button primary onClick={wallet}>Connect wallet</Button></> : <>
           {!visible && !moving && <p>{making?'Show your numbers to choose how much to make private.':'Show your wallet balance to choose an amount.'}{maybeNew?' If you have no USDCMock, you can get 1,000 for free after that.':''}</p>}
@@ -461,8 +461,10 @@ function TestnetDashboard() {
         <Panel className="planner savings-home">
           <div className="planner-head"><h2>Plan your savings</h2>{controls}</div>
           {live && ready && <button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : reveal()}><Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}</button>}
-          {note}
+          {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
           {!hidden && goalCard}
+          {live && account && !hidden && <LockSaved key={'lock-'+revision} live={live} account={account} goals={goals}/>}
+          {note}
           {!hidden && session.account && session.choice && <PlanCopy key={session.account+revision} copies={copies} wallet={session.choice.provider} account={session.account} goals={goals}/>}
           {!hidden && <ReserveCheck key={JSON.stringify([revision,selected,goal?.plan.label,String(goal?.plan.contribution)])} contribution={goal?.plan.contribution} fund={emergencyHeld} building={building} locking={locking}/>}
           <div className="plan-intro">
@@ -473,7 +475,7 @@ function TestnetDashboard() {
               <li><strong>Plan</strong><p>Check how much to set aside each week or month. <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Savings Planner <Icon name="arrow"/></button></p></li>
             </ul>
           </div>
-          <div className="plan-foot"><Icon name="lock"/><p>Unsaved plans clear on refresh or disconnect. Only a verified deposit can fund a goal or start a lock.</p></div>
+          <div className="plan-foot"><Icon name="lock"/><p>Unsaved plans clear on refresh or disconnect. Only a verified deposit can fund a goal. A lock starts only when you confirm it.</p></div>
         </Panel>
         <div className="plan-links page-tools"><button onClick={()=>go('Deposit')}>Deposit <Icon name="arrow"/></button><button onClick={()=>go('Dashboard')}>Back to dashboard</button></div>
       </> :

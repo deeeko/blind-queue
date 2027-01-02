@@ -15,7 +15,7 @@ Blintra has had a [check by its own builder](self-check.md) and no independent a
 | Libraries | `@fhevm/solidity` 0.14.9, `@openzeppelin/confidential-contracts` 0.5.3, `@openzeppelin/contracts` 5.6.1 |
 | Upgrades | None. A fix means a new vault |
 
-The first of the four files below had another name when the vault was deployed. Sourcify shows that version. Compiling this commit gives the same instructions but a different source record at the end, so the two hashes above will not come out equal. `match.mjs` compares the instructions and says so.
+The first of the four files below had another name when the vault was deployed. Sourcify lists it under today's name, as a match and not an exact match. Compiling this commit gives the same instructions but a different source record at the end, so the two hashes above will not come out equal. `match.mjs` compares the instructions and says so.
 
 | In scope | Lines | Job |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ The first of the four files below had another name when the vault was deployed. 
 | [`GoalVault.sol`](../contracts/contracts/GoalVault.sol) | 134 | Goals, locks per goal, refunds to the right goal |
 | [`BlintraVault.sol`](../contracts/contracts/BlintraVault.sol) | 126 | Public deposit limit, pause, steps anyone can call, the fixed addresses |
 
-**Not in scope:** the older council parts inside those files (`CouncilControl`, and the contracts `SavingsVault` and `GoalVault`), which the live vault does not contain, `VaultCouncil.sol` and `ReserveCheck.sol`, which are not live, and everything in `contracts/contracts/test`. The website in [`web/`](../web/src) is worth a review of its own, because whoever can change it can ask a saver for any signature. Its money code is [`vault-client.ts`](../web/src/logic/vault-client.ts). The newest part, `makePrivate`, never calls the vault. [What we found in it](self-check.md#the-new-step-make-it-private).
+**Not in scope:** the older council parts inside those files (`CouncilControl`, and the contracts `SavingsVault` and `GoalVault`), which the live vault does not contain, `VaultCouncil.sol` and `ReserveCheck.sol`, which are not live, and everything in `contracts/contracts/test`. The website in [`web/`](../web/src) is worth a review of its own, because whoever can change it can ask a saver for any signature. Its money code is [`vault-client.ts`](../web/src/logic/vault-client.ts). `makePrivate` never calls the vault. [What we found in it](self-check.md#the-new-step-make-it-private). The newest part, locking money already saved, does. [What we found there](self-check.md#the-new-choice-lock-money-already-saved).
 
 ## Who can call what
 

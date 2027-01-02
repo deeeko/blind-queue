@@ -3,6 +3,7 @@ import { AmountField, Button, Icon, Status, type Phase } from './ui'
 import { deployment, explorer, type Address } from '../logic/network'
 import { formatAmount, parseAmount } from '../logic/amount'
 import { above, nearlyAll, roundParts, roundUp } from '../logic/public-amount'
+import { isEmergency } from '../logic/savings'
 import type { Goal } from './AccountTools'
 import type { Lookup } from './Evidence'
 import type { Provider } from '../logic/wallet-read'
@@ -277,7 +278,7 @@ export function WithdrawSteps({ live, account, goals, released }: { live: Live; 
       <p>You cannot cancel a request. Round {String(round.id)} pays after it closes and a one-minute check. Come back when it closes and finish it, best within an hour. If a round stays unfinished longer, anyone can cancel it. Then your money returns to this goal without a fee.</p>
       <div className="withdraw-actions">
         <Button onClick={() => check(undefined)}>Back</Button>
-        <Button primary disabled={live.busy} onClick={() => { const { source: s, amount } = review; check(undefined); void live.run((v, tell) => v.ask(s.id, amount, tell)) }}>Confirm request</Button>
+        <Button primary disabled={live.busy} onClick={() => { const { source: s, amount } = review; check(undefined); void live.run((v, tell) => v.ask(s, amount, tell)) }}>Confirm request</Button>
       </div>
     </> : !source ? <p>{account.asks.length || account.owed ? 'Nothing else is available to withdraw.' : 'Nothing to withdraw right now.'}</p> : <>
       {sources.length > 1 && <div className="plan-links"><label>Goal <select value={source.id} onChange={e => choose(e.target.value)}>
@@ -292,19 +293,50 @@ export function WithdrawSteps({ live, account, goals, released }: { live: Live; 
   </>
 }
 
-export function LockControl({ live, position, days, label, again }: { live: Live; position: Position; days: number; label: string; again: boolean }) {
+export function LockControl({ live, position, days, label, again, time }: { live: Live; position: Position; days: number; label: string; again: boolean; time: number }) {
   const [asking, ask] = useState(false)
+  const [back, cancel] = useState(false)
   if (!days || position.unlockAt || !position.flexible) return null
   const term = inDays(days)
   return asking ? <>
-    <p role="alert">Lock all {units(position.flexible)} USDCMock in “{label}” for {term}? You can’t withdraw early. Later deposits to this goal stay unlocked. A lock pays no interest.</p>
+    <div role="alert" className="lock-question">
+      <p><strong>Lock all {units(position.flexible)} USDCMock in “{label}” for {term}, until about {new Date((time + days * 86400) * 1000).toLocaleDateString(undefined, { dateStyle: 'long' })}?</strong></p>
+      <p>You can’t withdraw early, not even in an emergency. Others can see when the lock ends. The amount stays encrypted.</p>
+    </div>
     <div className="plan-links">
       <Button disabled={live.busy} onClick={() => { ask(false); void live.run((v, tell) => v.lock(position, days, tell)) }}>Confirm lock</Button>
-      <Button onClick={() => ask(false)}>Cancel</Button>
+      <Button autoFocus onClick={() => { ask(false); cancel(true) }}>Cancel</Button>
     </div>
   </> : <>
-    <p role="status">{again ? <><strong>The last lock is over.</strong> This money can be withdrawn, or you can lock it again.</> :
-      <><strong>Not locked yet.</strong> This money can still be withdrawn. Start the lock to keep it in until it ends.</>}</p>
-    <Button disabled={live.busy} onClick={() => ask(true)}><Icon name="lock" />Start the {days}-day lock</Button>
+    {!live.busy && <p role="status">{again ? <><strong>The last lock is over.</strong> This money can be withdrawn, or you can lock it again.</> :
+      <><strong>Not locked yet.</strong> This money can still be withdrawn. Start the lock to keep it in until it ends.</>}</p>}
+    <Button autoFocus={back} disabled={live.busy} onClick={() => ask(true)}><Icon name="lock" />Start the {days}-day lock</Button>
   </>
+}
+
+/** A planned lock has its own button. This one is for money whose plan is gone, and for goals that were made flexible. */
+export function LockSaved({ live, account, goals }: { live: Live; account: Account; goals: Goal[] }) {
+  const [chosen, choose] = useState('')
+  const [typed, type] = useState('')
+  const free = account.positions.filter(p => p.flexible > 0n && !p.unlockAt && !goals.find(g => g.id === p.id)?.days)
+  // With several goals the saver has to choose, because a lock on the wrong one cannot be undone.
+  const position = free.length === 1 ? free[0] : free.find(p => p.id === chosen)
+  const days = /^[1-9]\d{0,2}$/.test(typed) && Number(typed) <= 365 ? Number(typed) : 0
+  if (!free.length) return null
+  const named = position && goals.find(g => g.id === position.id)?.plan.label
+  return <details className="price-check lock-saved" open={!goals.length}>
+    <summary>Lock money already saved <Icon name="down" /></summary>
+    {free.length === 1 ? <div className="goal-row"><span>{nameOf(free[0].id, goals)}</span><strong>{units(free[0].flexible)} USDCMock</strong></div> :
+      <label>Savings to lock <select value={position?.id ?? ''} onChange={e => choose(e.target.value)}>
+        <option value="">Choose savings</option>
+        {free.map(p => <option key={p.id} value={p.id}>{nameOf(p.id, goals)} · {units(p.flexible)}</option>)}
+      </select></label>}
+    {position && <>
+      {!named ? <p>This page doesn’t know what this money is for. If it could be your emergency fund, {goals.length ? 'don’t lock it yet. To see its name, open this page in a new tab and restore your plan there.' : 'restore your plan first, under “Keep plans on this device”.'}</p> :
+        isEmergency(named) && <p>Keep this goal flexible. A lock prevents early access, even in an emergency.</p>}
+      <label>How many days <input inputMode="numeric" aria-invalid={!!typed && !days} aria-describedby="lock-days" value={typed} onChange={e => type(e.target.value)} /></label>
+      {days ? <LockControl key={position.id + days} live={live} position={position} days={days} label={nameOf(position.id, goals)} again={false} time={account.time} /> :
+        <p id="lock-days" role="status">Choose 1 to 365 whole days.</p>}
+    </>}
+  </details>
 }

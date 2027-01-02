@@ -47,7 +47,9 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online f
 
 **Why save here if there is no interest?** For privacy and discipline: goals, locks and a planner. The vault does not lend or invest, so there is nothing to pay interest from, and we will not pretend otherwise. [Yield is on the roadmap](roadmap.md#ideas-we-want-to-build) only if it can stay private.
 
-**How would it earn money?** Not decided. The 1/256 fee stays in the vault and nobody can take it out, including us. There is no Blintra token.
+**How would it earn money?** Not decided, and today it earns nothing. The 1/256 fee stays in the vault and nobody can take it out, including us. There is no Blintra token, we collect no data that could be sold, and the vault does not lend.
+
+One way would be a small withdrawal fee, fixed in a new vault so that nobody can raise it later. As an example, 1,000 savers who each withdraw 100 a month would pay about 390 a month at today's 1/256. Costs come off that first: an audit, a licence and hosting. Zama's [published plan](https://docs.zama.org/protocol/zama-protocol-litepaper) also has a protocol fee of $0.50 for checking one encrypted input, down to $0.005 for heavy users. At the highest price that is more than our fee on a withdrawal of 100, so small withdrawals would only work at the lower prices.
 
 ### Privacy
 
@@ -65,6 +67,8 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online f
 
 **And somebody who saves every week?** That is where the order matters most. In our example of twelve weekly deposits, making money private only when it is needed leaves 3.5 of 125 possible amounts on average, and sometimes only one. Making all of it private when it arrives leaves all 125, as long as nothing is converted back. [The table](the-maths.md#the-public-amount).
 
+**What are you doing about the things people can still guess?** Most guesses start at the step that turns public money into private money. So the app offers to make everything private when it arrives, and otherwise suggests a round amount. Next we want to collect many people's conversions into one step, and remind you when new public money arrives. Both are [ideas on the roadmap](roadmap.md#ideas-we-want-to-build), not built. Your address, the time of each step, how many goals you have and when a lock ends will stay visible.
+
 **What if only a few people use it?** Then guessing is easier. Encryption still hides each amount, but there are fewer people to hide among. Only more savers fix that.
 
 **Why this kind of encryption, and not zero-knowledge proofs?** A zero-knowledge proof lets you prove something about a number you know. Here the contract has to add up numbers from many people that nobody may know in full. Fully homomorphic encryption can do that.
@@ -76,6 +80,8 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online f
 **Is it real or a demo?** The vault, the encryption and the transactions are real, on a test network with test money. Sample pages say that they are samples. [What is real](../README.md#what-is-real-and-what-is-not).
 
 **How many people have used it?** One wallet, ours. On 1 January 2027 the vault itself had counted 4 deposits and 4 requests, and all of them were our own. [`usage.mjs`](../scripts/usage.mjs) reads the public steps and prints the totals for anybody, without addresses. It also names any part of the chain it could not read.
+
+**Could somebody without crypto experience use this?** Not easily today. You need a wallet, a little tBNB and 10 to 15 minutes, and getting tBNB with a new wallet means asking for it in a chat. What already helps: planning works without a wallet, a new wallet is told its next step, and once your money is private, a deposit takes one confirmation instead of three. Next, we want to watch three people try it without help. Later, a service could pay the network fee. BNB Chain [describes one for ordinary wallets](https://docs.bnbchain.org/bnb-smart-chain/developers/paymaster/overview/). We have not built that, and it would see each step that it pays for.
 
 **What does it cost to use?** On the testnet, the whole journey of eight transactions cost about 0.0007 tBNB. Blintra adds 1/256 of each payout, about 0.39%.
 

@@ -100,6 +100,8 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
   const past = new Set<bigint>()
   const kinds = new Map<string, string>()
   const seen = (hash: Hex, state: 'pending' | 'success' | 'failed' | 'replaced', was?: Hex) => report(hash, state, kinds.get((was ?? hash).toLowerCase()), was)
+  // The newest block that holds a step of this wallet.
+  let newest = 0n
   let closed = false
   let trusted: Promise<void> | undefined
   let engine: Promise<Cipher> | undefined
@@ -158,6 +160,8 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
     let page
     do { page = await next(); rows.push(...page.rows) } while (page.more)
     const { blockNumber } = page
+    // A node that does not know this wallet's last step yet would call locked money free. read() asks again.
+    if (blockNumber < newest) throw Error('The node is behind')
     await Promise.all((await notes(sentOff, owner)).map(async hash => {
       const receipt = await client.getTransactionReceipt({ hash }).catch(() => undefined)
       if (receipt) await file(hash, receipt)
@@ -221,6 +225,14 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       if (known <= sent) return false
     }
     return true
+  }
+  /** The goal still holds what the screen showed. A node can be a block behind, so a difference counts only when it stays. */
+  async function unchanged(source: Position) {
+    for (let turn = 0; turn < 3; turn++) {
+      if (turn) await wait(1200)
+      if (await client.readContract({ address: vault, abi: vaultAbi, functionName: 'goalBalance', args: [source.id], account: owner }) === source.handle) return true
+    }
+    return false
   }
   /** Neither waiting nor carried out, as far as the network knows. A node hears of a new transaction a moment late, so it is asked for a while. */
   async function unknown(hash: Hex, turns: number) {
@@ -296,6 +308,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
     if (cancelled) throw new Stop('You cancelled this step in your wallet, so it changed nothing.')
     if (!same && !mined) throw new Stop(unsure, false, true)
     if (receipt.status !== 'success') throw new Stop('The network rejected this step. Your savings did not change. The fee was spent.')
+    if (receipt.blockNumber > newest) newest = receipt.blockNumber
     return receipt
   }
   async function act(call: Call, tell: Tell, text: string) {
@@ -501,12 +514,16 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       const text = await early.check()
       return early.passed ? 'Your earlier deposit arrived, and your private savings went up by exactly its amount. What you entered after it was not sent.' : text
     },
-    async ask(goal: Hex, amount: bigint, tell: Tell) {
+    async ask(source: Position, amount: bigint, tell: Tell) {
       // The vault adds a second request to the first one, so the same request must not go twice either.
       if (await queued()) throw new Stop(inLine)
       tell(locking)
+      // The vault pays what the goal still holds, and that is nothing once another window has locked it.
+      if (!await unchanged(source)) throw new Stop(changed)
       const [handle, proof] = await sealed(vault, amount)
-      await act({ address: vault, abi: vaultAbi, functionName: 'requestGoal', args: [goal, handle, proof] }, tell, 'Asking to withdraw.')
+      // Encrypting takes a while, so look again.
+      if (!await unchanged(source)) throw new Stop(changed)
+      await act({ address: vault, abi: vaultAbi, functionName: 'requestGoal', args: [source.id, handle, proof] }, tell, 'Asking to withdraw.')
       return 'Request sent. Your money is set aside in this round.'
     },
     async finish(tell: Tell) {
@@ -522,8 +539,13 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       return kept
     },
     async lock(position: Position, days: number, tell: Tell) {
-      await act({ address: vault, abi: vaultAbi, functionName: 'lockGoal', args: [position.id, position.handle, days] }, tell, 'Starting the lock.')
-      return 'Locked for ' + days + (days === 1 ? ' day.' : ' days.')
+      // A first lock that still waits would win, with its own days, and nobody can undo it.
+      if (await queued()) throw new Stop(inLine)
+      const { blockNumber } = await act({ address: vault, abi: vaultAbi, functionName: 'lockGoal', args: [position.id, position.handle, days] }, tell, 'Starting the lock.')
+      // A wallet that passes steps on through its own contract can report success although nothing was locked.
+      const terms = await patient(() => client.readContract({ address: vault, abi: vaultAbi, functionName: 'goalTerms', args: [owner, position.id], blockNumber })).catch(() => { throw new Stop(unsure, false, true) })
+      if (!terms[1]) throw new Stop('Your wallet finished this step, but the lock did not start. Show your numbers before you repeat it.', false, true)
+      return 'The savings you chose are locked for ' + days + (days === 1 ? ' day.' : ' days.')
     },
     async release(goal: Hex, tell: Tell) {
       await act({ address: vault, abi: vaultAbi, functionName: 'releaseGoal', args: [goal] }, tell, 'Releasing the lock.')

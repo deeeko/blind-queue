@@ -19,7 +19,7 @@ const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts',
 
 // Behaviour tests only, closest to the live vault first. Comparing code hashes would catch every fault for a boring reason.
 const behaviour = ['open-vault', 'goal-vault', 'attack', 'flow', 'private-account', 'vault', 'wrapper', 'random']
-const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10', sixth: 'two paydays', seventh: 'can stop says where' }
+const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10', sixth: 'two paydays', seventh: 'can stop says where', eighth: 'already saved can be locked' }
 
 export const faults = [
   // Money
@@ -90,6 +90,20 @@ export const faults = [
     find: 'blockNumber: head > since ? head : since }).catch(() => owner)', put: "blockTag: 'latest' }).catch(() => owner)" },
   { id: 'unchecked-vault', area: 'App', file: C, what: 'The app works with a vault whose code is not the reviewed one', run: 'fourth',
     find: '!found || keccak256(found) !== target.runtimeHash', put: '!found' },
+  { id: 'other-goal-locked', area: 'App', file: L, what: 'A lock goes to another goal than the one that was chosen', run: 'eighth',
+    find: '<LockControl key={position.id + days} live={live} position={position}', put: '<LockControl key={position.id + days} live={live} position={free[0]}' },
+  { id: 'picked-for-you', area: 'App', file: L, what: 'With several goals, the app picks the one to lock by itself', run: 'eighth',
+    find: 'free.find(p => p.id === chosen)', put: '(free.find(p => p.id === chosen) ?? free[0])' },
+  { id: 'lock-unseen-money', area: 'App', file: C, what: 'A lock also takes money that arrived after the amount was shown', run: 'eighth',
+    find: 'args: [position.id, position.handle, days]', put: "args: [position.id, await client.readContract({ address: vault, abi: vaultAbi, functionName: 'goalBalance', args: [position.id], account: owner }), days]" },
+  { id: 'second-lock', area: 'App', file: C, what: 'A second lock can be sent while the first one waits, and the first one wins with other days', run: 'eighth',
+    find: 'nobody can undo it.\n      if (await queued()) throw new Stop(inLine)\n', put: 'nobody can undo it.\n' },
+  { id: 'hollow-lock', area: 'App', file: C, what: 'The app says "Locked" for a wallet that reports success without locking anything', run: 'eighth',
+    find: 'if (!terms[1]) throw', put: 'if (!terms) throw' },
+  { id: 'behind-node', area: 'App', file: C, what: 'A node that does not know the lock yet makes the app call locked money free', run: 'eighth',
+    find: 'if (blockNumber < newest) throw', put: 'if (blockNumber < 0n) throw' },
+  { id: 'older-screen', area: 'App', file: C, what: 'A withdrawal from an old screen is called "set aside" although another window has locked the money', run: 'eighth',
+    find: '=== source.handle) return true', put: "!== '0x') return true" },
   { id: 'more-than-agreed', area: 'App', file: C, what: 'Making a part private takes the whole public balance', run: 'seventh',
     find: "hide(amount, 'this amount', 2, tell)", put: "hide(start.plain, 'this amount', 2, tell)" },
   { id: 'signature-too-late', area: 'App', file: C, what: 'Money is made private before the saver has given permission to read it', run: 'sixth',

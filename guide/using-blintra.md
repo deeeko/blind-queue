@@ -63,7 +63,15 @@ Our own wallet has [done this on the public testnet](https://testnet.bscscan.com
 
 ## Locking a goal
 
-Only a goal you created as **Locked** can be locked, and you cannot change that after the first deposit. **Choosing Locked only plans the lock. Your money is not locked until you start it.** Right after the deposit, choose **Start the 30-day lock** (with your number of days) and **Confirm lock**. You find the same button in **Savings** later, after **Show my numbers**. The button needs the goal's plan, which clears when you refresh, close the tab or disconnect. So after your first deposit, save a copy with **Keep plans on this device** in Savings, and choose **Restore copy** when you come back. Without it you can still release and withdraw the money, but the app cannot start a lock on it. The lock covers the money in the goal at that moment. Later deposits stay flexible. Nobody can open a lock early, including you and us. When it ends, choose **Release to this goal** in Withdrawals. Then withdraw as usual, or lock the money again in Savings.
+A lock keeps the money in a goal until a date you choose, 1 to 365 days away. **Nobody can open it early, including you and us.** Keep money you may need in an emergency in a flexible goal.
+
+**With a goal you created as Locked.** Choosing Locked only plans the lock. Your money is not locked until you start it. Right after the deposit, choose **Start the 30-day lock** (with your number of days), check the amount and the end date, then choose **Confirm lock**. You find the same button in **Savings** later, after **Show my numbers**.
+
+**With money you already saved.** This works for a goal you created as Flexible, and also when the plan is gone after a refresh. In **Savings** choose **Show my numbers**, open **Lock money already saved**, choose the goal and enter the days.
+
+After a refresh the page shows a short number instead of the goal's name. If that money could be your emergency fund, find out first: save a copy with **Keep plans on this device** after each new goal's first deposit, and choose **Restore copy** when you come back.
+
+A lock covers the money that is in the goal when it starts. Later deposits stay flexible. Others can see when it starts and ends. The amount stays encrypted. When it ends, choose **Release to this goal** in Withdrawals. Then withdraw as usual, or lock the money again.
 
 ## When something goes wrong
 
@@ -80,6 +88,8 @@ Only a goal you created as **Locked** can be locked, and you cannot change that 
 | Your wallet still has an earlier step waiting on the network | Nothing was sent. Let the earlier step finish, or speed it up in your wallet, then try again. |
 | Your money is private now. This page could not check your private balance yet | The step worked. Only the check afterwards did not. Choose **Show my numbers** to see your private balance, and do not repeat the step before that. |
 | The network has not confirmed this step for good yet | It is probably done, but the network can still take it back. Wait a minute and choose **Show my numbers**. Repeat it only if the money is still public. |
+| Your balance changed. Enter the amount again | Nothing was sent. Your goal or your wallet is not what this page last showed, for example because you locked the goal or moved money in another window. Look at the new numbers first. |
+| Your wallet finished this step, but the lock did not start | Your wallet reported success, but the vault has no lock for this goal. Your money is still free. Choose **Show my numbers** before you try again. |
 | Encryption is not available right now | Zama's service did not respond. Nothing was sent. Try later. |
 | Your savings have no name after a refresh | Names live in your browser tab. The money is safe. Before you close or refresh, open **Keep plans on this device** in Savings and choose **Save copy**. Your wallet asks for two free signatures: one to lock the copy, one to check that it will open again. Afterwards, connect the same wallet and choose **Restore copy**. |
 | You sent private tokens straight to the vault's address | They cannot be returned. The vault only records money that arrives through a deposit, so always save with **Deposit** in the app. |

@@ -38,7 +38,8 @@ async function bench() {
   const owner = saver.account.address.toLowerCase();
   const swap: [string, string][] = [[TOKEN, token.address], [PLAIN, plain.address], ['0x' + '1'.repeat(40), vault.address],
     ['0x' + '2'.repeat(64), keccak256(await pub.getCode({ address: vault.address }))]];
-  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, other: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, lag: false, opened: 0, skew: 0n, coins: 0n, fork: false, armed: false, blank: false, forget: false, otherBlock: undefined as undefined | { number: string, hash: string }, swaps: [] as string[], meanwhile: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[] };
+  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, other: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, lag: false, behind: false, blind: false, opened: 0, skew: 0n, coins: 0n, fork: false, armed: false, blank: false, forget: false, otherBlock: undefined as undefined | { number: string, hash: string }, swaps: [] as string[], meanwhile: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[] };
+  let mined = false;
   async function answer(method: string, params: any[] = []) {
     if (method === 'eth_chainId') return world.chain;
     if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [owner];
@@ -88,6 +89,14 @@ async function bench() {
         if (found) world.blank = false;
         return { jsonrpc: '2.0', id, result: null };
       }
+      if (world.blind && method === 'eth_call' && params[0].data.startsWith(toFunctionSelector('goalTerms(address,bytes32)')))
+        return { jsonrpc: '2.0', id, error: { code: -32000, message: 'missing trie node' } };
+      // A node that has not heard of the newest block yet, asked once.
+      if (world.behind && method === 'eth_getBlockByNumber' && params[0] === 'latest' && mined) {
+        mined = false;
+        const top = BigInt(await answer('eth_blockNumber') as string);
+        return { jsonrpc: '2.0', id, result: await answer(method, ['0x' + (top - 1n).toString(16), params[1]]) };
+      }
       // Public nodes keep the balances of old blocks for about a minute only.
       if (world.forget && /^(eth_call|eth_getTransactionCount)$/.test(method) && /^0x/.test(params[1]) && BigInt(params[1]) + 2n < BigInt(await answer('eth_blockNumber') as string))
         return { jsonrpc: '2.0', id, error: { code: -32000, message: 'missing trie node' } };
@@ -132,6 +141,7 @@ async function bench() {
       if (swap === 'more') return { result: await answer(method, [{ ...params[0], data: params[0].data.slice(0, 74) + 'f'.repeat(64) }]) };
       if (swap) return { result: await resend(params[0], swap) };
       const result = await answer(method, params);
+      if (method === 'eth_sendTransaction') mined = true;
       return world.lose && method === 'eth_sendTransaction' ? { error: { code: -32603, message: 'connection lost' } } : { result };
     } catch (e) { return { error: failure(e) }; }
   });
@@ -1091,7 +1101,8 @@ test('live screens: the planner starts from real savings and the reserve check c
   await reserve.locator('summary').click();
   await reveal();
   await click('Start the 30-day lock');
-  await says(/Later deposits to this goal stay unlocked\./);
+  await says(/^Lock all .* for 30 days, until about /);
+  await says('You can’t withdraw early, not even in an emergency. Others can see when the lock ends. The amount stays encrypted.');
   await s.fits();
 
   // After a refresh the balances have no names. Picking one on Deposit must not change what Savings says about a goal.
@@ -1279,6 +1290,234 @@ test('live screens: a visitor without a wallet checks a real lock, and every dou
   assert.equal(await page.getByRole('button', { name: 'Show the amount' }).count(), 0);
   assert.deepEqual(world.prompts, [], 'No wallet is ever asked');
   assert.ok(await pub.getBlockNumber() > 0n);
+  await s.end();
+});
+
+test('live screens: money already saved can be locked after a refresh, and never the wrong goal', async () => {
+  const s = await bench();
+  const { world, page, click, says, at, reveal, vault, token, plain, owner, saver, fhevm } = s;
+  const me = { account: saver.account }, goal = (c: string) => '0x' + c.repeat(64) as any, box = page.locator('.lock-saved');
+  const save = async (id: string, n: number) => {
+    const e = await fhevm.helpers.encryptUint64({ contractAddress: token.address, userAddress: owner, value: usd(n) });
+    await token.write.confidentialTransferAndCall([vault.address, e.externalEuint64, e.inputProof, '0x474f414c' + id.slice(2)], me);
+  };
+  const ends = async (id: string) => Number((await vault.read.goalTerms([owner, id as any]))[1]), sent = () => world.data.length;
+  await plain.write.mint([owner, usd(400)]);
+  await plain.write.approve([token.address, usd(200)], me);
+  await token.write.wrap([owner, usd(200)], me);
+  await save(goal('a'), 25);
+  await save(goal('b'), 40);
+
+  // The plans are gone. Nothing is offered before the numbers show, and nothing is chosen for the saver.
+  await s.connect();
+  await at('Savings');
+  assert.equal(await box.count(), 0);
+  await reveal();
+  await says('Lock money already saved');
+  const choice = page.getByLabel('Savings to lock'), days = page.getByLabel('How many days');
+  assert.equal(await choice.inputValue(), '');
+  assert.equal(await days.count(), 0);
+  await s.picture('27-lock-saved');
+  await choice.selectOption(goal('b'));
+  await says('This page doesn’t know what this money is for.');
+  for (const wrong of ['', '0', '366', '-3', '1.5', '30 days']) {
+    await days.fill(wrong);
+    await says('Choose 1 to 365 whole days.');
+    assert.equal(await box.getByRole('button').count(), 0, 'No lock for ' + wrong);
+  }
+  await days.fill('30');
+  await click('Start the 30-day lock');
+  await says(/^Lock all 40\.00 USDCMock in “Savings 0xbbbbbb…” for 30 days, until about /);
+  await says('You can’t withdraw early, not even in an emergency. Others can see when the lock ends. The amount stays encrypted.');
+  const asked = await box.innerText(), focused = () => page.evaluate(() => document.activeElement?.textContent);
+  assert.equal(await focused(), 'Cancel', 'The safe answer is the one under the finger');
+  await page.keyboard.press('Enter');
+  assert.equal(await focused(), 'Start the 30-day lock');
+  await click('Start the 30-day lock');
+  await s.picture('28-lock-saved-confirm');
+  await s.fits();
+  // Another choice starts again, so an old question never confirms a new lock.
+  await days.fill('3');
+  assert.equal(await page.getByRole('button', { name: 'Confirm lock' }).count(), 0);
+  await days.fill('30');
+  const before = sent();
+  await click('Start the 30-day lock');
+  world.refuse = 'eth_sendTransaction';
+  await page.setViewportSize({ width: 360, height: 740 });
+  await click('Confirm lock');
+  await page.locator('.receipt-result[role=alert]').waitFor();
+  assert.ok(await page.locator('.receipt-result').evaluate((e: HTMLElement) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'On a phone the answer is in view');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  assert.equal(await ends(goal('b')), 0, 'Declined in the wallet, so nothing is locked');
+  world.refuse = 'eth_signTypedData';
+  await page.reload();
+  await s.connect();
+  await at('Savings');
+  await click('Show my numbers');
+  await says('Balance unavailable. Try again.');
+  world.refuse = '';
+  await reveal();
+  // While a first lock waits on the network, a second one with other days is not sent. The first would win.
+  await choice.selectOption(goal('b'));
+  await days.fill('3');
+  await click('Start the 3-day lock');
+  await s.automine(false);
+  await saver.sendTransaction({ to: owner, value: 0n });
+  await click('Confirm lock');
+  await says('Your wallet still has an earlier step waiting on the network. Let it finish, or speed it up in your wallet. Nothing was sent.');
+  assert.equal(sent(), before + 1, 'only the declined one');
+  await s.automine(true);
+  await s.skip(1);
+  // A wallet that reports success although the lock did not start is not believed.
+  await reveal();
+  await choice.selectOption(goal('b'));
+  await days.fill('3');
+  await click('Start the 3-day lock');
+  world.swaps = ['hollow'];
+  await click('Confirm lock');
+  await says('Your wallet finished this step, but the lock did not start. Show your numbers before you repeat it.');
+  assert.equal(await ends(goal('b')), 0);
+  await reveal();
+  await choice.selectOption(goal('b'));
+  await days.fill('30');
+  await click('Start the 30-day lock');
+  // The node that answers right after the lock does not know it yet.
+  world.behind = true;
+  await page.getByRole('button', { name: 'Confirm lock' }).dblclick();
+  await says('Locked for 30 days.');
+  await page.getByRole('button', { name: 'Hide my numbers' }).first().waitFor();
+  world.behind = false;
+  assert.doesNotMatch(await page.locator('main').innerText(), /0xbbbbbb/, 'Locked money is never offered as free');
+  assert.equal(sent(), before + 3, 'one declined, one hollow, one real');
+  const end = await ends(goal('b'));
+  assert.ok(Math.abs(end - 30 * 86400 - Number((await s.pub.getBlock()).timestamp)) < 900);
+  const dates = await page.evaluate((t: number) => [t, t - 900].map(x => new Date(x * 1000).toLocaleDateString(undefined, { dateStyle: 'long' })), end);
+  assert.ok(dates.some((d: string) => asked.includes('until about ' + d + '?')), 'The question names the real end');
+  assert.equal(await ends(goal('a')), 0, 'The other goal stays free');
+
+  // One goal is left. It stands there with its amount, and the days of the last lock are gone.
+  await reveal();
+  await s.picture('29-lock-saved-one');
+  assert.match(await box.innerText(), /Savings 0xaaaaaa….*\s25\.00 USDCMock/);
+  assert.equal(await days.inputValue(), '');
+  await days.fill('400');
+  await s.picture('31-lock-saved-wrong');
+  await days.fill('7');
+  await page.getByRole('button', { name: 'Start the 7-day lock' }).waitFor();
+  await s.picture('32-lock-saved-start');
+  await s.away();
+  assert.equal(await box.count(), 0, 'Another tab hides it');
+  await click('Show plan');
+  await reveal();
+  assert.equal(await days.inputValue(), '', 'and forgets what was typed');
+  // Money that arrived after the numbers were shown is never locked by surprise.
+  await days.fill('7');
+  await save(goal('a'), 5);
+  await click('Start the 7-day lock');
+  await click('Confirm lock');
+  await page.locator('.receipt-result[role=alert]').waitFor();
+  assert.equal(await ends(goal('a')), 0);
+  // A lock that was started in another window is not started twice.
+  await reveal();
+  await days.fill('7');
+  await vault.write.lockGoal([goal('a'), await vault.read.goalBalance([goal('a')], me), 1], me);
+  const first = await ends(goal('a'));
+  await click('Start the 7-day lock');
+  await click('Confirm lock');
+  await page.locator('.receipt-result[role=alert]').waitFor();
+  assert.equal(await ends(goal('a')), first);
+  await reveal();
+  assert.equal(await box.count(), 0, 'Nothing is left to lock');
+
+  // A goal that was made flexible can be locked later, and an old copy of its plan never calls it free.
+  await click('Hide my numbers');
+  await s.goal('Emergency fund');
+  await at('Deposit');
+  await reveal();
+  await page.locator('.deposit-board select').first().selectOption({ label: 'Emergency fund' });
+  await page.locator('#amount').fill('60');
+  await page.locator('form button[type=submit]').click();
+  await says('Deposited.');
+  await at('Savings');
+  await says('Made as a flexible goal · Show your numbers to see the balance');
+  await page.getByText('Keep plans on this device').click();
+  page.once('dialog', (dialog: any) => dialog.accept());
+  await click('Save copy');
+  await says('Encrypted copy saved.');
+  await reveal();
+  await page.getByText('Lock money already saved').click();
+  await says('Keep this goal flexible. A lock prevents early access, even in an emergency.');
+  // A screen that is older than a lock in another window never promises money that is locked.
+  await at('Withdrawals');
+  await reveal();
+  await page.locator('#amount').fill('60');
+  await page.locator('form button[type=submit]').click();
+  const { id } = await s.held(2n);
+  await vault.write.lockGoal([id, await vault.read.goalBalance([id], me), 1], me);
+  const held = sent();
+  await click('Confirm request');
+  await says('Your balance changed. Enter the amount again.');
+  assert.equal(sent(), held);
+  await s.skip(86400 + 1);
+  await vault.write.releaseGoal([id], me);
+  // The same while the amount is still being encrypted.
+  await reveal();
+  await page.locator('#amount').fill('60');
+  await page.locator('form button[type=submit]').click();
+  world.meanwhile = async () => vault.write.lockGoal([id, await vault.read.goalBalance([id], me), 1], me);
+  await click('Confirm request');
+  // The same message stood there before, so this waits until the other window has locked the money.
+  for (let n = 0; world.meanwhile; n++) { assert.ok(n < 150, 'the amount was never encrypted'); await page.waitForTimeout(100); }
+  await says('Your balance changed. Enter the amount again.');
+  assert.equal(sent(), held);
+  assert.ok(await ends(id) > 0);
+  await s.skip(86400 + 1);
+  await vault.write.releaseGoal([id], me);
+  await at('Savings');
+  await reveal();
+  await page.getByText('Lock money already saved').click();
+  await days.fill('1');
+  await click('Start the 1-day lock');
+  await says(/in “Emergency fund” for 1 day, until about/);
+  // If the lock cannot be read back, the app does not claim it.
+  world.blind = true;
+  await s.picture('30-lock-saved-emergency');
+  await click('Confirm lock');
+  await says('We can’t tell yet whether this went through. Check your wallet’s activity before you try again.');
+  world.blind = false;
+  await reveal();
+  await says(/^Locked until .* · 60\.00 USDCMock saved$/);
+  await at('Deposit');
+  await reveal();
+  await says('Locked. New deposits to this goal stay flexible.');
+  await s.connect();
+  await at('Savings');
+  await page.getByText('Keep plans on this device').click();
+  await click('Restore copy');
+  await page.getByLabel('Selected savings goal').waitFor();
+  await says('Made as a flexible goal · Show your numbers to see the balance');
+  await at('Deposit');
+  await says('Made as a flexible goal. Show your numbers to see if a lock is running.');
+  await reveal();
+  await says('Locked. New deposits to this goal stay flexible.');
+  // Money without a name says it too, and a lock that is over is never called running.
+  await page.locator('.deposit-board select').first().selectOption(goal('b'));
+  await says('Locked. New deposits to this goal stay flexible.');
+  await s.skip(86400 + 1);
+  await page.locator('.deposit-board select').first().selectOption({ label: 'Emergency fund' });
+  await reveal();
+  await says('The lock has ended. Release the money in Withdrawals. New deposits stay flexible.');
+  // After a short lock the goal is flexible again, and the next term is a free choice.
+  await at('Withdrawals');
+  await reveal();
+  await click('Release to this goal');
+  await says('Released to the same goal.');
+  await at('Savings');
+  await reveal();
+  await page.getByText('Lock money already saved').click();
+  await days.fill('20');
+  await page.getByRole('button', { name: 'Start the 20-day lock' }).waitFor();
+  assert.deepEqual(world.errors, []);
   await s.end();
 });
 

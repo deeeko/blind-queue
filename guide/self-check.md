@@ -57,6 +57,21 @@ Later on 1 January we added a way to [make money private when it arrives](using-
 
 Our tests had gaps too. Some checks could have been removed without any test noticing. Each now has a test, and a [planted fault](security.md#we-broke-it-on-purpose) that proves the test works.
 
+## The new choice: Lock money already saved
+
+Later the same day the app learned to [lock money that is already in a goal](using-blintra.md#locking-a-goal), also after a refresh. The vault always allowed this, and it did not change. Before publishing it we attacked the change from four sides: the money, the privacy, the person using it, and damage to what already worked. Then we tried to disprove every finding. We found no way for anybody else to lock, move or read your savings through it. These were real, and they are fixed:
+
+| What was wrong | How it could hurt | What we did |
+| --- | --- | --- |
+| **A second lock could be sent while the first one still waited** | The first one wins, and nobody can undo it. You could agree to 3 days and be locked for 30 | The app refuses a new lock while an earlier step waits |
+| **A withdrawal could be asked from an old screen** | If you had locked the goal in another window, the app still said that your money was set aside. Nothing was, and the network fee was spent. This was older than the new choice | The app first compares the goal with what the screen showed |
+| **Locked money could look free for a moment** | Public nodes can be one block behind. Right after a lock, the page could say "not locked yet". This was older too | The app refuses an answer from before your own last step, and asks again |
+| **"Locked" was said because the wallet said so** | Some wallets report success when nothing happened | The app reads the lock from the vault first |
+| **A flexible goal turned into a planned lock** | After one short lock, the app offered only the same number of days again | The goal stays flexible, and every new lock is a free choice |
+| **Advice that could not be followed** | "Restore your plan first" had no button once you had made another goal | The app says where to look in each case |
+
+Each of these has a test, except the last one. The risky ones also have a [planted fault](security.md#we-broke-it-on-purpose).
+
 ## Still open in the app
 
 **A rare way to lose sight of a conversion.** If a wallet with an add-on replaces the first step of a conversion with a step of its own, this browser can forget that conversion. The money is safe. Copy the transaction hash from your wallet, and [finish it from Activity](using-blintra.md#when-something-goes-wrong).

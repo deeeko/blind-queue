@@ -310,6 +310,76 @@
     "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Balance unavailable. Try again.').first() to be visible"
   },
   {
+    "id": "other-goal-locked",
+    "area": "App",
+    "what": "A lock goes to another goal than the one that was chosen",
+    "file": "web/src/screens/Live.tsx",
+    "caught": true,
+    "by": "live screens: money already saved can be locked after a refresh, and never the wrong goal",
+    "where": "eighth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText(/^Lock all 40\\.00 USDCMock in “Savings 0xbbbbbb…” for 30 days, until about /).first() to be visible"
+  },
+  {
+    "id": "picked-for-you",
+    "area": "App",
+    "what": "With several goals, the app picks the one to lock by itself",
+    "file": "web/src/screens/Live.tsx",
+    "caught": true,
+    "by": "live screens: money already saved can be locked after a refresh, and never the wrong goal",
+    "where": "eighth journey",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "lock-unseen-money",
+    "area": "App",
+    "what": "A lock also takes money that arrived after the amount was shown",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money already saved can be locked after a refresh, and never the wrong goal",
+    "where": "eighth journey",
+    "said": "locator.waitFor: Timeout 15000ms exceeded. - waiting for locator('.receipt-result[role=alert]') to be visible"
+  },
+  {
+    "id": "second-lock",
+    "area": "App",
+    "what": "A second lock can be sent while the first one waits, and the first one wins with other days",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money already saved can be locked after a refresh, and never the wrong goal",
+    "where": "eighth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet still has an earlier step waiting on the network. Let it finish, or speed it up in your wallet. Nothing was sent.').first() to be visible"
+  },
+  {
+    "id": "hollow-lock",
+    "area": "App",
+    "what": "The app says \"Locked\" for a wallet that reports success without locking anything",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money already saved can be locked after a refresh, and never the wrong goal",
+    "where": "eighth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet finished this step, but the lock did not start. Show your numbers before you repeat it.').first() to be visible"
+  },
+  {
+    "id": "behind-node",
+    "area": "App",
+    "what": "A node that does not know the lock yet makes the app call locked money free",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money already saved can be locked after a refresh, and never the wrong goal",
+    "where": "eighth journey",
+    "said": "AssertionError: Locked money is never offered as free"
+  },
+  {
+    "id": "older-screen",
+    "area": "App",
+    "what": "A withdrawal from an old screen is called \"set aside\" although another window has locked the money",
+    "file": "web/src/logic/vault-client.ts",
+    "caught": true,
+    "by": "live screens: money already saved can be locked after a refresh, and never the wrong goal",
+    "where": "eighth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your balance changed. Enter the amount again.').first() to be visible"
+  },
+  {
     "id": "more-than-agreed",
     "area": "App",
     "what": "Making a part private takes the whole public balance",
@@ -442,12 +512,12 @@
   {
     "id": "speck-counts",
     "area": "App",
-    "what": "One millionth sent by a stranger makes “Use all” show how much is saved",
+    "what": "A little money sent by a stranger makes one tap show how much is saved",
     "file": "web/src/screens/TestnetDashboard.tsx",
     "caught": true,
     "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
     "where": "sixth journey",
-    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Available 865.000000 USDCMock').first() to be visible"
+    "said": "locator.click: Timeout 15000ms exceeded. - waiting for getByRole('button', { name: 'Use private', exact: true }).first()"
   },
   {
     "id": "sped-up-deposit",
