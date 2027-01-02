@@ -62,6 +62,8 @@ Your money is in one of two places, and the dashboard shows both. This example s
 
 **Does a public lock prove that somebody has savings?** No. An empty goal can be locked too, and it looks the same. It proves only that what was in the goal when the lock started cannot leave the vault before the date. Money added later is not locked.
 
+**Then how can I show that I have enough, without showing how much?** With a lock, choose **Prove a lock without showing the amount** in Savings and pick a number, for example 100. A [small separate contract](https://testnet.bscscan.com/address/0x804856200923E2E6E69acEE697201648aeFE1bb4) compares it with the encrypted amount. You get a private link, and whoever opens it reads "at least 100 is locked, until this date". They do not learn whether you have more, and they need no wallet. They do see your wallet address. It does not say who owns the wallet, or that the money is meant for them. [Our first real proof](https://testnet.bscscan.com/tx/0x88475289a2a9a16c226f8e36a383752b4efcc6a639d0decb60fc6cb1c4f228ab).
+
 **Could a simpler contract do this?** For one locked amount, yes. OpenZeppelin publishes [a wallet that releases encrypted tokens over time](https://docs.openzeppelin.com/confidential-contracts/api/finance). Blintra adds a finished app and several goals under one wallet.
 
 **Why save here if there is no interest?** For privacy and discipline: goals, locks and a planner. The vault does not lend or invest, so there is nothing to pay interest from, and we will not pretend otherwise. [Yield is on the roadmap](roadmap.md#ideas-we-want-to-build) only if it can stay private.
@@ -74,7 +76,7 @@ One way would be a small withdrawal fee, fixed in a new vault so that nobody can
 
 **Would it still work if everything were public?** The sums would. The product would not. A savings app that shows your rent fund to everybody is the problem we started from.
 
-**What can a stranger see?** Your wallet address, when you act, the fee you pay the network, how many goals you have, when a lock ends, and every amount you turn from public into private money or back. They cannot see what a goal holds or what you ask to withdraw. [The full list](privacy.md).
+**What can a stranger see?** Your wallet address, when you act, the fee you pay the network, how many goals you have, when a lock ends, that you proved a lock, and every amount you turn from public into private money or back. They cannot see what a goal holds or what you ask to withdraw. [The full list](privacy.md).
 
 **So is it anonymous?** No. It hides amounts, not people.
 

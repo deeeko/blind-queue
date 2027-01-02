@@ -1,1 +1,6 @@
-null
+{
+  "chainId": 97,
+  "vault": "0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad",
+  "proof": "0x804856200923E2E6E69acEE697201648aeFE1bb4",
+  "runtimeHash": "0x2ad6f4927675d1ee3e17a45d0c8f0a272511891c18ab78bc48bf53b5b6258b6d"
+}

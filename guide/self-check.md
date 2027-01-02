@@ -92,7 +92,7 @@ All except the last one have a test now, and a [planted fault](security.md#we-br
 
 ## The new choice: Prove a lock
 
-*Built and tested. Not on the testnet yet.*
+*On BSC Testnet since 2 January 2027. [The first real proof](https://testnet.bscscan.com/tx/0x88475289a2a9a16c226f8e36a383752b4efcc6a639d0decb60fc6cb1c4f228ab): we looked for the number and the amount in everything it made public, and neither can be read there. Our demo saver had already made the amount of that lock public for the [demo page](https://blintra.vercel.app/demo).*
 
 A saver can show one person that a lock holds at least some number, [without showing the amount](../contracts/contracts/LockProof.sol). It is a small separate contract. It holds no money, nobody controls it, and the vault did not change. Three reviews attacked it from the side of the contract, the app and a first-time reader. Then others tried to disprove every finding. These survived, and they are fixed:
 

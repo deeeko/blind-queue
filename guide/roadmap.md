@@ -19,17 +19,16 @@
 | 2 January | **First locks on the public testnet.** A demo wallet of ours [made its money private](https://testnet.bscscan.com/tx/0xb2c73d02069d72d195b7756753706330b4778c557bffc6942c6acadd3d87740f) before its deposits, then locked one goal [for 365 days](https://testnet.bscscan.com/tx/0xb90dd913ff56dabe316b7287ac7405553e094dc24e4799fb59e3bc624799d0cf) and one [for a day](https://testnet.bscscan.com/tx/0xadd8607deddb2b3ac259c5ca444e2c45fdab5c9a8378d4b4e2f82d28decf1af6). Anybody can [try to open the long one](https://blintra.vercel.app/demo) without a wallet |
 | 2 January | **A home page you can check.** It now shows what others see of an ordinary wallet and of a Blintra goal, and links to the real lock, the live vault, the code and our own mistakes. The product names are gone from it. The judges' page says what we could and could not do [if Zama's network were hacked](for-judges.md#trust-and-control) |
 | 2 January | **The dashboard follows you.** It shows the goal you looked at last, and so do Deposit and the planner |
-| 2 January | **Prove a lock without showing the amount: built and tested, not live yet.** A saver picks a number and gets a private link. Whoever opens it reads "at least this much is locked, until this date", or no, and never the amount. Before release we attacked it, and [closed a way to hand over the whole amount](self-check.md#the-new-choice-prove-a-lock) |
+| 2 January | **Prove a lock without showing the amount.** A saver picks a number and gets a private link. Whoever opens it reads "at least this much is locked, until this date", or no, and never the amount. [The first real one](https://testnet.bscscan.com/tx/0x88475289a2a9a16c226f8e36a383752b4efcc6a639d0decb60fc6cb1c4f228ab) was made and opened on the testnet the same day. Before release we attacked it, and [closed a way to hand over the whole amount](self-check.md#the-new-choice-prove-a-lock) |
 
 ## Next, on the testnet
 
-1. Put the proof of a lock on the testnet, and make and open the first real one.
-2. Release a lock on the public testnet after its end. Two locks are running there. Releasing one is only tested locally so far.
-3. Three people who did not build it complete the journey without help, and we publish what confused them. So far every deposit is our own. We count wallets from public steps with [`usage.mjs`](../scripts/usage.mjs), compare them with the vault's own counter, and publish totals, never addresses.
-4. Measure speed on phones, and try wallet apps on them. Saving and restoring goal names already survives a wallet app that covers the page. The other steps still have to be tried.
-5. A round with several independent savers.
-6. Ask Zama to put the vault on its list of admitted contracts. The list is switched off today. Switching it on would stop withdrawals until the vault and the token are on it.
-7. Update the two packages behind npm's warnings. [They do not touch savers](self-check.md#still-open-in-the-app).
+1. Release a lock on the public testnet after its end. Two locks are running there. Releasing one is only tested locally so far.
+2. Three people who did not build it complete the journey without help, and we publish what confused them. So far every deposit is our own. We count wallets from public steps with [`usage.mjs`](../scripts/usage.mjs), compare them with the vault's own counter, and publish totals, never addresses.
+3. Measure speed on phones, and try wallet apps on them. Saving and restoring goal names already survives a wallet app that covers the page. The other steps still have to be tried.
+4. A round with several independent savers.
+5. Ask Zama to put the vault on its list of admitted contracts. The list is switched off today. Switching it on would stop withdrawals until the vault and the token are on it.
+6. Update the two packages behind npm's warnings. [They do not touch savers](self-check.md#still-open-in-the-app).
 
 ## In the next version of the vault
 

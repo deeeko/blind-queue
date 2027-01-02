@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | Website | Screens, plans, calculations, encryption and decryption. It has no server of its own and no accounts | [`web/`](../web/src), [`landing/`](../landing) |
 | Vault | Holds the tokens and keeps every balance encrypted | [`contracts/contracts/`](../contracts/contracts) |
+| Lock proof | Compares one lock with a number its saver chose. [A small separate contract](https://testnet.bscscan.com/address/0x804856200923E2E6E69acEE697201648aeFE1bb4) that holds no money | [`LockProof.sol`](../contracts/contracts/LockProof.sol) |
 | Private token | cUSDCMock, a wrapper around the public test token USDCMock | Existing test contract on BSC Testnet |
 | Zama Protocol | Calculates on encrypted numbers and decrypts only for people with permission | External service |
 | Your wallet | Signs every step. Blintra never sees its keys | Yours |
@@ -27,7 +28,7 @@ An encrypted number on the blockchain is a reference to a locked box. The contra
 
 - **Writing.** Your browser encrypts the amount and adds a proof that it is a valid number, made by you for this contract. Somebody who copies it cannot use it.
 - **Calculating.** The vault adds, subtracts, multiplies and compares with functions such as `FHE.add`, `FHE.sub`, `FHE.mul` and `FHE.le`. It cannot branch on a secret, so it calculates both outcomes and picks one with `FHE.select`.
-- **Reading.** Every box has a list of who may open it. Your balance lists you and the vault. Reading takes a free signature from your wallet. In Blintra it is valid for one day and only for this vault and its token. [Why you should sign it nowhere else](privacy.md#the-reading-signature).
+- **Reading.** Every box has a list of who may open it. Your balance lists you and the vault. If you prove a lock, the proof contract joins the list for that lock. Reading takes a free signature from your wallet. In Blintra it is valid for one day and only for this vault and its token. [Why you should sign it nowhere else](privacy.md#the-reading-signature).
 
 One consequence surprises people: **the vault cannot refuse a request because it is too large.** An error would reveal something about your balance. It cuts the request to what you hold, without saying so, and the app checks the amount before you send it.
 

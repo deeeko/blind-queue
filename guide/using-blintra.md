@@ -75,6 +75,17 @@ After a refresh the page shows a short number instead of the goal's name. If tha
 
 A lock covers the money that is in the goal when it starts. Later deposits stay flexible. Others can see when it starts and ends. The amount stays encrypted. When it ends, choose **Release to this goal** in Withdrawals. Then withdraw as usual, or lock the money again.
 
+### Prove a lock without showing the amount
+
+Somebody wants to know whether you have enough put aside, and you do not want to say how much you have.
+
+1. In **Savings** choose **Show my numbers**, then open **Prove a lock without showing the amount**. You only see it while a lock is running.
+2. With several locks, choose one. Enter the number they asked for, not your full amount.
+3. Choose **Make the proof**. The first time for each lock your wallet asks twice: once to let the proof contract compare this lock, once for the proof. It cannot move your money.
+4. Choose **Copy link** before you refresh or disconnect, because the page then forgets it.
+
+Whoever opens the link reads that at least this much is locked, until when, and your wallet address. They need no wallet. Anybody who has the link can open it, so send it to one person. For another lock or another person, make another proof. You cannot take a proof back.
+
 ## When something goes wrong
 
 | What you see | What it means |

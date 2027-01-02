@@ -24,9 +24,9 @@ The first of the four files below had another name when the vault was deployed. 
 | [`GoalVault.sol`](../contracts/contracts/GoalVault.sol) | 134 | Goals, locks per goal, refunds to the right goal |
 | [`BlintraVault.sol`](../contracts/contracts/BlintraVault.sol) | 126 | Public deposit limit, pause, steps anyone can call, the fixed addresses |
 
-**Not in scope:** the older council parts inside those files (`CouncilControl`, and the contracts `SavingsVault` and `GoalVault`), which the live vault does not contain, `VaultCouncil.sol` and `ReserveCheck.sol`, which are not live, and everything in `contracts/contracts/test`. The website in [`web/`](../web/src) is worth a review of its own, because whoever can change it can ask a saver for any signature. Its money code is [`vault-client.ts`](../web/src/logic/vault-client.ts). `makePrivate` never calls the vault. [What we found in it](self-check.md#the-new-step-make-it-private). The newest part, locking money already saved, does. [What we found there](self-check.md#the-new-choice-lock-money-already-saved).
+**Not in scope:** the older council parts inside those files (`CouncilControl`, and the contracts `SavingsVault` and `GoalVault`), which the live vault does not contain, `VaultCouncil.sol` and `ReserveCheck.sol`, which are not live, and everything in `contracts/contracts/test`. The website in [`web/`](../web/src) is worth a review of its own, because whoever can change it can ask a saver for any signature. Its money code is [`vault-client.ts`](../web/src/logic/vault-client.ts). `makePrivate` never calls the vault. [What we found in it](self-check.md#the-new-step-make-it-private). Locking money already saved does. [What we found there](self-check.md#the-new-choice-lock-money-already-saved). The newest part, `prove`, only reads the vault.
 
-Separate from the vault, and not deployed yet: [`LockProof.sol`](../contracts/contracts/LockProof.sol). It compares one lock with a number that its saver chose, and lets one address open the answer. It holds no money and has no owner. [What we found in it](self-check.md#the-new-choice-prove-a-lock).
+Separate from the vault, [live since 2 January 2027](https://testnet.bscscan.com/address/0x804856200923E2E6E69acEE697201648aeFE1bb4): [`LockProof.sol`](../contracts/contracts/LockProof.sol), 63 lines. It compares one lock with a number that its saver chose, and lets one address open the answer. It holds no money and has no owner. [What we found in it](self-check.md#the-new-choice-prove-a-lock).
 
 ## Who can call what
 
@@ -46,7 +46,7 @@ Times are fixed: a round lasts 5 minutes, payouts open 1 minute after the calcul
 2. The room that is left equals the ceiling of 1,000,000,000 tokens minus everything owed to savers.
 3. No encrypted addition or subtraction wraps around.
 4. One request is settled once, and one payout is collected once.
-5. While the vault holds all its tokens, nobody gets permission to read a number that depends on another saver's money, with three exceptions: a balance its owner shares with `shareMyBalance`, the share of a past round (`discloseShare`), and the two yes/no answers of `checkHealth`. In the live vault that share is always 256/256.
+5. While the vault holds all its tokens, nobody gets permission to read a number that depends on another saver's money, with four exceptions: a balance its owner shares with `shareMyBalance`, the share of a past round (`discloseShare`), the two yes/no answers of `checkHealth`, and the yes/no answer of a lock proof, which its saver gives to one address through the separate `LockProof`. In the live vault that share is always 256/256.
 6. Locked money is never counted as cash for a round, and no lock opens early.
 7. Everybody in a round gets the same fraction, rounded down, and a request is never paid more than it asked. From each payout the vault keeps 1/256, rounded down.
 8. No call reveals through an error, an event or its computation cost whether a hidden amount was large enough.

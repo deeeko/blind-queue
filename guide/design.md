@@ -48,4 +48,4 @@ The [browser tests](../web/tests) open the screens at widths from 320 to 1,920 p
 
 ## How we check a change
 
-Thirteen [full journeys](../contracts/test/live-journey.test.ts) drive the real screens in a real browser against the same vault code on a local chain, with simulated encryption. They cancel in the wallet, lose the network's answer, switch networks, reload halfway, have a stranger close and cancel a round, and offer the app a vault with other code. Then we look at the pictures they take, on a phone size and a laptop size.
+Fifteen [full journeys](../contracts/test/live-journey.test.ts) drive the real screens in a real browser against the same vault code on a local chain, with simulated encryption. They cancel in the wallet, lose the network's answer, switch networks, reload halfway, have a stranger close and cancel a round, and offer the app a vault with other code. Then we look at the pictures they take, on a phone size and a laptop size.

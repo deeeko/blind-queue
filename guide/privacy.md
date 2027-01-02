@@ -9,6 +9,7 @@ Blintra hides **amounts**. It does not hide **that you use it**.
 - Your wallet address and every step it takes, with the time and the network fee.
 - How many goals you have, the random number of each goal, and which one a step uses.
 - When a lock starts and ends.
+- That you proved a lock, for which goal, and when. Neither the number you proved nor the amount.
 - How many wallets asked in a round.
 - Every amount you turn from public into private tokens, or back.
 
@@ -20,7 +21,7 @@ One round after a payout opens, anyone can publish the share of that round, such
 - Every request and every payout.
 - The total requested in a round, and the cash the vault holds.
 
-Your goal amounts can be opened only by you and the vault. The private token contract also has permission for the amounts that move in and out, and for your private wallet balance. No person has permission for a total that includes somebody else's money. The vault and the token contract do.
+Your goal amounts can be opened only by you and the vault. If you prove a lock, a small contract may also compare the amount under that lock. It has no function that shows the amount to anybody. The private token contract also has permission for the amounts that move in and out, and for your private wallet balance. No person has permission for a total that includes somebody else's money. The vault and the token contract do.
 
 ## Never sent anywhere
 
