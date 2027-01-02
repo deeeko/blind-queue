@@ -64,8 +64,8 @@ The fixes to the vault came before the live version. Its code cannot be changed,
 ## What we have not tested
 
 - **An attack on the real Zama network.** Our tests run on a local simulator of it. On the live vault, only our own wallet has done the whole journey.
-- **Locks on the public testnet.** They are tested locally only.
-- **Many savers at once on the public testnet.** So far there has been one wallet, ours.
+- **Releasing a lock on the public testnet.** Two locks are running there, both ours. Releasing one after its end is tested locally only.
+- **Many savers at once on the public testnet.** So far there have been two wallets, both ours.
 - **Phones in people's hands.** We tested phone screen sizes, not real devices.
 - **Wallets and browsers beyond Chrome.** The full journeys use Chrome and a test wallet.
 

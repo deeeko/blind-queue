@@ -1,1 +1,13 @@
-null
+{
+  "chainId": 97,
+  "vault": "0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad",
+  "saver": "0xff4d4d8895ff41112291736ddadebb27089337cb",
+  "lock": "0x65a9de6d042ebb34be2bd9a7431875afce045b449613e244404e1db031ce4760",
+  "amount": "0xa298e59e773c8600ba4347d691fdc793793528c169ff00000000000000610500",
+  "until": 1830423950,
+  "closed": "0xb06b5f21ca9b3dc9d5d1521c53c72066fd3dd0e5bbf5e64751b6eb9b63eaf8c0",
+  "saved": {
+    "value": "250000000",
+    "on": "2027-01-02"
+  }
+}

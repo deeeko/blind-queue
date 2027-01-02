@@ -13,13 +13,14 @@
 | 1 January | We [attacked our own vault and app](self-check.md), fixed what the app and our texts got wrong, locked saved plans with the saver's wallet, and prepared a [package for an outside auditor](for-auditors.md) |
 | 1 January | **Make it private.** Money can be made private when it arrives, so later deposits that fit inside it show no amount and take one confirmation instead of three. [How much this helps](the-maths.md#the-public-amount). Before release we attacked it, and [closed a way to send the same step twice](self-check.md#the-new-step-make-it-private) |
 | 1 January | The first screen now says what Blintra does and what it hides, in words we checked against the vault. A shared link shows a picture |
-| 1 January | An honest answer to [why not just a private wallet](for-judges.md#use-case), with the studies that speak against locks next to the ones that speak for them. A page on which anybody can try to open a real lock without a wallet is built and tested locally. It appears once that lock runs on the testnet |
+| 1 January | An honest answer to [why not just a private wallet](for-judges.md#use-case), with the studies that speak against locks next to the ones that speak for them. A page on which anybody can try to open a real lock without a wallet is built and tested locally |
 | 1 January | **Lock money already saved.** A lock can be started on any goal that holds money and has no lock yet, also after a refresh. Before release we attacked it, and [closed a way to end up with the wrong number of days](self-check.md#the-new-choice-lock-money-already-saved) |
 | 2 January | **Calmer screens.** One filled button for your next step on the money pages, a clock time instead of a wait without an end, a reminder of an open withdrawal, and one line for what you saved that opens to the details. Nothing was taken away. [What we changed and why](design.md#problems-we-found-by-using-it) |
+| 2 January | **First locks on the public testnet.** A demo wallet of ours [made its money private](https://testnet.bscscan.com/tx/0xb2c73d02069d72d195b7756753706330b4778c557bffc6942c6acadd3d87740f) before its deposits, then locked one goal [for 365 days](https://testnet.bscscan.com/tx/0xb90dd913ff56dabe316b7287ac7405553e094dc24e4799fb59e3bc624799d0cf) and one [for a day](https://testnet.bscscan.com/tx/0xadd8607deddb2b3ac259c5ca444e2c45fdab5c9a8378d4b4e2f82d28decf1af6). Anybody can [try to open the long one](https://blintra.vercel.app/demo) without a wallet |
 
 ## Next, on the testnet
 
-1. Start and release a lock on the public testnet, and make money private there before a deposit. So far both are only tested locally.
+1. Release a lock on the public testnet after its end. Two locks are running there. Releasing one is only tested locally so far.
 2. Three people who did not build it complete the journey without help, and we publish what confused them. So far every deposit is our own. We count wallets from public steps with [`usage.mjs`](../scripts/usage.mjs), compare them with the vault's own counter, and publish totals, never addresses.
 3. Measure speed on phones, and try wallet apps on them. Saving and restoring goal names already survives a wallet app that covers the page. The other steps still have to be tried.
 4. A round with several independent savers.

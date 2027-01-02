@@ -8,7 +8,8 @@ Blintra is designed and built by [deeeko](https://github.com/deeeko). The first 
 | --- | --- |
 | Open [Savings](https://blintra.vercel.app/savings), choose **Set a savings goal**, enter Laptop, 400 and 50, then **Create goal** | Time to target: 8 weeks from zero |
 | Open **Reserve check**, choose **Try sample numbers** | Fits your reserve. Contribution limit 900.00 |
-| Open the [sample round](https://blintra.vercel.app/demo), then **Try a sample withdrawal round** and press the button four times | A request moves from open to collected, with its fee |
+| **Try to open a real lock.** Open the [demo page](https://blintra.vercel.app/demo), choose **Find the lock**, then **Take the money out early** | The live vault refuses until 2 January 2028. **Show the amount** reads 250.00, because our demo saver made this one amount public. **Show this amount too** stays closed |
+| On the same page, choose **Try a sample withdrawal round** and press the button four times | A request moves from open to collected, with its fee |
 | **Look for the amount.** Open [one of our deposits](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87) | You see the wallet, the time and an encrypted reference instead of an amount. [The step before it](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d) shows a round 100. What we did afterwards gave more away, and [that is a lesson we publish](privacy.md#found-and-fixed-our-own-first-deposit) |
 
 ## Ten to fifteen minutes, with a test wallet
@@ -97,7 +98,7 @@ One way would be a small withdrawal fee, fixed in a new vault so that nobody can
 
 **Is it real or a demo?** The vault, the encryption and the transactions are real, on a test network with test money. Sample pages say that they are samples. [What is real](../README.md#what-is-real-and-what-is-not).
 
-**How many people have used it?** One wallet, ours. On 1 January 2027 the vault itself had counted 4 deposits and 4 requests, and all of them were our own. [`usage.mjs`](../scripts/usage.mjs) reads the public steps and prints the totals for anybody, without addresses. It also names any part of the chain it could not read.
+**How many people have used it?** Nobody but us yet. On 2 January 2027 the vault itself had counted 7 deposits, all from two wallets of our own: the one that did the whole journey, and a demo wallet with two locks. [`usage.mjs`](../scripts/usage.mjs) reads the public steps and prints the totals for anybody, without addresses. It also names any part of the chain it could not read.
 
 **Could somebody without crypto experience use this?** Not easily today. You need a wallet, a little tBNB and 10 to 15 minutes, and getting tBNB with a new wallet means asking for it in a chat. What already helps: planning works without a wallet, a new wallet is told its next step, and once your money is private, a deposit takes one confirmation instead of three. Next, we want to watch three people try it without help. Later, a service could pay the network fee. BNB Chain [describes one for ordinary wallets](https://docs.bnbchain.org/bnb-smart-chain/developers/paymaster/overview/). We have not built that, and it would see each step that it pays for.
 

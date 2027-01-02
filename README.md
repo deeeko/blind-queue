@@ -47,7 +47,8 @@ No wallet, no sign-up:
 
 1. Open [Savings](https://blintra.vercel.app/savings) and choose **Set a savings goal**. Enter Laptop, 400 and 50 a week. The app answers: 8 weeks from zero.
 2. Open **Reserve check** on the same page and choose **Try sample numbers**. You can set aside 900 of 2,000.
-3. Open the [sample round](https://blintra.vercel.app/demo), choose **Try a sample withdrawal round**, pick **Limited cash** under **Compare liquidity scenarios** and step through it. A request for 100 pays 42.41, because everybody gets the same share of too little money.
+3. Open the [demo page](https://blintra.vercel.app/demo), choose **Find the lock** and then **Take the money out early**. This is a real lock in the live vault, and the vault refuses. Our demo saver made this one amount public, so you can read it. The amount in the second goal stays closed.
+4. On the same page, choose **Try a sample withdrawal round**, pick **Limited cash** under **Compare liquidity scenarios** and step through it. A request for 100 pays 42.41, because everybody gets the same share of too little money.
 
 With a test wallet, the whole journey takes ten to fifteen minutes. The [user guide](guide/using-blintra.md) has every step.
 
@@ -68,7 +69,7 @@ Even the builder sees only what everyone else sees. Blintra hides amounts. It do
 | Part | Status |
 | --- | --- |
 | Vault, encryption, deposit, withdrawal round and conversion back | **Real**, on BSC Testnet. Our own wallet has done the whole journey. Nobody else has yet |
-| Locks | **Real code, tested locally.** None started on the public testnet yet |
+| Locks | **Real**, on BSC Testnet. Two are running in a demo wallet of ours. Releasing one after its end is tested locally only so far |
 | Goal plans, Savings Planner, Reserve Check | **Real**, calculated in your browser |
 | Sample round and landing page examples | **Sample numbers** |
 | USDCMock and tBNB | **Test tokens** with no value |
@@ -98,6 +99,7 @@ The live vault never lends money out, so a round there pays in full, minus a fee
 | --- | --- | --- |
 | The whole journey happened | [Deposit](https://testnet.bscscan.com/tx/0x85db3e695244c838a2db40bf88a099a58c7a0faf3052f3e8cd21271a0723f811), [request](https://testnet.bscscan.com/tx/0x8dae444505c41422592f9af0290b2d4dad1c9c0eaa9566a53ad5c8d563eac06d), [finished round](https://testnet.bscscan.com/tx/0x70bc47cf29111e4c72515cde86e112c44f6062f58b4807b589d7d3569ed17e1e), [collection](https://testnet.bscscan.com/tx/0xab943274011b923e2d1b3ba8335da7e5dc1f06594693694691e56b7b0be88e11), [conversion back](https://testnet.bscscan.com/tx/0x5bd75b42e91d4254d7eac7bdc08933a07ee4a6d84ad7af40a1d5fe4fcf9b87f0) | The first four show no amount. The public steps around them gave it away, so [we fixed that](guide/privacy.md#found-and-fixed-our-own-first-deposit) |
 | A deposit can show a round amount instead of the exact one | [The public step](https://testnet.bscscan.com/tx/0x88cd408d6032047414dd0a92172901a7eccb16ce9cda82c0b5b5e5dcde4b423d), then [the deposit](https://testnet.bscscan.com/tx/0x5c2cabb599d55f2b9724fc53661cdecfcd35c34d3275aaa2ba912cdddecd9f87) | 100 made private, then a deposit without an amount. [What can weaken it](guide/privacy.md#what-someone-could-still-guess) |
+| A lock runs in the live vault | [The lock starts](https://testnet.bscscan.com/tx/0xb90dd913ff56dabe316b7287ac7405553e094dc24e4799fb59e3bc624799d0cf). Then try to take the money out on the [demo page](https://blintra.vercel.app/demo), without a wallet | Locked until 2 January 2028. The vault refuses an early release |
 | The live vault runs this code | [Sourcify](https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), or run [`match.mjs`](contracts/ops/deploy/match.mjs) | A match |
 | The vault gives nobody, including us, a way to take or read savings | [Vault tests](contracts/test/open-vault.test.ts) | Strangers and the wallet that deployed the vault are refused |
 | The checks pass | [GitHub runs](https://github.com/deeeko/blintra/actions/workflows/verify.yml) | 290 checks on 2 January 2027 |
