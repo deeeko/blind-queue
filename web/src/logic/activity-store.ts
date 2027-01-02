@@ -47,7 +47,7 @@ export const recall=(owner:string)=>turn(async()=>(await load(owner)).rows).catc
 export const remember=(owner:string,item:Lookup,known=false)=>turn(async()=>{
   const {slot,key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']),rows}=await load(owner)
   if (known && !listed(rows,item)) return
-  const list=JSON.stringify(recordReceipt(rows,item).map(({hash,state,checked,sent,kind})=>({hash,state,checked,sent,kind})))
+  const list=JSON.stringify(recordReceipt(rows,item).map(({hash,state,checked,sent,kind,over})=>({hash,state,checked,sent,kind,over})))
   // One fixed size holds the longest list, so the stored size does not show how many steps there are.
   const padded=text.encode(list.padEnd(Math.ceil(list.length/block)*block))
   const iv=crypto.getRandomValues(new Uint8Array(12))

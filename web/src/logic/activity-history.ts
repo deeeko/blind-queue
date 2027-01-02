@@ -21,12 +21,16 @@ export function recordReceipt(items:Lookup[],item:Lookup):Lookup[] {
   if (previous && previous.checked>item.checked) return items
   // A step that is already settled stays settled when a later check cannot reach the network.
   if (previous?.own && ended(previous.state) && !ended(item.state)) return items
-  const row=previous?.own?{...next,own:previous.own,kind:next.kind??previous.kind,sent:previous.sent}:next
+  const row=previous?.own?{...next,own:previous.own,kind:next.kind??previous.kind,sent:previous.sent,...previous.over && {over:previous.over}}:next
   const rest=items.filter(old=>!same(old.hash,item.hash) && !(was && same(old.hash,was)))
   let own=0,looked=0
   return [row,...rest].sort((a,b)=>time(b)-time(a)).filter(r=>r.own?own++<500:looked++<10)
 }
 
+/** Requests to withdraw that no look at this wallet has shown to be finished, newest first. A collection proves nothing here:
+ *  it can belong to an older round, or have been made on another device. */
+export const openRequests=(rows:Lookup[],owner?:string)=>
+  rows.filter(r=>r.own && r.own===owner && r.state==='success' && r.kind==='requestGoal' && !r.over).sort((a,b)=>time(b)-time(a))
 /** Whether the list still has this step, also under the hash it replaced. */
 export const listed=(rows:Lookup[],item:Lookup)=>rows.some(row=>same(row.hash,item.hash) || !!item.was && same(row.hash,item.was))
 /** Only complete, known rows come back from storage. The wallet they belong to is decided by the caller. */
@@ -34,7 +38,7 @@ export function kept(rows:unknown,owner:string):Lookup[] {
   if (!Array.isArray(rows)) return []
   return rows.filter(r=>r && typeof r.hash==='string' && /^0x[0-9a-f]{64}$/i.test(r.hash) && states.includes(r.state) &&
     moment(r.checked) && moment(r.sent) && typeof r.kind==='string' && Object.hasOwn(steps,r.kind))
-    .map(({hash,state,checked,sent,kind})=>({hash,state,checked,sent,kind,own:owner}))
+    .map(({hash,state,checked,sent,kind,over})=>({hash,state,checked,sent,kind,own:owner,...over===true && {over}}))
 }
 /** A connected wallet sees its own steps and anything looked up in this tab, never another wallet's. */
 export const listFor=(owner:string,shown:Lookup[],rows:Lookup[])=>

@@ -75,8 +75,15 @@ export function Status({ phase }: { phase: Phase }) {
   )
 }
 
+/** With real money, adding several amounts together is a choice few people need, so it waits behind its name. */
+function Draft({ live, open, children }: { live: boolean; open: boolean; children: ReactNode }) {
+  return live ? <details className="price-check" open={open || undefined}><summary>Combine several amounts <Icon name="down" /></summary>{children}</details> :
+    <div className="local-plan">{children}</div>
+}
+
 export function AmountField({
   live=false,
+  quiet=false,
   busy=false,
   limit,
   preview=false,
@@ -87,6 +94,8 @@ export function AmountField({
   onSend,
 }: {
   live?: boolean
+  /** Something else on the page comes first, so this button is not the filled one. */
+  quiet?: boolean
   busy?: boolean
   limit?: bigint
   preview?: boolean
@@ -168,9 +177,9 @@ export function AmountField({
                 formatAmount(available, true) + (preview || live ? ' USDCMock' : '')}
       </p>
       {!deposit && (
-        <div className="local-plan">
+        <Draft live={live} open={parts.length > 0}>
           <div className="row">
-            <strong>Plan one request</strong>
+            {!live && <strong>Plan one request</strong>}
             <Button
               disabled={!entered || draftError}
               onClick={() => {
@@ -227,7 +236,7 @@ export function AmountField({
               </p>
             </>
           )}
-        </div>
+        </Draft>
       )}
       {impact?.(amount, (value) => {
         setRaw(value)
@@ -237,6 +246,8 @@ export function AmountField({
         <p>
           {preview ? 'A preview does not fund a goal or start a lock.' : live ? 'Withdrawals go through a round and take a few minutes.' : 'Withdrawals may be partial and delayed when the pool is short of cash.'}
         </p>
+      ) : live ? (
+        <p>You cannot cancel a request. A fee of about 0.39% is taken from what you are paid.</p>
       ) : (
         <>
           <p>
@@ -254,15 +265,15 @@ export function AmountField({
         </>
       )}
       <p className="exposure-note">
-        {preview ? 'No tokens will move.' : live ? (deposit ? 'Your wallet, the time and the fee are public.' : 'Your wallet, the time and the fee are public. The amount you ask for is encrypted.') : 'On a public network, a direct transaction shows the wallet and block time. This sample sends nothing to the network.'}
+        {preview ? 'No tokens will move.' : live ? (deposit ? 'Your wallet, the time and the network fee are public.' : 'Your wallet, the time and the network fee are public. The amount you ask for is encrypted.') : 'On a public network, a direct transaction shows the wallet and block time. This sample sends nothing to the network.'}
       </p>
       <Button
-        primary
+        primary={!quiet}
         type="submit"
         disabled={preview || busy || ((edited || parts.length > 0) && invalid)}
       >
         {deposit
-          ? 'Deposit'
+          ? live && amount && !invalid ? 'Deposit ' + formatAmount(amount, amount % 10000n !== 0n) : 'Deposit'
           : parts.length
             ? live ? 'Submit one request' : 'Submit one sample request'
             : 'Ask to withdraw'}

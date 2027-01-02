@@ -1,8 +1,9 @@
-import {ended,listed,listFor,recordReceipt} from '../logic/activity-history'
+import {ended,listed,listFor,openRequests,recordReceipt} from '../logic/activity-history'
+import {nextUp} from '../logic/next-step'
 import {forget,recall,remember} from '../logic/activity-store'
 import {ReserveCheck} from './ReserveCheck'
-import {PlanCopy,usePlanCopies} from './PlanCopy'
-import { useEffect, useState } from 'react'
+import {hasCopy,PlanCopy,usePlanCopies} from './PlanCopy'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {GoalCard} from './Savings.tsx'
 import {PoolOverview,GoalPanel,WithdrawalPanel,ActivityPanel,type Goal} from './AccountTools'
@@ -54,6 +55,21 @@ const mask = (<span className="mask">
         </svg>
       </span>
 )
+
+/** The next step, also when it changes while the page stays open: a round ends, a payout becomes ready. Nothing is drawn again until it does. */
+function useNext(account?:Account){
+  const [later,turn]=useState<{of:Account;by:number}>()
+  useEffect(()=>{
+    if(!account)return
+    const start=Date.now(), step=(by:number)=>JSON.stringify(nextUp(account,account.time+by))
+    const timer=setInterval(()=>{
+      const by=Math.floor((Date.now()-start)/1000)
+      turn(old=>step(old?.of===account?old.by:0)===step(by)?old:{of:account,by})
+    },1000)
+    return()=>clearInterval(timer)
+  },[account])
+  return account && nextUp(account,account.time+(later?.of===account?later.by:0))
+}
 
 function TestnetDashboard() {
   const [view, setView] = useState<View>(current)
@@ -125,7 +141,7 @@ function TestnetDashboard() {
     historyItems([])
     jam(done.includes(false))
   }
-  // A connected wallet gets its own list back. Steps that were still open are checked again when Activity is shown.
+  // A connected wallet gets its own list back. Steps that were still open are checked again where the list or its reminder is shown.
   useEffect(()=>{
     const owner=session.account
     if(!deployment||!owner)return
@@ -133,7 +149,7 @@ function TestnetDashboard() {
     void recall(owner).then(rows=>{
       if(left)return
       historyItems(old=>listFor(owner,old,rows))
-      if(view==='Activity')for(const row of rows.filter(r=>!ended(r.state)).slice(0,5))
+      if(['Activity','Dashboard','Ask to withdraw'].includes(view))for(const row of rows.filter(r=>!ended(r.state)).slice(0,5))
         void receiptState(row.hash).then(state=>{
           if(state===row.state)return
           const next={...row,state,checked:Date.now()}
@@ -156,6 +172,8 @@ function TestnetDashboard() {
   const [exactFor,showExact]=useState<string>()
   const exact=!!session.account && exactFor===session.account
   const [other,choose]=useState('')
+  // The balance that the last deposit was sent to. Another goal can be picked while it is on its way.
+  const sentTo=useRef<string>(undefined)
   // A named goal comes back on the next visit to Deposit. Without one, the picked balance stays picked.
   useEffect(()=>{live?.clear();showExact(undefined);choose(old=>goals.length?'':old)},[view])
   const [funded,mark]=useState(false)
@@ -165,6 +183,10 @@ function TestnetDashboard() {
     if(!account)return
     const holds=account.positions.some(p=>p.flexible+p.locked>0n)
     mark(holds)
+    // Nothing is open any more, so the reminder about a withdrawal ends here, also for the next visit.
+    // A node can answer from before the request. Only a look from clearly after it counts, and no round ends within two minutes.
+    if(!account.asks.length && !account.owed)for(const row of openRequests(items,session.account))
+      if(account.time*1000>(row.sent??row.checked)+120_000)record({...row,over:true},true)
     see({owner:session.account,empty:!holds && account.plain+account.wallet+account.owed===0n && !account.asks.length && !account.conversions.length})
     setGoals(old=>old.map(g=>g.id && g.kind!=='linked' && account.positions.some(p=>p.id===g.id)?{...g,kind:'linked'}:g))
   },[account])
@@ -211,7 +233,7 @@ function TestnetDashboard() {
     if(!live||!account)return
     settle()
     const shown=shownAmount(amount,account,exact)
-    if(chosen)return void live.run((v,tell)=>v.deposit(chosen.id,amount,shown,tell))
+    if(chosen)return void live.run((v,tell)=>v.deposit(chosen.id,amount,shown,tell,()=>{sentTo.current=chosen.id}))
     if(!goal)return
     // A random public number stands for the goal. Its name and target never leave this device.
     const id=goal.id??'0x'+Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('') as `0x${string}`
@@ -219,6 +241,7 @@ function TestnetDashboard() {
     // The goal keeps its number only once the deposit itself reaches the wallet. An older number is never dropped.
     const unlocked=!!goal.days && !own?.unlockAt
     const outcome=await live.run(async(v,tell)=>await v.deposit(id,amount,shown,tell,()=>{
+      sentTo.current=id
       if(fresh)setGoals(old=>old.map(g=>g===goal?{...g,id,kind:'pending'}:g))
     })+(!unlocked?'':goal.released?' This goal is not locked.':' The lock has not started yet.'))
     if(outcome==='done')setGoals(old=>old.map(g=>g.id===id?{...g,kind:'linked'}:g))
@@ -227,6 +250,8 @@ function TestnetDashboard() {
   function clearPlan(){copies.stop();settle();choose('');mark(false);saveGoals([],0);saveAlias('');conceal(undefined);jam(false);historyItems([])}
   // Drafts go when a wallet leaves. A connection that was declined never had one, so it takes nothing away.
   const used=useRef(false)
+  // The link for a wallet that still waits for fee money leads to the sample round, not to the top of that page.
+  const sample=useRef(false)
   if(session.account)used.current=true
   useEffect(()=>{
     if (!used.current || session.status?.state!=='changed' && (session.status || session.choice)) return
@@ -236,13 +261,13 @@ function TestnetDashboard() {
   useEffect(()=>{
     document.querySelector<HTMLElement>('main h1')?.focus({preventScroll:true})
     window.scrollTo({top:0,behavior:'instant'})
-    if(view==='Savings' && !calculator && location.hash==='#reserve'){
-      const reserve=document.querySelector<HTMLDetailsElement>('.reserve-check')
-      if(reserve){
-        reserve.open=true
-        reserve.scrollIntoView({block:'center'})
-        reserve.querySelector('summary')?.focus({preventScroll:true})
-      }
+    const wanted=sample.current?'.withdraw-example':view==='Savings' && !calculator && location.hash==='#reserve'?'.reserve-check':''
+    sample.current=false
+    const fold=wanted && document.querySelector<HTMLDetailsElement>(wanted)
+    if(fold){
+      fold.open=true
+      fold.scrollIntoView({block:wanted==='.reserve-check'?'center':'start'})
+      fold.querySelector('summary')?.focus({preventScroll:true})
     }
   },[view,calculator])
   /** From the dashboard, a deposit goes to the goal its card shows. */
@@ -288,10 +313,67 @@ function TestnetDashboard() {
   const [arrived,welcome]=useState<string>()
   useEffect(()=>{if(dry)welcome(session.account)},[dry,session.account])
   const newcomer=maybeNew && (!unseen || dry || arrived===session.account)
-  const matured=!!account?.positions.some(p=>p.unlockAt && account.time>=p.unlockAt)
+  // One place decides what comes next, so the sentence and the filled button always agree.
+  const next=useNext(account)
+  const start=!!account && !goal && saved===0n && !next && !newcomer
+  // The names went with a refresh, the money did not. They come back only if this wallet kept a copy on this device.
+  const unnamed=!!account && !goal && saved>0n && !next
+  const [copied,find]=useState(false)
+  useEffect(()=>{
+    find(false)
+    if(!session.account)return
+    let left=false
+    void hasCopy(session.account).then(found=>{if(!left)find(found)})
+    return()=>{left=true}
+  },[session.account,view])
+  const restore=unnamed && copied
+  const look=!!live && !!ready && !account && !newcomer
+  // A withdrawal that is still open is easy to forget after closing the page. This browser's own list remembers that it was asked for.
+  const [asked]=look?openRequests(items,session.account):[]
+  const remind=asked && 'You asked to withdraw on '+new Date(asked.sent!).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})+'. Show your numbers to see if it is still open, before you ask again.'
+  const fresh=newcomer && !unseen
   const caption=!live||account && !account.wallet?'USDCMock · Public balance':!account?'USDCMock in your wallet':
     account.plain?'USDCMock · '+units(account.plain)+' public, '+units(account.wallet)+' private':'USDCMock · Private, hidden from others'
+  const ways=account && (offer>0n || account.wallet>0n) && <div className="private-wallet">
+    {offer>0n && <button className="earn-shortcut" onClick={()=>{carry.current=wants.current=true;go('Deposit')}}>Make {units(offer)} private <Icon name="arrow"/></button>}
+    {account.wallet>0n && <button className="earn-shortcut" onClick={()=>{carry.current=true;go('Ask to withdraw')}}>Keep {units(account.wallet)} private or convert it <Icon name="arrow"/></button>}
+  </div>
   const note=live && <StepNote live={live} again={()=>void live.run(v=>v.recheck())}/>
+  // A deposit that arrived is the only thing on the page until the saver moves on.
+  const paid=!!live?.step?.paid && !hiding
+  // It speaks about the goal that got the money, also when another one was picked meanwhile. On any other page the saver's own choice stays.
+  useLayoutEffect(()=>{
+    if(!paid || view!=='Deposit' || !sentTo.current)return
+    const at=goals.findIndex(g=>g.id===sentTo.current)
+    choose(at<0?sentTo.current:'')
+    if(at>=0)pick(at)
+  },[paid])
+  const was=useRef(paid)
+  useEffect(()=>{
+    if(was.current===paid)return
+    was.current=paid
+    // A button that stays keeps the focus. Only one that vanished hands it to the heading.
+    if(!paid && document.activeElement!==document.body)return
+    formTitle.current?.scrollIntoView({block:'nearest',behavior:'instant'})
+    formTitle.current?.focus({preventScroll:true})
+  },[paid])
+  // Fresh test money is said above the amount field. Below the form it looked like the result of a deposit.
+  const early=!!hiding || live?.step?.state==='done' && live.step.text.startsWith('1,000 USDCMock added')
+  const risks=<a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks</a>
+  // In the open vault the amount comes first, and this stands below the button. The line about what is public stays beside the button.
+  const rules=<>
+    <p>{!live?'Use USDCMock on BSC Testnet. Keep tBNB for fees.':'Use USDCMock on BSC Testnet and keep tBNB for fees. You approve each step in your wallet.'+(making || moving?'':' One deposit can be up to 1,000 USDCMock.')} {risks}</p>
+    <details className="price-check"><summary><Icon name="lock"/>{live?'What others can see in a deposit':'What others can see'} <Icon name="down"/></summary>
+      <p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. {live?'What you hold in each goal stays encrypted. Making money private shows an amount. If you make all of it private before you save, that is only a balance they could see already. Inside a deposit, Blintra shows a round amount, or your whole public balance when it is small. Others then know the most this deposit can be, not the amount itself. They can still guess, and repeated deposits make that easier. If you choose the exact amount, they can work out the deposit. How many goals you have, which one you use and any lock dates are public. Goal names and targets are not.':'This preview sends no transaction.'}</p>
+    </details>
+  </>
+  // Who already has a goal needs the goal first. The explanation stays one press away.
+  const settled=!!live && (saved>0n || !hidden && goals.length>0)
+  const manual=<ul>
+    <li><strong>Save</strong><p>Choose a contribution schedule without a fixed term. No interest.</p></li>
+    <li><strong>Lock</strong><p>Plan a fixed term. {live?'A funded lock allows no early withdrawal and pays no interest.':'A funded lock would allow no early withdrawal or interest.'}</p></li>
+    <li><strong>Plan</strong><p>Check how much to set aside each week or month. {!settled && <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Savings Planner <Icon name="arrow"/></button>}</p></li>
+  </ul>
   const steps=[
     {label:'Connect your wallet',done:!!ready},
     {label:'Check available funds',done:!!session.account && checked===session.account},
@@ -319,7 +401,8 @@ function TestnetDashboard() {
               Start <span>saving.</span>
             </h2>
             <p>
-              {live?'Set a goal without a wallet, or connect to save free test money with the amount encrypted.':'Set a goal without a wallet, or connect to check your test funds.'}
+              {!live?'Set a goal without a wallet, or connect to check your test funds.':!goal?'Set a goal without a wallet, or connect to save free test money with the amount encrypted.':
+                goals.length>1?'Your goals are ready in this tab. Connect to save free test money toward them, with the amount encrypted.':'Your goal is ready in this tab. Connect to save free test money toward it, with the amount encrypted.'}
             </p>
             <img className="vaults" src={vaults} alt="" />
           </div>
@@ -346,12 +429,9 @@ function TestnetDashboard() {
               <h2>Wallet balance</h2>
               <div className="amount" aria-live="polite">{visible?<span className="vault-state">{formatAmount(spendable,true)}</span>:mask}</div>
               <p>{caption}</p>
-              {account && (offer>0n || account.wallet>0n) && <div className="private-wallet">
-                {offer>0n && <button className="earn-shortcut" onClick={()=>{carry.current=wants.current=true;go('Deposit')}}>Make {units(offer)} private <Icon name="arrow"/></button>}
-                {account.wallet>0n && <button className="earn-shortcut" onClick={()=>{carry.current=true;go('Ask to withdraw')}}>Keep {units(account.wallet)} private or convert it <Icon name="arrow"/></button>}
-              </div>}
+              {ways}
               <div className="reveal">
-                <button className="unlock" aria-pressed={visible} onClick={()=>{
+                <button type="button" className={look && numbers!=='loading'?'primary':'unlock'} aria-pressed={live?undefined:visible} onClick={()=>{
                   if (!ready) return wallet()
                   if (visible || numbers==='loading') reader.hide()
                   else { conceal(old=>old==='left'?undefined:old); reveal() }
@@ -359,41 +439,59 @@ function TestnetDashboard() {
               </div>
               {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
             </div>
-            <div className="totals">
-              <div><p>Private savings</p><span>{visible?account?units(saved):'Vault unavailable':mask}</span></div>
-              <div><p>Locked</p><span>{visible?account?units(fixed):'Unavailable':mask}</span></div>
-              <div><p>Available to withdraw</p><span>{visible?account?units(saved-fixed):'Unavailable':mask}</span></div>
-            </div>
+            {!live && <div className="totals">
+              <div><p>Private savings</p><span>{visible?'Vault unavailable':mask}</span></div>
+              <div><p>Locked</p><span>{visible?'Unavailable':mask}</span></div>
+              <div><p>Available to withdraw</p><span>{visible?'Unavailable':mask}</span></div>
+            </div>}
+            {/* One quiet line for the savings. The amount is always there, the split opens on request. */}
+            {live && !fresh && <details className="price-check saved">
+              <summary><span>Saved</span><strong>{visible?account?units(saved):'Unavailable':mask}</strong></summary>
+              <p><span>Locked</span><span>{visible?account?units(fixed):'Unavailable':mask}</span></p>
+              <p><span>Available to withdraw</span><span>{visible?account?units(saved-fixed):'Unavailable':mask}</span></p>
+            </details>}
             <div className="next">
               <strong>Your next step</strong>
-              <p>{account?.asks.length?'Your withdrawal is in progress. Open Withdrawals to follow it.':account && account.owed>0n?'A payout is ready. Open Withdrawals to collect it.':account?.conversions.length?'A conversion is waiting for its last step. Open Withdrawals to finish it.':matured?'Your lock is over. Open Withdrawals to release the money.':newcomer?'Get your free test money.':!goal && saved>0n?'Your savings are safe. Goal names clear on refresh. If you kept them on this device, open Savings to bring them back.':!goal?'Choose a savings target and a weekly or monthly contribution.':numbers===0n && !live?'Your wallet has no USDCMock. You can still plan contributions.':!live?'Preview a contribution to your goal. Deposits are closed.':'Deposit into your goal. You approve each step in your wallet.'}</p>
-              {newcomer && <TestMoney live={live!} account={session.account!} gas={ready!.gas} empty={!!account || !dry} first/>}
+              <p><span role="status">{next?.text}</span>{next?'':newcomer?'Get your free test money.':look?remind??'Show your numbers to see your next step. If your wallet asks for a signature, it is free and lets this page read your amounts for one day. Sign it only here.':unnamed?restore?'Your savings are safe. Goal names clear on refresh. Open Savings to restore the copy you kept on this device. A goal you first paid into after that copy still shows a number.':'Your savings are safe. Only their names are missing here: names clear on refresh and are never stored in the vault. If you saved them to a file, restore it in Savings.'+(account.open && spendable>0n?' To save more, press Deposit.':''):!goal?'Choose a savings target and a weekly or monthly contribution.':numbers===0n && !live?'Your wallet has no USDCMock. You can still plan contributions.':!live?'Preview a contribution to your goal. Deposits are closed.':'Deposit into your goal. You approve each step in your wallet.'}</p>
+              {newcomer && <TestMoney live={live!} account={session.account!} gas={ready!.gas} empty={!!account || !dry} first sample={()=>{sample.current=true;go('Watch the demo')}}/>}
               {note}
-              {ready && visible && <p>{ready.account} · {ready.gas.replace(/(\.\d{6})\d+$/,'$1')} tBNB for fees</p>}
+              {ready && visible && (!live || lowGas(ready.gas) && !newcomer) && <p>{ready.account} · {ready.gas.replace(/(\.\d{6})\d+$/,'$1')} tBNB for fees</p>}
             </div>
-            <div className="actions">
-              <Button primary={!newcomer} onClick={fund}>Deposit <Icon name="arrow"/></Button>
-              <Button onClick={()=>go('Ask to withdraw')}>{live?'Withdraw':'Check access'}</Button>
-            </div>
+            {!fresh && <div className="actions">
+              <Button primary={!live || !!account && !next && !start && !newcomer && !restore} onClick={fund}>Deposit <Icon name="arrow"/></Button>
+              {next?.key?<Button primary onClick={()=>{carry.current=true;go('Ask to withdraw')}}>Open Withdrawals <Icon name="arrow"/></Button>:
+                start?<Button primary onClick={()=>go('Savings')}>Set a savings goal <Icon name="arrow"/></Button>:<>
+                {restore && <Button primary onClick={()=>go('Savings')}>Open Savings <Icon name="arrow"/></Button>}
+                <Button onClick={()=>go('Ask to withdraw')}>{live?'Withdraw':'Check access'}</Button></>}
+            </div>}
           </Panel>
         </div>
         <div className="goal-stack">
           {newest}
           <button className="earn-shortcut" onClick={planner}>Savings Planner <Icon name="arrow"/></button>
-          <WithdrawalPanel compact go={go} goal={visible && !hidden?goal:undefined} summary={live?account?account.asks.length?'A request is in progress.':units(saved-fixed)+' USDCMock available to withdraw.':'Show your numbers to see what you can withdraw.':undefined}/>
+          {!live && <WithdrawalPanel compact go={go} goal={visible && !hidden?goal:undefined}/>}
           {guide}
         </div>
       </div>
       {items.length>0 && <button className="last-action" onClick={()=>go('Activity')}><Icon name="activity"/>View activity<Icon name="arrow"/></button>}
-      <button className="savings-map savings-link" onClick={()=>go('Savings')}><Icon name="goal"/><strong>Plan my savings</strong><Icon name="arrow"/></button>
+      {!live && <button className="savings-map savings-link" onClick={()=>go('Savings')}><Icon name="goal"/><strong>Plan my savings</strong><Icon name="arrow"/></button>}
     </> : view === 'Watch the demo' ?
       <><RealLock/><WithdrawalPanel go={go}/></> :
       view === 'Deposit' ? <div className="grid deposit-board"><Panel className="form">
-        <h2 ref={formTitle} tabIndex={-1}>{making || moving?'Make it private':live?'Deposit':'Preview a deposit'}</h2>
-        <p>Use USDCMock on BSC Testnet. Keep tBNB for fees. <a href="/risks.html#currency" target="_blank" rel="noreferrer">Currency and savings risks</a></p>
-        <details className="price-check"><summary><Icon name="lock"/>What others can see <Icon name="down"/></summary>
-          <p>Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts. {live?'What you hold in each goal stays encrypted. Making money private shows an amount. If you make all of it private before you save, that is only a balance they could see already. Inside a deposit, Blintra shows a round amount, or your whole public balance when it is small. Others then know the most this deposit can be, not the amount itself. They can still guess, and repeated deposits make that easier. If you choose the exact amount, they can work out the deposit. How many goals you have, which one you use and any lock dates are public. Goal names and targets are not.':'This preview sends no transaction.'}</p>
-        </details>
+        <h2 ref={formTitle} tabIndex={-1}>{paid?'Deposited':making || moving?'Make it private':live?'Deposit':'Preview a deposit'}</h2>
+        {paid && ready?<>
+          {note}
+          {position && <div className="goal-row"><span>Total in this goal</span><strong>{units(position.flexible+position.locked)} USDCMock</strong></div>}
+          <button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : reveal()}><Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}</button>
+          {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
+          {locker}
+          {(lowGas(ready.gas) || broke) && <TestMoney live={live!} account={session.account!} gas={ready.gas} empty={broke} first={false}/>}
+          <div className="withdraw-actions paid">
+            <Button primary onClick={()=>go('Dashboard')}>Back to dashboard</Button>
+            {!broke && <Button disabled={live!.busy} onClick={()=>live!.clear()}>Deposit more</Button>}
+          </div>
+        </>:<>
+        {!live && rules}
         {!making && !moving && (chosen || strangers.length>0 || goal && !hidden) && <div className="plan-links"><label>Goal <select value={chosen?.id??selected} onChange={e=>{
           if(e.target.value.startsWith('0x'))return choose(e.target.value)
           choose('');if(!live)cover();pick(Number(e.target.value))}}>
@@ -410,7 +508,7 @@ function TestnetDashboard() {
           {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
           {live && (lowGas(ready.gas) || broke) && <TestMoney live={live} account={session.account!} gas={ready.gas} empty={broke} first={maybeNew}/>}
           {!live && numbers===0n && <p>Your wallet has no USDCMock. tBNB only covers network fees.</p>}
-          {hiding && note}
+          {early && note}
           {making && account && <MakePrivate key={String(offer)} live={live!} held={offer} typed={typed.current} type={text=>{typed.current=text}} back={()=>settle()} send={amount=>void hideMoney(amount)}/>}
           {!making && !moving && <>
           {account && account.wallet>0n && <p>{units(account.wallet)} is already private in your wallet and is used first.</p>}
@@ -438,21 +536,22 @@ function TestnetDashboard() {
           {!(spendable>0n && account?.open && (chosen || goal && !hidden)) && offered}
           </>}
         </>}
-        {(!hiding || !ready) && note}
+        {(!early || !ready) && note}
         {!making && !moving && locker}
-        {!making && !moving && <p>{live?'You approve each step in your wallet. One deposit can be up to 1,000 USDCMock.':'Deposits are closed until the vault is verified.'}</p>}
+        {live?rules:!making && !moving && <p>Deposits are closed until the vault is verified.</p>}
         {/* Claiming is public. It depends on the public balance alone, so it never tells that the private money is used up. */}
         {!making && !moving && account && account.plain<1_000_000n && spendable>0n && !live!.step?.again && <button className="earn-shortcut" disabled={live!.busy} onClick={()=>{settle();void live!.run((v,tell)=>v.mint(tell))}}>Get 1,000 more test USDCMock <Icon name="arrow"/></button>}
         <button className="earn-shortcut" onClick={()=>go('Dashboard')}>Back to dashboard <Icon name="arrow"/></button>
+        </>}
       </Panel><Panel className="planner pool-overview"><div className="goal-heading"><Icon name="goal"/><h2>Deposit destination</h2></div>
-        {position && <div className="goal-row"><span>Saved</span><strong>{units(position.flexible+position.locked)} USDCMock</strong></div>}
-        {chosen ? <p><strong>{nameOf(chosen.id,[])}</strong></p> : goal && !hidden ? <><p><strong>{goal.plan.label}</strong></p><div className="goal-row"><span>Target</span><strong>{formatAmount(goal.plan.target,goal.plan.target%10000n!==0n)} USDCMock</strong></div><div className="goal-row"><span>Each {goal.plan.cadence}</span><strong>{formatAmount(goal.plan.contribution,goal.plan.contribution%10000n!==0n)} USDCMock</strong></div></> : <p>{hidden?"Your plan is hidden. Show it in Savings to choose a goal.":"Create a personal goal to plan your first contribution."}</p>}
-        <p>Only a confirmed deposit can change your savings. {live?'Its name and target stay on this device.':'This preview moves no tokens.'}</p><button className="earn-shortcut" onClick={()=>go("Savings")}>Manage goals <Icon name="arrow"/></button></Panel></div> :
+        {position && !paid && <div className="goal-row"><span>Saved</span><strong>{units(position.flexible+position.locked)} USDCMock</strong></div>}
+        {chosen || paid && other ? <p><strong>{nameOf(chosen?.id ?? other,[])}</strong></p> : goal && !hidden ? <><p><strong>{goal.plan.label}</strong></p><div className="goal-row"><span>Target</span><strong>{formatAmount(goal.plan.target,goal.plan.target%10000n!==0n)} USDCMock</strong></div><div className="goal-row"><span>Each {goal.plan.cadence}</span><strong>{formatAmount(goal.plan.contribution,goal.plan.contribution%10000n!==0n)} USDCMock</strong></div></> : <p>{hidden?"Your plan is hidden. Show it in Savings to choose a goal.":"Create a personal goal to plan your first contribution."}</p>}
+        <p>{live?'The goal’s name and target stay on this device.':'Only a confirmed deposit can change your savings. This preview moves no tokens.'}</p><button className="earn-shortcut" onClick={()=>go("Savings")}>Manage goals <Icon name="arrow"/></button></Panel></div> :
       view === 'Ask to withdraw' || view === 'Round & result' ? <WithdrawalPanel go={go} goal={hidden?undefined:goal} steps={live?<>
         {!ready?<Button primary onClick={wallet}>Connect wallet</Button>:<button className="unlock" onClick={()=>visible || numbers==='loading' ? reader.hide() : reveal()}>
           <Icon name={visible?'lock':'eye'}/>{visible?'Hide my numbers':numbers==='loading'?'Cancel check':'Show my numbers'}</button>}
         {numbers==='error' && <p role="alert">Balance unavailable. Try again.</p>}
-        {!account && ready && <p>Show your numbers to ask for a withdrawal or follow one.</p>}
+        {!account && ready && <p>{remind??'Show your numbers to ask for a withdrawal or follow one.'}</p>}
         {note}
         {account && <WithdrawSteps live={live} account={account} goals={hidden?[]:goals} released={id=>setGoals(old=>old.map(g=>g.id===id?{...g,released:true}:g))}/>}
       </>:undefined}/> :
@@ -469,13 +568,12 @@ function TestnetDashboard() {
           {!hidden && <ReserveCheck key={JSON.stringify([revision,selected,goal?.plan.label,String(goal?.plan.contribution)])} contribution={goal?.plan.contribution} fund={emergencyHeld} building={building} locking={locking}/>}
           <div className="plan-intro">
             {hidden && <p>Show your plan to see or edit your goals.</p>}
-            <ul>
-              <li><strong>Save</strong><p>Choose a contribution schedule without a fixed term. No interest.</p></li>
-              <li><strong>Lock</strong><p>Plan a fixed term. {live?'A funded lock allows no early withdrawal and pays no interest.':'A funded lock would allow no early withdrawal or interest.'}</p></li>
-              <li><strong>Plan</strong><p>Check how much to set aside each week or month. <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Savings Planner <Icon name="arrow"/></button></p></li>
-            </ul>
+            {settled?<>
+              <button className="earn-shortcut" onClick={()=>go('Savings',true)}>Savings Planner <Icon name="arrow"/></button>
+              <details className="price-check"><summary>How saving, locking and planning work <Icon name="down"/></summary>{manual}</details>
+            </>:manual}
           </div>
-          <div className="plan-foot"><Icon name="lock"/><p>Unsaved plans clear on refresh or disconnect. Only a verified deposit can fund a goal. A lock starts only when you confirm it.</p></div>
+          <div className="plan-foot"><Icon name="lock"/><p>{live?'Goal names and plans clear on refresh or disconnect, unless you keep a copy. Money you deposited stays in the vault. A lock starts only when you confirm it.':'Unsaved plans clear on refresh or disconnect. Only a verified deposit can fund a goal. A lock starts only when you confirm it.'}</p></div>
         </Panel>
         <div className="plan-links page-tools"><button onClick={()=>go('Deposit')}>Deposit <Icon name="arrow"/></button><button onClick={()=>go('Dashboard')}>Back to dashboard</button></div>
       </> :

@@ -38,7 +38,7 @@ async function bench() {
   const owner = saver.account.address.toLowerCase();
   const swap: [string, string][] = [[TOKEN, token.address], [PLAIN, plain.address], ['0x' + '1'.repeat(40), vault.address],
     ['0x' + '2'.repeat(64), keccak256(await pub.getCode({ address: vault.address }))]];
-  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, other: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, lag: false, behind: false, blind: false, opened: 0, skew: 0n, coins: 0n, fork: false, armed: false, blank: false, forget: false, otherBlock: undefined as undefined | { number: string, hash: string }, swaps: [] as string[], meanwhile: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[] };
+  const world = { chain: '0x61', prompts: [] as string[], refuse: '' as string, lose: false, drop: false, down: false, other: false, mute: false, hush: false, allow: Infinity, data: [] as string[], late: 0, lag: false, behind: false, blind: false, opened: 0, skew: 0n, coins: 0n, fork: false, armed: false, blank: false, forget: false, otherBlock: undefined as undefined | { number: string, hash: string }, swaps: [] as string[], meanwhile: undefined as undefined | (() => Promise<unknown>), asking: undefined as undefined | (() => Promise<unknown>), outside: [] as string[], errors: [] as string[] };
   let mined = false;
   async function answer(method: string, params: any[] = []) {
     if (method === 'eth_chainId') return world.chain;
@@ -130,6 +130,8 @@ async function bench() {
     const prompt = /^(eth_sendTransaction|eth_signTypedData)/.test(method);
     if (prompt) world.prompts.push(method);
     if (method === 'eth_sendTransaction') world.data.push(params[0].data);
+    // Something the saver does while the wallet is still asking.
+    if (prompt && world.asking) { const asking = world.asking; world.asking = undefined; await asking(); }
     if (prompt && (world.refuse && method.startsWith(world.refuse) || method === 'eth_sendTransaction' && world.allow-- <= 0)) return { error: { code: 4001, message: 'declined' } };
     try {
       if (method.startsWith('eth_signTypedData')) return { result: '0x' + '11'.repeat(65) };
@@ -232,9 +234,19 @@ async function bench() {
     async automine(on: boolean) { await provider.request({ method: 'evm_setAutomine', params: [on] }); },
     async gas(value: bigint) { await clock.setBalance({ address: saver.account.address, value }); },
     async skip(seconds: number) { await clock.increaseTime({ seconds }); await clock.mine({ blocks: 1 }); },
+    /** The next look at the network finds the open round with this many seconds left. */
+    async left(seconds: number) {
+      const round = await vault.read.rounds([await vault.read.currentRound()]);
+      await clock.setNextBlockTimestamp({ timestamp: BigInt(round[1] - seconds) });
+      await clock.mine({ blocks: 1 });
+    },
     async held(index = 0n) {
       const [id, flexible, locked, unlockAt] = await vault.read.goalAt([index], { account: saver.account });
-      const open = async (h: string) => BigInt(h) ? await fhevm.helpers.decryptUint64({ euint64: h, contractAddress: vault.address, userAddress: owner }) : 0n;
+      const open = async (h: string) => {
+        if (!BigInt(h)) return 0n;
+        await today();
+        return await fhevm.helpers.decryptUint64({ euint64: h, contractAddress: vault.address, userAddress: owner });
+      };
       return { id, flexible: await open(flexible), locked: await open(locked), unlockAt };
     },
     async picture(name: string) {
@@ -295,16 +307,19 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await page.locator('#amount').fill('250.5');
   await click('Deposit');
   await page.locator('form button[type=submit]').click();
-  await says('Deposited. Your private savings went up by exactly this amount.');
+  await says('Deposited. Your private savings went up by exactly the amount you entered.');
   await s.picture('3-deposited');
   await s.fits();
   assert.equal((await s.held()).flexible, 250_500_000n);
   await says('The rest stays private in your wallet for next time.');
   // Hiding the numbers leaves no private amount behind in the result.
   await click('Hide my numbers');
-  await says('Deposited. Your private savings went up by exactly this amount.');
+  await says('Deposited. Your private savings went up by exactly the amount you entered.');
   assert.doesNotMatch(await page.locator('main').innerText(), /249\.5|250\.5/);
+  // Showing them again keeps the result on the page. Only the person's own choice brings back an empty form.
   await reveal();
+  await says('Deposited. Your private savings went up by exactly the amount you entered.');
+  assert.equal(await page.locator('#amount').count(), 0, 'no empty form under a finished deposit');
   assert.equal(await plain.read.balanceOf([owner]), usd(500));
   assert.deepEqual(world.prompts, ['eth_sendTransaction', 'eth_sendTransaction', 'eth_sendTransaction', 'eth_sendTransaction', 'eth_signTypedData_v4'],
     'faucet, exact approval, wrap, deposit and one free signature');
@@ -316,6 +331,7 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   const told = () => world.data.filter((d: string) => d.length === 138).map((d: string) => BigInt('0x' + d.slice(74)));
   assert.deepEqual(told(), [usd(1000), usd(500), usd(500)], 'faucet, permission and wrap never name the saved amount');
   // The next deposit uses what is already private, so it is one step and shows no amount at all.
+  await click('Deposit more');
   await page.locator('#amount').fill('49.5');
   await says('This deposit uses money that is already private, so it shows no amount.');
   assert.equal(await choice.count(), 0);
@@ -372,6 +388,10 @@ test('live screens: get test money, deposit, withdraw through a round and conver
   await reveal();
   await says('799.609375');
   await says('USDCMock · 500.00 public, 299.609375 private');
+  // What is saved stands on its own line, and opens to what is locked and what can be withdrawn.
+  assert.equal(await page.locator('.original-dashboard .saved strong').innerText(), '200.00');
+  await page.locator('.original-dashboard .saved summary').click();
+  assert.match(await page.locator('.original-dashboard .saved').innerText(), /Locked\s+0\.00\s+Available to withdraw\s+200\.00/);
   await s.picture('8b-dashboard-private');
   await s.fits();
   // The link leads straight to the choice, without showing the numbers a second time by hand.
@@ -487,6 +507,11 @@ test('live screens: a brand-new wallet is shown how to get test money', async ()
   await s.connect();
   await says('Get your free test money.');
   await says(/^First, tBNB for network fees\. It is free\./);
+  // While the fee money is on its way, the sample round opens right where the link promises it.
+  await click('Try a sample round first');
+  await page.getByText('Sample only · No wallet activity').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Try a sample withdrawal round');
+  await at('Dashboard');
   // Asking writes the message and opens BNB Chain's own page. The link carries no address and the new tab cannot reach this one.
   await page.evaluate(() => { (window as any).went = []; window.open = ((...a: any[]) => { (window as any).went.push(a); return null; }) as any; });
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: HOME });
@@ -535,6 +560,7 @@ test('live screens: a brand-new wallet is shown how to get test money', async ()
     assert.equal(await help.count(), 0);
     await reveal();
     await says('1000.000000');
+    assert.equal(await page.locator('.original-dashboard .saved strong').innerText(), '0.00');
     assert.equal(await help.count(), 0);
     await at('Deposit');
     await says('Show your wallet balance to choose an amount.');
@@ -570,6 +596,183 @@ test('live screens: a brand-new wallet is shown how to get test money', async ()
   await says(/^You need more tBNB for the network fee\./);
   await s.code('0x');
   assert.equal(world.prompts.filter((p: string) => p === 'eth_sendTransaction').length, before);
+  await s.end();
+});
+
+test('live screens: there is never more than one filled button, and it is the next step', async () => {
+  const s = await bench();
+  const { page, click, says, at, reveal, plain, owner, world } = s;
+  const filled = () => page.locator('main button.primary').evaluateAll((all: any[]) => all.filter(b => b.checkVisibility()).map(b => b.textContent.trim()));
+  const focused = () => page.evaluate(() => document.activeElement?.textContent);
+  const amount = page.locator('#amount'), submit = page.locator('form button[type=submit]');
+  await plain.write.mint([owner, usd(500)]);
+  await s.connect();
+  await says(/^Show your numbers to see your next step\./);
+  assert.deepEqual(await filled(), ['Show my numbers']);
+  await s.picture('40-hidden');
+  await reveal();
+  assert.deepEqual(await filled(), ['Set a savings goal']);
+  await s.goal('Laptop');
+  await at('Deposit');
+  await reveal();
+  // The button repeats the amount, but never one that cannot be sent.
+  assert.equal(await submit.innerText(), 'Deposit');
+  await amount.fill('900');
+  assert.equal(await submit.innerText(), 'Deposit');
+  await amount.fill('300');
+  assert.equal(await submit.innerText(), 'Deposit 300.00');
+  await says('Only 300.00 goes into your goal.');
+  await submit.click();
+  // The result takes the place of the form, so nobody pays twice to be sure.
+  await page.getByRole('heading', { name: 'Deposited' }).waitFor();
+  await page.getByText('Total in this goal').waitFor();
+  assert.equal(await focused(), 'Deposited');
+  assert.equal(await amount.count(), 0);
+  assert.deepEqual(await filled(), ['Back to dashboard']);
+  await s.picture('41-deposited');
+  await s.fits();
+  // The result also stays when the numbers were hidden, or when the network gives no answer for a while.
+  await click('Hide my numbers');
+  world.down = true;
+  await click('Show my numbers');
+  await says('Balance unavailable. Try again.');
+  await page.getByRole('heading', { name: 'Deposited' }).waitFor();
+  world.down = false;
+  await click('Show my numbers');
+  await page.getByText('Total in this goal').waitFor();
+  await page.getByRole('heading', { name: 'Deposited' }).waitFor();
+  assert.equal(await amount.count(), 0);
+  await click('Deposit more');
+  await amount.waitFor();
+  assert.equal(await focused(), 'Deposit');
+  await at('Dashboard');
+  await reveal();
+  assert.deepEqual(await filled(), ['Deposit']);
+
+  // The review stands alone. Back leads to the same form with the same amount.
+  await at('Withdrawals');
+  await reveal();
+  await says('You cannot cancel a request. A fee of about 0.39% is taken from what you are paid.');
+  await amount.fill('100');
+  await submit.click();
+  await says('0.390625 USDCMock');
+  await says('99.609375 USDCMock');
+  assert.match((await focused())!, /^Withdraw from Laptop/);
+  const convert = page.getByRole('button', { name: 'Convert to USDCMock' });
+  assert.equal(await convert.count(), 0, 'nothing else can be pressed during the review');
+  assert.deepEqual(await filled(), ['Confirm request']);
+  await s.fits();
+  await click('Back');
+  await convert.waitFor();
+  assert.equal(await amount.inputValue(), '100');
+  assert.equal(await focused(), 'Ask to withdraw');
+  await submit.click();
+  await click('Confirm request');
+  await says('Request sent.');
+  await says(/^Nothing to do until .* If you come later, no money is lost\.$/);
+  assert.deepEqual(await filled(), [], 'waiting needs no button');
+  assert.ok(await page.getByText('Withdraw more').isVisible());
+  assert.ok(!await amount.isVisible(), 'a second request is never mistaken for the first one');
+  await at('Dashboard');
+  await reveal();
+  await says(/^Your withdrawal is in progress\. Nothing to do until .*\. Then open Withdrawals to finish it\.$/);
+  assert.deepEqual(await filled(), []);
+  await s.picture('42-dashboard-waiting');
+
+  // The page is closed and opened again. The request is not forgotten, and the reminder holds no amount.
+  await s.connect();
+  await says(/^You asked to withdraw on .*\. Show your numbers to see if it is still open, before you ask again\.$/);
+  assert.deepEqual(await filled(), ['Show my numbers']);
+  assert.doesNotMatch(await page.locator('main').innerText(), /100\.00|99\.6|Laptop/);
+  await s.picture('43-reminder');
+  await at('Withdrawals');
+  await says(/^You asked to withdraw on /);
+  await s.left(6);
+  await at('Dashboard');
+  await reveal();
+  await says(/^Your withdrawal is in progress\./);
+  assert.deepEqual(await filled(), []);
+  // The round ends while the page stays open. Nobody has to press anything to hear about it.
+  await says('Your round is over. Open Withdrawals to finish it.');
+  assert.equal(await page.getByRole('status').filter({ hasText: 'Your round is over.' }).count(), 1, 'a screen reader hears it too');
+  assert.deepEqual(await filled(), ['Open Withdrawals']);
+  await s.picture('44-dashboard-due');
+  await s.fits();
+  // It opens the page with the numbers still showing.
+  await click('Open Withdrawals');
+  await page.getByRole('button', { name: 'Finish round 1' }).waitFor();
+  assert.deepEqual(await filled(), ['Finish round 1']);
+  await click('Finish round 1');
+  await says('Round finished.');
+  await s.skip(61);
+  await reveal();
+
+  // With two rounds, the older one stands first and owns the filled button.
+  await page.getByText('Withdraw more').click();
+  await amount.fill('50');
+  assert.deepEqual(await filled(), ['Collect']);
+  await submit.click();
+  await click('Confirm request');
+  await says('Request sent.');
+  const rounds = async () => (await page.locator('.withdraw-state .goal-row span').allInnerTexts()).filter((t: string) => t.startsWith('Round'));
+  await page.getByText(/^Round 2/).waitFor();
+  assert.deepEqual((await rounds()).map((t: string) => t.slice(0, 7)), ['Round 1', 'Round 2']);
+  assert.deepEqual(await filled(), ['Collect']);
+  // An open form becomes the next step, and the payout steps back until it closes.
+  await click('Convert to USDCMock');
+  assert.deepEqual(await filled(), ['Convert this amount']);
+  await click('Convert to USDCMock');
+  assert.deepEqual(await filled(), ['Collect']);
+  assert.equal(await page.getByText('Expected after the fee').count(), 1, 'only a round that is worked out names a payout');
+  await page.getByText('Withdraw more').click();
+  await says('You asked for 50.00 this round. A new amount is added to it.');
+  await s.picture('45-two-rounds');
+  await s.fits();
+  await amount.fill('10');
+  await submit.click();
+  await says('This is added to the 50.00 you already asked for.');
+  await click('Back');
+  await click('Collect');
+  await says('Collected. The money is now in your private wallet balance and its amount is still hidden.');
+  await page.getByText(/^Round 2/).waitFor();
+  assert.equal((await rounds()).length, 1);
+  assert.deepEqual(await filled(), []);
+  assert.ok(!await amount.isVisible());
+
+  // Collecting the older round does not make the page forget the newer one.
+  await s.connect();
+  await says(/^You asked to withdraw on /);
+  // The round ends while the saver still reads the review. It must not promise that round any longer.
+  await at('Withdrawals');
+  await s.left(14);
+  await reveal();
+  await page.getByText('Withdraw more').click();
+  await amount.fill('10');
+  await submit.click();
+  await says('This is added to the 50.00 you already asked for.');
+  const sure = page.getByRole('button', { name: 'Confirm request' });
+  assert.ok(await sure.isEnabled());
+  await says('Round 2 has ended.');
+  assert.ok(await sure.isDisabled());
+  assert.equal(await page.getByText('This is added to the').count(), 0);
+  await click('Back');
+  await says('Finish round 2 first. Then you can ask again.');
+  assert.equal(await focused(), 'Finish round 2');
+  await click('Finish round 2');
+  await says('Round finished.');
+  await s.skip(61);
+  await reveal();
+  await click('Collect');
+  await says('Collected. The money is now in your private wallet balance and its amount is still hidden.');
+  // The list is empty for a moment while the numbers are read again, so the look itself is what counts.
+  await page.getByText('Round 2').waitFor({ state: 'detached' });
+  await page.getByText('Private wallet balance', { exact: true }).waitFor();
+  await at('Dashboard');
+  await says(/^Show your numbers to see your next step\./);
+  assert.equal(await page.getByText('You asked to withdraw on').count(), 0);
+  await s.connect();
+  await says(/^Show your numbers to see your next step\./);
+  assert.equal(await page.getByText('You asked to withdraw on').count(), 0);
   await s.end();
 });
 
@@ -794,6 +997,20 @@ test('live screens: a lock, a fresh visit and other people’s rounds keep every
   await says('Not locked yet.');
   await s.picture('20-not-locked');
   await s.fits();
+  // Declining the lock right after the deposit must not sound as if the deposit never went out.
+  world.refuse = 'eth_send';
+  await click('Start the 30-day lock');
+  await click('Confirm lock');
+  await says('Your deposit arrived. This is only about the lock: You cancelled in your wallet. Nothing was sent.');
+  await page.getByRole('heading', { name: 'Deposited' }).waitFor();
+  // Leaving while the wallet still asks about the lock: the next visit to Deposit is a new one, whichever goal it shows.
+  world.asking = async () => { await click('Back to dashboard'); await page.locator('.actions').getByRole('button', { name: 'Deposit' }).click(); };
+  await click('Start the 30-day lock');
+  await click('Confirm lock');
+  await says('Your deposit arrived. This is only about the lock: You cancelled in your wallet. Nothing was sent.');
+  assert.equal(world.asking, undefined);
+  assert.equal(await page.getByRole('heading', { name: 'Deposited' }).count(), 0);
+  world.refuse = '';
   await at('Withdrawals');
   await reveal();
   await says('You planned to lock “Trip” for 30 days, but no lock is running. You can withdraw this money now. To lock it instead, open Savings.');
@@ -823,7 +1040,8 @@ test('live screens: a lock, a fresh visit and other people’s rounds keep every
   // A refresh forgets the plan’s name but never the money, and the screens say so.
   await s.connect();
   await reveal();
-  await says(/^Your savings are safe\./);
+  await says('Your savings are safe. Goal names clear on refresh. Open Savings to restore the copy you kept on this device. A goal you first paid into after that copy still shows a number.');
+  assert.deepEqual(await page.locator('main button.primary').allInnerTexts(), ['Open Savings']);
   await at('Deposit');
   await reveal();
   await says('Choose your savings above to add to them, or set a new goal.');
@@ -896,6 +1114,8 @@ test('live screens: a lock, a fresh visit and other people’s rounds keep every
   await s.skip(3601);
   await s.vault.write.voidRound({ account: s.helper.account });
   await reveal();
+  await page.getByRole('button', { name: 'Return to savings' }).waitFor();
+  assert.equal(await page.getByText('Expected after the fee').count(), 0, 'a cancelled round pays back everything');
   await click('Return to savings');
   await says('The full amount is back in your goal and no fee was taken.');
   assert.equal((await s.held()).flexible, usd(300));
@@ -1007,6 +1227,7 @@ test('live screens: the planner starts from real savings and the reserve check c
   await s.fits();
   await page.locator('form button[type=submit]').click();
   await says('Deposited.');
+  await click('Deposit more');
   // 40 is missing now, so the planned 50 would be too much.
   await click('Use planned contribution');
   assert.equal(await page.locator('#amount').inputValue(), '40.000000');
@@ -1156,6 +1377,7 @@ test('live screens: a wallet with only 30 saves 10 and nobody sees the 10', asyn
   assert.equal(await plain.read.balanceOf([owner]), 0n);
   // The private 20 pays for the next one: a single step that carries no readable amount.
   const before = world.data.length;
+  await click('Deposit more');
   await page.locator('#amount').fill('5');
   await says('This deposit uses money that is already private, so it shows no amount.');
   await page.locator('form button[type=submit]').click();
@@ -1168,6 +1390,7 @@ test('live screens: a wallet with only 30 saves 10 and nobody sees the 10', asyn
   const told = world.data.filter((d: string) => d.length === 138).map((d: string) => BigInt('0x' + d.slice(74)));
   assert.deepEqual(told, [usd(30), usd(30)]);
   // The screen never promises more than it can keep: a part, then all of the private money, then everything there is.
+  await click('Deposit more');
   await page.locator('#amount').fill('14');
   await says(/Others only know that it is at most what you made private before, minus what you converted back\.$/);
   await page.locator('#amount').fill('15');
@@ -1523,7 +1746,7 @@ test('live screens: money already saved can be locked after a refresh, and never
 
 test('live screens: the dashboard shows the newest goal at once and leads to the rest', async () => {
   const s = await bench();
-  const { page, click, at, reveal } = s;
+  const { page, click, says, at, reveal, world, plain, owner } = s;
   const card = page.locator('.goal-card');
   await page.goto(HOME + '/app');
   await s.goal('Laptop');
@@ -1592,6 +1815,59 @@ test('live screens: the dashboard shows the newest goal at once and leads to the
   await card.getByRole('heading', { name: 'Rent' }).waitFor();
   await card.getByText('No funds assigned.').waitFor();
   await s.fits();
+  // The result speaks about the goal that got the money, also when another one is picked while it is on its way.
+  await plain.write.mint([owner, usd(100)]);
+  await at('Deposit');
+  await reveal();
+  const picked = page.locator('.deposit-board select');
+  await picked.selectOption({ label: 'Laptop' });
+  await page.locator('#amount').fill('40');
+  world.meanwhile = async () => { await picked.selectOption({ label: 'Rent' }); };
+  await page.locator('form button[type=submit]').click();
+  await page.getByRole('heading', { name: 'Deposited' }).waitFor({ timeout: 20000 });
+  await page.getByText('Total in this goal').waitFor();
+  await says('40.00 USDCMock');
+  assert.match(await page.locator('.pool-overview').innerText(), /Laptop/);
+  assert.doesNotMatch(await page.locator('.pool-overview').innerText(), /Rent/);
+  await click('Deposit more');
+  assert.equal(await page.locator('.deposit-board select option:checked').innerText(), 'Laptop');
+  // Arriving while the saver is on another page, the money must not change the goal picked there.
+  const mine = page.getByLabel('Selected savings goal');
+  await reveal();
+  await page.locator('#amount').fill('10');
+  world.meanwhile = async () => { await at('Savings'); await mine.selectOption({ label: 'Rent' }); await at('Dashboard'); };
+  await page.locator('form button[type=submit]').click();
+  await says(/^Deposited\./);
+  await at('Savings');
+  assert.equal(await mine.locator('option:checked').innerText(), 'Rent');
+  // Savings without a name keep their own number beside the result, also while every amount is hidden.
+  await s.connect();
+  await s.goal('Bike');
+  await at('Deposit');
+  await reveal();
+  const number = (await s.held()).id;
+  await picked.selectOption(number);
+  await page.locator('#amount').fill('5');
+  await page.locator('form button[type=submit]').click();
+  await page.getByRole('heading', { name: 'Deposited' }).waitFor({ timeout: 20000 });
+  await page.getByText('Total in this goal').waitFor();
+  await click('Hide my numbers');
+  await page.getByRole('button', { name: 'Show my numbers' }).waitFor();
+  const target = await page.locator('.pool-overview').innerText();
+  assert.match(target, new RegExp('Savings ' + number.slice(0, 8)));
+  assert.doesNotMatch(target, /Bike/);
+  // Somebody else's round ends while the saver reads the review. Back leads to the button that moves things on.
+  const theirs = await s.fhevm.helpers.encryptUint64({ contractAddress: s.vault.address, userAddress: s.helper.account.address, value: usd(1) });
+  await s.vault.write.requestGoal(['0x' + 'c'.repeat(64) as any, theirs.externalEuint64, theirs.inputProof], { account: s.helper.account });
+  await at('Withdrawals');
+  await s.left(14);
+  await reveal();
+  await page.locator('#amount').fill('5');
+  await page.locator('form button[type=submit]').click();
+  await says('Round 1 has ended. Go back and finish it first.');
+  await click('Back');
+  await page.getByText('Private wallet balance', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Finish round 1');
   await s.end();
 });
 
@@ -1610,6 +1886,7 @@ test('live screens: money made private on two paydays, and no deposit in between
   await reveal();
   await says('USDCMock · Public balance');
   assert.equal(await big(), '500.000000');
+  assert.equal(await page.locator('.original-dashboard .saved strong').innerText(), '0.00', 'money in the wallet is not savings');
   await s.picture('30-arrived');
   await s.fits();
   // One tap leads to the form, with the numbers already being read. No goal is needed, and the whole balance is filled in.
@@ -1662,7 +1939,7 @@ test('live screens: money made private on two paydays, and no deposit in between
     await says(/^This deposit uses money that is already private, so it shows no amount\. Others only know that it is at most what you made private before, minus what you converted back\.$/);
     const before = world.data.length;
     await page.locator('form button[type=submit]').click();
-    await says('Deposited. Your private savings went up by exactly this amount.');
+    await says('Deposited. Your private savings went up by exactly the amount you entered.');
     assert.equal(world.data.length, before + 1, 'one confirmation');
   };
   await save('30');
@@ -1848,7 +2125,7 @@ test('live screens: money made private on two paydays, and no deposit in between
   await page.waitForFunction(() => !document.querySelector('#amount'));
   assert.equal(await page.getByRole('button', { name: /^Get 1,000/ }).count(), 0);
   await click('Check again');
-  await says('Deposited. Your private savings went up by exactly this amount.');
+  await says('Deposited. Your private savings went up by exactly the amount you entered.');
   await page.getByRole('button', { name: 'Get 1,000 test USDCMock' }).waitFor();
   assert.deepEqual([await plain.read.balanceOf([owner]), await s.own()], [0n, 0n]);
   await s.end();

@@ -527,7 +527,7 @@
     "caught": true,
     "by": "live screens: money made private on two paydays, and no deposit in between shows an amount",
     "where": "sixth journey",
-    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Deposited. Your private savings went up by exactly this amount.').first() to be visible"
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Deposited. Your private savings went up by exactly the amount you entered.').first() to be visible"
   },
   {
     "id": "same-deposit-twice",
@@ -618,6 +618,116 @@
     "by": "live screens: every way that making money private can stop says where the money is",
     "where": "seventh journey",
     "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your wallet did not allow exactly this amount. Your money did not move. Try again and keep the amount your wallet suggests.').first() to be visible"
+  },
+  {
+    "id": "frozen-step",
+    "area": "App",
+    "what": "An open dashboard keeps saying “nothing to do” after the round has ended",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: there is never more than one filled button, and it is the next step",
+    "where": "ninth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your round is over. Open Withdrawals to finish it.').first() to be visible"
+  },
+  {
+    "id": "lost-result",
+    "area": "App",
+    "what": "Showing the numbers again swaps a finished deposit for an empty form",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: there is never more than one filled button, and it is the next step",
+    "where": "ninth journey",
+    "said": "locator.waitFor: Timeout 15000ms exceeded. - waiting for getByRole('heading', { name: 'Deposited' }) to be visible"
+  },
+  {
+    "id": "silent-failure",
+    "area": "App",
+    "what": "After a deposit, the page says nothing when the balance cannot be read",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: there is never more than one filled button, and it is the next step",
+    "where": "ninth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Balance unavailable. Try again.').first() to be visible"
+  },
+  {
+    "id": "forgotten-round",
+    "area": "App",
+    "what": "The reminder of an open withdrawal ends although a round still holds money",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: there is never more than one filled button, and it is the next step",
+    "where": "ninth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText(/^You asked to withdraw on /).first() to be visible"
+  },
+  {
+    "id": "two-bright-buttons",
+    "area": "App",
+    "what": "Two filled buttons compete, so the next step is no longer clear",
+    "file": "web/src/screens/Live.tsx",
+    "caught": true,
+    "by": "live screens: there is never more than one filled button, and it is the next step",
+    "where": "ninth journey",
+    "said": "AssertionError: Expected values to be strictly deep-equal - Expected"
+  },
+  {
+    "id": "another-goals-total",
+    "area": "App",
+    "what": "“Deposited” shows the total of another goal than the one that got the money",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: the dashboard shows the newest goal at once and leads to the rest",
+    "where": "tenth journey",
+    "said": "locator.waitFor: Timeout 15000ms exceeded. - waiting for getByText('Total in this goal') to be visible"
+  },
+  {
+    "id": "goal-switched-away",
+    "area": "App",
+    "what": "A deposit that arrives while the saver is on another page changes the goal picked there",
+    "file": "web/src/screens/TestnetDashboard.tsx",
+    "caught": true,
+    "by": "live screens: the dashboard shows the newest goal at once and leads to the rest",
+    "where": "tenth journey",
+    "said": "AssertionError: Expected values to be strictly equal - Expected"
+  },
+  {
+    "id": "ended-round-promised",
+    "area": "App",
+    "what": "A withdrawal review keeps promising a round that has already ended",
+    "file": "web/src/screens/Live.tsx",
+    "caught": true,
+    "by": "live screens: there is never more than one filled button, and it is the next step",
+    "where": "ninth journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Round 2 has ended.').first() to be visible"
+  },
+  {
+    "id": "lock-sounds-lost",
+    "area": "App",
+    "what": "Declining a lock right after a deposit reads as if the deposit was never sent",
+    "file": "web/src/screens/Live.tsx",
+    "caught": true,
+    "by": "live screens: a lock, a fresh visit and other people’s rounds keep every saver in control",
+    "where": "third journey",
+    "said": "locator.waitFor: Timeout 20000ms exceeded. - waiting for getByText('Your deposit arrived. This is only about the lock: You cancelled in your wallet. Nothing was sent.').first() to be visible"
+  },
+  {
+    "id": "come-back-early",
+    "area": "App",
+    "what": "The app names a time to come back that is too early",
+    "file": "web/src/logic/next-step.ts",
+    "caught": true,
+    "by": "the time to come back is never too early",
+    "where": "next-step",
+    "said": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value: assert.ok(stage(round(1n, 'Open', { closesAt: full + 1 }), now).help.includes('until ' + clock(full + 60) + '.'))"
+  },
+  {
+    "id": "newest-round-first",
+    "area": "App",
+    "what": "The newest withdrawal stands above the one that can be collected",
+    "file": "web/src/logic/next-step.ts",
+    "caught": true,
+    "by": "the oldest round stands first, and the list it came from stays as it was",
+    "where": "next-step",
+    "said": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: + actual - expected"
   },
   {
     "id": "slow-clock",

@@ -729,7 +729,7 @@ dialog::backdrop {
     border-block: 3px solid transparent;
     background-clip: padding-box;
   }
-  .workspace main button.unlock { padding-inline: 0; }
+  .workspace main button.unlock.unlock { padding-inline: 0; }
   .workspace main .highlight button.unlock,
   .workspace .planner-head button.unlock[aria-pressed=false] { padding-inline: 12px; }
   .workspace .choices, .workspace .actions { justify-content: flex-start; gap: 8px; }

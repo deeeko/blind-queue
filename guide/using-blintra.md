@@ -27,7 +27,7 @@ Choose **Flexible** to withdraw whenever you like, or **Locked** to plan a lock 
 
 If the public amount was larger than your deposit, the rest stays private in your wallet. Your next deposit uses it first. If it covers the whole deposit, no amount is shown.
 
-Blintra says "Deposited" only after it has compared your wallet and your goal before and after, and both moved by the same amount.
+Blintra says "Deposited" only after it has compared your wallet and your goal before and after, and both moved by the same amount. The form is then replaced by the new total. Choose **Back to dashboard**, or **Deposit more** for another one.
 
 ### Make money private when it arrives
 
@@ -35,11 +35,11 @@ Do this when money has arrived, not when you need it. Later deposits that fit in
 
 1. Choose **Show my numbers** on Dashboard or Deposit, then **Make … private**, shown with your public balance. You do not need a goal yet.
 2. The form starts with the whole balance. That gives the least away, because everybody can see that balance already. If you leave out what you will spend soon, make clearly more private than you plan to save. Otherwise the amount shows your plan. Turning money back shows an amount again.
-3. Choose **Make this amount private** and confirm twice. If your wallet asks for a signature first, it is free and moves nothing. It comes first so that no money becomes private that this page could not read.
+3. Choose **Make this amount private** and confirm twice. If your wallet asks for a signature first, it is free and lets this page read your amounts for one day. It comes first so that no money becomes private that this page could not read.
 
 **What private means.** The money stays yours and stays in your wallet. Only its amount is encrypted. Your wallet app may not show it. Others still see your address, when you move it, and each amount you turn private or back. They do not see how much is left or how much of it you save, but [they can guess](privacy.md#what-someone-could-still-guess). It is not locked and earns nothing. To spend it, [convert it back](#5-turn-it-back-into-public-tokens) first.
 
-It is not saved in a goal until you deposit it. **Wallet balance** on Dashboard counts both kinds and says how much is public and how much is private.
+It is not saved in a goal until you deposit it. **Wallet balance** on Dashboard counts both kinds and says how much is public and how much is private. **Saved**, below it, is what your goals hold.
 
 If you save more than you made private, the app needs a public amount again and says so before you confirm.
 
@@ -49,9 +49,11 @@ Choose **Show my numbers** on Dashboard, Savings, Deposit or Withdrawals. Your w
 
 ## 4. Withdraw
 
-1. Open **Withdrawals**, choose **Show my numbers**, enter an amount and choose **Ask to withdraw**. Check what you will get after the fee, then choose **Confirm request**. A request cannot be cancelled.
+1. Open **Withdrawals**, choose **Show my numbers**, enter an amount and choose **Ask to withdraw**. Check the fee and what you will get, then choose **Confirm request**. A request cannot be cancelled.
 2. The round closes five minutes after it opened. Anyone may then choose **Finish round**, shown with its number. It does not have to be you. Best do it within an hour: a round left unfinished longer can be cancelled by anyone, and then your money returns to its goal without a fee.
 3. After one more minute, choose **Collect**. The money is now in your wallet, still private.
+
+You can close the page while you wait. Blintra shows the time to come back. On your next visit with the same browser and wallet, Dashboard says that you asked to withdraw and when, without an amount. **Show my numbers** tells you whether it is still open. To ask for a second amount meanwhile, open **Withdraw more** below the first request.
 
 The fee is 1/256 of the payout, about 0.39%. Withdrawing 100 pays 99.609375.
 

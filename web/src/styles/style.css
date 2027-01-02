@@ -447,7 +447,7 @@ summary::-webkit-details-marker {
 summary svg:last-child {
   margin-left: auto;
 }
-details[open] summary svg:last-child {
+details[open] > summary svg:last-child {
   transform: rotate(180deg);
 }
 dl {

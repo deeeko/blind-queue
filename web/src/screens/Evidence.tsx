@@ -55,7 +55,9 @@ async function explain(receipt:unknown, owner?:string) {
 
 export type Lookup = {hash:string; state:Awaited<ReturnType<typeof receiptState>>|'replaced'|'error'; checked:number;
   /** Set for steps a wallet sent from Blintra: that wallet, the contract function, when, and the hash it replaced. */
-  own?:string; kind?:string; sent?:number; was?:string}
+  own?:string; kind?:string; sent?:number; was?:string;
+  /** A withdrawal request that a later look at the wallet showed to be finished. */
+  over?:true}
 type LogProps = {record?:(item:Lookup)=>void; owner?:string}
 function Receipt({hash,record,owner}: {hash:string} & LogProps) {
   const [detail,describe]=useState('')
@@ -132,12 +134,16 @@ export function TransactionLookup({record,owner}:LogProps) {
             Did the money arrive?
             <Icon name="down" />
           </summary>
-          <p>
+          {deployment ? <p>
+            Your balance is the best answer. Choose Show my numbers on Dashboard
+            or in Withdrawals. Confirmed means that the network carried out the
+            step. It does not prove an amount.
+          </p> : <p>
             Confirmation means the call succeeded. A withdrawal could still
             transfer zero. To confirm collection, compare the fall in your
             amount owed with the rise in your private wallet balance. If other
             activity overlaps, leave the outcome unconfirmed.
-          </p>
+          </p>}
         </details>
         {deployment && <details>
           <summary>

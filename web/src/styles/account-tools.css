@@ -172,8 +172,25 @@
 .workspace .private-wallet {margin-top:10px;max-width:min(100%,18rem)}
 .workspace .private-wallet p {margin:0;overflow-wrap:anywhere}
 .workspace .private-wallet .earn-shortcut {margin:0}
-.workspace .form > .price-check:not(:first-of-type),.workspace form+.price-check,.workspace .plan-help > p+.price-check {margin-top:18px}
-.workspace .form .row+button.primary {margin-top:12px}
+.workspace .form > .price-check:not(:first-of-type),.workspace form+.price-check,.workspace .plan-help > p+.price-check,.workspace .withdraw-state:not(:has(> .withdraw-example:not([open])))+.price-check,.workspace .withdraw-review+.price-check {margin-top:18px}
+.workspace .form .row+button:is(.primary,.secondary),.workspace .withdraw-state .goal-row+button {margin-top:12px}
+.workspace .withdraw-state > div+div {margin-top:20px}
+.workspace .withdraw-state > .withdraw-example {margin-bottom:0;border-bottom:0}
+.workspace .withdraw-state > .withdraw-example > summary {align-items:center}
+.workspace :is(.withdraw-state,.withdraw-review) .goal-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px}
+.workspace :is(.withdraw-state,.withdraw-review) .goal-row > span {overflow-wrap:anywhere}
+.workspace .withdraw-review strong {color:var(--text)}
+.workspace .withdraw-review > :focus {outline:none}
+.workspace .withdraw-actions.paid {margin-top:16px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.workspace .balance .reveal .primary {margin-top:10px}
+.workspace .account > .next:last-child {padding-bottom:20px}
+.workspace .account .saved {margin:0 var(--pad);padding-block:6px;border-block:1px solid var(--edge)}
+.workspace .account .saved summary {display:flex;align-items:center;gap:12px;min-height:44px}
+.workspace .account .saved summary strong {margin-left:auto;font-size:20px;color:var(--text);overflow-wrap:anywhere}
+.workspace .account .saved summary::after {content:'+';color:var(--accent)}
+.workspace .account .saved[open] summary::after {content:'-'}
+.workspace .account .saved p {display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 24px 6px 0}
+.workspace .test-money .earn-shortcut {display:flex;margin-top:12px}
 .workspace .seen {border:0;padding:0;margin:18px 0;min-width:0}
 .workspace .seen legend {padding:0;margin-bottom:8px;font-weight:650}
 .workspace .seen label {display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;line-height:1.45;cursor:pointer}

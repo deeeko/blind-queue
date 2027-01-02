@@ -51,7 +51,7 @@ The names and targets of your goals, your plans, and what you type into Savings 
 | Kept | How | Who can open it |
 | --- | --- | --- |
 | Goal plans | Only in the open tab, unless you choose **Keep plans on this device** | You, with the same wallet. The copy is encrypted (AES-256-GCM), and the key is made from a free signature each time and never stored |
-| Activity | One encrypted list per wallet, padded so its size says nothing. It holds no amounts and no goal names | Anyone who can use this browser |
+| Activity | One encrypted list per wallet, padded so its size says nothing. It holds no amounts and no goal names. From it the dashboard can remind you of an open withdrawal, with the date you asked | Anyone who can use this browser |
 | Unfinished conversions | The public number of the conversion and your wallet address, encrypted and padded, until it is finished. If somebody else finishes it, until you next show your numbers and the network confirms it | Anyone who can use this browser |
 | The key that reads your amounts | Only in the open page. Forgotten after 30 minutes without use and when you close it | This page |
 | Numbers on screen | Covered after 15 minutes, when you leave the tab, and on request. Figures worked out from them go too | |

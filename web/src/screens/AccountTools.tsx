@@ -128,7 +128,7 @@ export function PoolOverview({go}:{go:Go}){
   </Panel>
 }
 
-export function WithdrawalPanel({go,compact=false,goal,steps,summary}:{go:Go;compact?:boolean;goal?:Goal;steps?:ReactNode;summary?:string}) {
+export function WithdrawalPanel({go,compact=false,goal,steps}:{go:Go;compact?:boolean;goal?:Goal;steps?:ReactNode}) {
   const [index,select]=useState(0)
   const [scenario,setScenario]=useState<'limited'|'full'|'empty'>('full')
   const requests=scenario==='full'?[start]:[start,...otherRequests]
@@ -148,7 +148,7 @@ export function WithdrawalPanel({go,compact=false,goal,steps,summary}:{go:Go;com
   const last=payable?4:3
   const action=index===last?'Start over':['Close round','Check allocation','Settle request','Collect sample'][index]
   if(compact) return <aside><Panel className="round compact-round">
-    <h2>Access to savings</h2><p>{summary ?? (goal?.days ? "Planned lock · "+inDays(goal.days)+". No lock has started." : "No verified funds to withdraw.")}</p>
+    <h2>Access to savings</h2><p>{goal?.days ? "Planned lock · "+inDays(goal.days)+". No lock has started." : "No verified funds to withdraw."}</p>
     <button className="unlock" onClick={()=>go('Ask to withdraw')}>View withdrawals <Icon name="arrow"/></button>
   </Panel></aside>
   return <>
@@ -156,7 +156,8 @@ export function WithdrawalPanel({go,compact=false,goal,steps,summary}:{go:Go;com
       <h2>Withdrawal access</h2>
       {steps ?? <>{goal && <p>{goal.plan.label} · Unfunded plan. {goal.days?'Release the locked amount to this goal after maturity.':''}</p>}
       <p>{deployment?(demoLock?'The round below is a sample.':'This page shows samples only.')+' Your own requests are in Withdrawals.':'No verified vault is connected. Requests and collection are closed.'}</p></>}
-      <details className="price-check"><summary>Round status</summary>
+      <details className="price-check"><summary>{steps?<>How rounds work <Icon name="down"/></>:'Round status'}</summary>
+        {steps && <p>Everyone in a round gets the same share. Being early gives no advantage. Anyone can finish a round. Anyone can cancel one that stays unfinished for an hour after it was closed. The fee stays in the pool.</p>}
         <p>{steps||deployment?'':'No verified round yet. '}You can request from one source per round, up to your available savings. Requests from the same source add up. The fee is 1/256 of the gross payout, rounded down.</p>
         <p>Settlement returns any unallocated amount to its source. A voided round returns the full request at settlement. Collection pays all ready amounts together. If only part arrives, the rest stays owed.</p>
       </details>
@@ -221,7 +222,7 @@ export function ActivityPanel({go,compact=false,items,record,clear,owner,stuck}:
     {!items.length ? <p>{deployment?'Nothing here yet. Every step you approve in your wallet appears here.':'No receipt checks in this tab. Vault history is unavailable.'}</p> :
       compact ? <p>{items[0].own?<>Latest: {steps[items[0].kind!]} · {stepLabels[items[0].state]}</>:<>{items.length} checked in this tab · Latest check: {statusLabels[items[0].state]}</>}</p> :
       <>
-        <p>{deployment?'Every step this wallet took in Blintra on this browser. The list is encrypted here and never holds amounts. Anyone who can use this browser can open it. Anything you look up also shows until you leave the tab. A finalized step alone cannot confirm an amount received.':
+        <p>{deployment?'Every step this wallet took in Blintra on this browser, newest first. It holds no amounts. The list is encrypted, but anyone who can use this browser can open it. Anything you look up shows until you leave the tab.':
           'Last 10 public hashes checked in this tab. These may belong to any wallet. A finalized call alone cannot confirm an amount received.'}</p>
         {list(items.filter(open))}
         {older.length>0 && <details className="price-check"><summary>{older.length} older {older.length===1?'step':'steps'}</summary>{list(older)}</details>}

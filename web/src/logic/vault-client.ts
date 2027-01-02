@@ -66,7 +66,7 @@ const refusals: Record<string, string> = {
   NothingToDo: 'There is nothing left to do here. Show your numbers again.', InvalidTerm: 'This goal already has a lock.',
   InvalidGoal: 'This goal changed. Show your numbers again.', TermUnavailable: 'This lock has not ended yet.',
 }
-const kept = 'Collected. The money is now in your private wallet balance and its amount is still hidden. Keep it private, or convert it below to spend it.'
+const kept = 'Collected. The money is now in your private wallet balance and its amount is still hidden.'
 const changed = 'Your balance changed. Enter the amount again.'
 const digits = (amount: bigint) => formatAmount(amount, amount % 10000n !== 0n)
 /** Gas for allowing an amount and making it private, with room. The testnet asked for about 440,000 on 1 January 2027. */
@@ -454,7 +454,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
         if (outcome === 'credited') {
           deposit = undefined
           // No private figure here: this message stays on screen after the saver hides the numbers.
-          return 'Deposited. Your private savings went up by exactly this amount.' + (rest ? ' The rest stays private in your wallet for next time.' : '')
+          return 'Deposited. Your private savings went up by exactly the amount you entered.' + (rest ? ' The rest stays private in your wallet for next time.' : '')
         }
         const reason = refused as Stop | undefined
         if (reason && reason.message !== unsure) { deposit = undefined; controller.dispose(); throw missing && !reason.maybe ? partway(reason, halfway) : reason }
@@ -476,7 +476,7 @@ export function openVault(provider: Provider, owner: Address, target: Target, re
       if (amount <= 0n || amount > start.plain) throw new Stop(changed)
       punctual(start.time)
       // A new wallet has nothing to read yet, so nobody has asked for its signature. Ask before the money moves, not after.
-      tell('Checking that this page can read private money. If your wallet asks, the signature is free and moves nothing.')
+      tell('Checking that this page can read private money. If your wallet asks, the signature is free. It lets this page read your amounts for one day.')
       await guard()
       try { await (await cipher()).reveal([], start.time) } catch (error) {
         throw new Stop(code(error) === 4001 ? 'Private money can only be read with this free signature, so it comes first. Nothing was sent.' :

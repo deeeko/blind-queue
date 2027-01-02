@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { kept, listed, listFor, recordReceipt, steps } from '../src/logic/activity-history.ts'
+import { kept, listed, listFor, openRequests, recordReceipt, steps } from '../src/logic/activity-history.ts'
 import { stepIn } from '../src/logic/own-step.ts'
 import { network } from '../src/logic/network.ts'
 
@@ -22,6 +22,20 @@ test('a step keeps its name, time and result when it is checked again', () => {
   for (const state of ['error', 'unknown', 'pending'])
     assert.deepEqual(recordReceipt([row], { hash: hash(1), state, checked: 9999 }), [row])
 })
+test('a request is remembered until a look at the wallet shows that it is finished', () => {
+  const ask = (n, more) => step(n, { kind: 'requestGoal', ...more }), open = (rows, who = me) => openRequests(rows, who).map(r => r.sent)
+  assert.deepEqual(open([ask(5), step(6), ask(7)]), [1007, 1005], 'a collection can belong to an older round')
+  assert.deepEqual(open([ask(5, { over: true }), ask(7)]), [1007])
+  for (const state of ['failed', 'pending', 'unknown', 'replaced']) assert.deepEqual(open([ask(5, { state })]), [])
+  assert.deepEqual(open([ask(5, { own: other })]), [], 'another wallet on this browser')
+  assert.deepEqual(open([ask(5, { own: undefined })], undefined), [], 'a hash that was only looked up')
+})
+test('a finished request stays finished when it is stored, or checked again', () => {
+  const done = step(1, { kind: 'requestGoal', over: true })
+  assert.deepEqual(recordReceipt([step(1, { kind: 'requestGoal' })], done), [done])
+  assert.deepEqual(recordReceipt([done], { hash: hash(1), state: 'success', checked: 9000 }), [{ ...done, checked: 9000 }])
+  assert.deepEqual(kept(JSON.parse(JSON.stringify([done, { ...done, over: 'yes' }])), me), [done, step(1, { kind: 'requestGoal' })])
+})
 test('a step sent again with a higher fee replaces the first one', () => {
   const list = recordReceipt([step(1, { state: 'pending' })], step(2, { was: hash(1) }))
   assert.deepEqual(list, [step(2)])
@@ -41,9 +55,9 @@ test('a result only counts as listed while its step is there, also after a highe
 test('the longest possible list fits the one stored size', () => {
   let list = []
   const kind = Object.keys(steps).sort((a, b) => b.length - a.length)[0]
-  for (let n = 1; n <= 600; n++) list = recordReceipt(list, step(n, { kind, state: 'replaced', checked: 1e13 + n, sent: 1e13 + n }))
+  for (let n = 1; n <= 600; n++) list = recordReceipt(list, step(n, { kind, state: 'replaced', checked: 1e13 + n, sent: 1e13 + n, over: true }))
   assert.equal(list.length, 500)
-  const text = JSON.stringify(list.map(({ hash, state, checked, sent, kind }) => ({ hash, state, checked, sent, kind })))
+  const text = JSON.stringify(list.map(({ hash, state, checked, sent, kind, over }) => ({ hash, state, checked, sent, kind, over })))
   assert.ok(text.length <= 131072, String(text.length))
 })
 test('one wallet never sees the steps of another, and damaged records are dropped', () => {

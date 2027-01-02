@@ -72,6 +72,24 @@ Later the same day the app learned to [lock money that is already in a goal](usi
 
 Each of these has a test, except the last one. The risky ones also have a [planted fault](security.md#we-broke-it-on-purpose).
 
+## The calmer screens
+
+The last change of the day took no function away. It [puts one next step first](design.md#calm-by-default) on every money screen. Neither the vault nor the encryption changed. All our tests passed, and then two reviews of the code still found real mistakes. None could lose money. Most were in messages that were meant to help:
+
+| What was wrong | How it could hurt | What we did |
+| --- | --- | --- |
+| **The next step stood still** | A dashboard left open kept saying "Nothing to do until 5:56 PM" after that time had passed | It changes by itself when the round ends or a payout is ready |
+| **A finished deposit turned back into an empty form** | This happened after pressing **Show my numbers**. You could wonder whether the deposit had worked, and send it twice | "Deposited" stays until you choose to move on |
+| **The page was silent when it could not read the balance** | You would wait for a number that was not coming | It says so, and lets you try again |
+| **Collecting one withdrawal ended the reminder of another** | You could forget a round that still held your money | The reminder ends only when a look at your wallet shows that nothing is open |
+| **"Deposited" could show the total of another goal** | If you picked another goal while a deposit was on its way, you saw that goal's total under the good news | The page goes back to the goal that got the money |
+| **A deposit that arrived while you were on another page changed the goal you had picked there** | Our first repair of the fault above did this. Your next deposit could have gone to the wrong goal | The goal you picked stays. Only the Deposit page goes back to the goal that got the money |
+| **The last look before a withdrawal could promise a round that had already ended** | Your request would have been refused, or would have gone into the next round | It says that the round has ended, and the button is off |
+| **Declining a lock sounded like a lost deposit** | Right under "Deposited" stood "Nothing was sent", so you might have paid twice | The message says that the deposit arrived and that it is only about the lock |
+| **The dashboard called the reading signature free and harmless again** | The same half-truth we had [corrected before](#what-we-found-and-fixed) | It says what the signature opens, and to sign it only here |
+
+All except the last one have a test now, and a [planted fault](security.md#we-broke-it-on-purpose) that proves the test notices. The lesson for us: a test checks what you thought of. Somebody has to ask what you did not.
+
 ## Still open in the app
 
 **A rare way to lose sight of a conversion.** If a wallet with an add-on replaces the first step of a conversion with a step of its own, this browser can forget that conversion. The money is safe. Copy the transaction hash from your wallet, and [finish it from Activity](using-blintra.md#when-something-goes-wrong).

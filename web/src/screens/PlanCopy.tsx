@@ -1,6 +1,8 @@
 ﻿import {useEffect,useRef,useState} from 'react'
 import {liveReading} from '../logic/private-account'
 import type {Goal} from './AccountTools'
+import {Icon} from './ui'
+import {deployment} from '../logic/network'
 import {progress} from '../logic/savings'
 import {exportPlans,importPlans} from '../logic/portable'
 import {padded} from '../logic/sealed'
@@ -30,17 +32,32 @@ function decode(text:string): Goal[] {
 }
 type Action='Save copy'|'Restore copy'|'Erase copy'
 type Wallet=Parameters<typeof walletKey>[0]
+const slotOf=(account:string)=>crypto.subtle.digest('SHA-256',bytes.encode('blintra:97:v1:'+account))
+const openStore=()=>new Promise<IDBDatabase>((resolve,reject)=>{
+  const req=indexedDB.open('blintra-plans',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore(store)
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=()=>reject(Error())
+})
+/** Whether this wallet kept a copy on this device. It opens nothing and asks for no signature. */
+export async function hasCopy(account:string){
+  try{
+    const slot=await slotOf(account), db=await openStore()
+    try{
+      return await new Promise<boolean>((resolve,reject)=>{
+        const ask=db.transaction(store,'readonly').objectStore(store).count(slot)
+        ask.onsuccess=()=>resolve(ask.result>0)
+        ask.onerror=()=>reject(Error())
+      })
+    }finally{db.close()}
+  }catch{return false}
+}
 async function backup(wallet:Wallet,account:string,action:Action,goals:Goal[],signal:AbortSignal,say:Say) {
   if(!/^0x[0-9a-f]{40}$/.test(account))throw Error()
-  const slot=await crypto.subtle.digest('SHA-256',bytes.encode('blintra:97:v1:'+account))
+  const slot=await slotOf(account)
   // Copies from before the wallet signature have their key beside them. They still open, and saving again locks them with the wallet.
   type Snapshot = {key?:CryptoKey;salt?:Uint8Array<ArrayBuffer>;iv:Uint8Array<ArrayBuffer>;data:ArrayBuffer}
-  const db=await new Promise<IDBDatabase>((resolve,reject)=>{
-    const req=indexedDB.open('blintra-plans',1)
-    req.onupgradeneeded=()=>req.result.createObjectStore(store)
-    req.onsuccess=()=>resolve(req.result)
-    req.onerror=()=>reject(Error())
-  })
+  const db=await openStore()
   const use=<T,>(mode:IDBTransactionMode,job:(table:IDBObjectStore)=>IDBRequest<T>)=>new Promise<T>((resolve,reject)=>{
     signal.throwIfAborted()
     const tx=db.transaction(store,mode)
@@ -145,7 +162,7 @@ export function PlanCopy({copies,wallet,account,goals}:{copies:ReturnType<typeof
   useEffect(()=>{if(note)copies.seen(note)},[note])
   const busy=!!copies.note?.busy
   const button=(action:Action)=><button disabled={busy} onClick={()=>void copies.run(action,wallet,account)}>{action}</button>
-  return <details className="price-check" open={note?true:undefined}><summary>Keep plans on this device</summary>
+  return <details className="price-check" open={note?true:undefined}><summary>Keep plans on this device{deployment && <> <Icon name="down"/></>}</summary>
     <p>Optional encrypted snapshot. Only a free signature from this wallet opens a new copy, so this browser alone is not enough. Clearing site data removes the copy. Edits and deletions do not update it automatically.</p>
     <div className="plan-links">
       {button(goals.length?'Save copy':'Restore copy')}

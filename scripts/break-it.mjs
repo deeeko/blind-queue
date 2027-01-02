@@ -1,7 +1,7 @@
 // Breaks Blintra on purpose, one fault at a time, and records whether the tests notice.
 // Everything happens in throwaway copies outside the project. No network, no wallet, no live vault.
 //
-//   node scripts/break-it.mjs                          every fault, about 50 minutes on a busy laptop
+//   node scripts/break-it.mjs                          every fault, several hours on a laptop
 //   node scripts/break-it.mjs leak-request double-pay   only these, and their rows in the results
 //
 // A fault counts as caught only when the untouched copy passed the same tests first, the broken one compiled,
@@ -15,11 +15,11 @@ import assert from 'node:assert/strict'
 const root = resolve(import.meta.dirname, '..')
 const Q = 'contracts/contracts/WithdrawalQueue.sol', G = 'contracts/contracts/GoalVault.sol'
 const S = 'contracts/contracts/SavingsVault.sol', V = 'contracts/contracts/BlintraVault.sol'
-const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', K = 'web/src/logic/reading-key.ts', L = 'web/src/screens/Live.tsx', T = 'web/src/screens/TestnetDashboard.tsx', Y = 'web/src/logic/demo-lock.ts'
+const C = 'web/src/logic/vault-client.ts', P = 'web/src/logic/public-amount.ts', D = 'web/src/logic/goal-deposit.ts', K = 'web/src/logic/reading-key.ts', L = 'web/src/screens/Live.tsx', T = 'web/src/screens/TestnetDashboard.tsx', N = 'web/src/logic/next-step.ts', Y = 'web/src/logic/demo-lock.ts'
 
 // Behaviour tests only, closest to the live vault first. Comparing code hashes would catch every fault for a boring reason.
 const behaviour = ['open-vault', 'goal-vault', 'attack', 'flow', 'private-account', 'vault', 'wrapper', 'random']
-const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10', sixth: 'two paydays', seventh: 'can stop says where', eighth: 'already saved can be locked' }
+const journey = { first: 'get test money, deposit', second: 'cancelling, a lost', third: 'a lock, a fresh', fourth: 'a vault with other code', fifth: 'only 30 saves 10', sixth: 'two paydays', seventh: 'can stop says where', eighth: 'already saved can be locked', ninth: 'never more than one', tenth: 'newest goal at once' }
 
 export const faults = [
   // Money
@@ -152,6 +152,28 @@ export const faults = [
     find: '- time) > 43_200)', put: '- time) > 43_200_000)' },
   { id: 'raised-limit', area: 'App', file: C, what: 'A wallet that allowed more than the agreed amount goes unnoticed', run: 'seventh',
     find: 'if (await patient(() => allowance(blockNumber)).catch(() => amount) !== amount)', put: 'if (await patient(() => allowance(blockNumber)).catch(() => amount) < amount)' },
+  { id: 'frozen-step', area: 'App', file: T, what: 'An open dashboard keeps saying “nothing to do” after the round has ended', run: 'ninth',
+    find: 'turn(old=>step(old?.of===account?old.by:0)===step(by)?old:{of:account,by})', put: 'if(by<0)turn(old=>step(old?.of===account?old.by:0)===step(by)?old:{of:account,by})' },
+  { id: 'lost-result', area: 'App', file: T, what: 'Showing the numbers again swaps a finished deposit for an empty form', run: 'ninth',
+    find: "USDCMock</strong></div>}\n          <button className=\"unlock\" onClick={()=>visible || numbers==='loading' ? reader.hide() : reveal()}>", put: "USDCMock</strong></div>}\n          <button className=\"unlock\" onClick={()=>{if(visible || numbers==='loading')return reader.hide();live!.clear();reveal()}}>" },
+  { id: 'silent-failure', area: 'App', file: T, what: 'After a deposit, the page says nothing when the balance cannot be read', run: 'ninth',
+    find: "          {numbers==='error' && <p role=\"alert\">Balance unavailable. Try again.</p>}\n          {locker}\n          {(lowGas(ready.gas)", put: '          {locker}\n          {(lowGas(ready.gas)' },
+  { id: 'forgotten-round', area: 'App', file: T, what: 'The reminder of an open withdrawal ends although a round still holds money', run: 'ninth',
+    find: 'if(!account.asks.length && !account.owed)for(', put: 'if(!account.owed)for(' },
+  { id: 'two-bright-buttons', area: 'App', file: L, what: 'Two filled buttons compete, so the next step is no longer clear', run: 'ninth',
+    find: 'primary = due === roundKey(r.id)', put: 'primary = true' },
+  { id: 'another-goals-total', area: 'App', file: T, what: '“Deposited” shows the total of another goal than the one that got the money', run: 'tenth',
+    find: '    if(at>=0)pick(at)\n', put: '' },
+  { id: 'goal-switched-away', area: 'App', file: T, what: 'A deposit that arrives while the saver is on another page changes the goal picked there', run: 'tenth',
+    find: "if(!paid || view!=='Deposit' || !sentTo.current)return", put: 'if(!paid || !sentTo.current)return' },
+  { id: 'ended-round-promised', area: 'App', file: L, what: 'A withdrawal review keeps promising a round that has already ended', run: 'ninth',
+    find: '{stuck ? <p role="status">', put: '{stuck && !review ? <p role="status">' },
+  { id: 'lock-sounds-lost', area: 'App', file: L, what: 'Declining a lock right after a deposit reads as if the deposit was never sent', run: 'third',
+    find: "after && next.state === 'stopped'", put: "after && next.state === 'working'" },
+  { id: 'come-back-early', area: 'App', file: N, what: 'The app names a time to come back that is too early', run: 'unit next-step',
+    find: 'Math.ceil(seconds / 60)', put: 'Math.floor(seconds / 60)' },
+  { id: 'newest-round-first', area: 'App', file: N, what: 'The newest withdrawal stands above the one that can be collected', run: 'unit next-step',
+    find: 'a.round.id < b.round.id ? -1 : a.round.id > b.round.id ? 1 : 0', put: 'a.round.id < b.round.id ? 1 : a.round.id > b.round.id ? -1 : 0' },
   { id: 'slow-clock', area: 'App', file: K, what: 'On a device with a slow clock, money becomes private that the page cannot read', run: 'unit reading-key',
     find: 'Math.min(chain, Math.floor(device / 1000)) - 60', put: 'Math.min(chain, device) - 60' },
   { id: 'any-refusal', area: 'Demo', file: Y, what: 'The demo page calls every failure a refusal by the vault', run: 'unit demo-lock',

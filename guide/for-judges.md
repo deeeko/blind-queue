@@ -15,6 +15,24 @@ Blintra is designed and built by [deeeko](https://github.com/deeeko). The first 
 
 Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online faucet refuses wallets without any real BNB. With a new wallet, connect it and use **Ask for free tBNB** on Dashboard or Deposit, which goes through BNB Chain's own support, or have some sent to you. The app gives you 1,000 test USDCMock.
 
+## How the dashboard works
+
+Your money is in one of two places, and the dashboard shows both. This example starts with 1,000 test USDCMock, of which 300 is already saved.
+
+| What you do | Wallet balance | Saved |
+| --- | --- | --- |
+| Start | 700 | 300 |
+| Make 500 of the wallet money private | 700 | 300 |
+| Deposit 100 into a goal | 600 | 400 |
+| Ask to withdraw 100 | 600 | 300 |
+| Collect it after the round | 699.609375 | 300 |
+
+- **Wallet balance** is money you hold and have not saved. The line under it says how much is public and how much is private.
+- **Make private** changes who can see the amount, not how much you have. Strangers see the 500 on its way in, and no longer see how much of it is left.
+- **Saved** is the total of your goals, encrypted in the vault. Open it to see what is **locked** and what is **available to withdraw**.
+- The missing 0.390625 is the withdrawal fee, 1/256.
+- A wallet app such as MetaMask shows public tokens only after you add them, and cannot show the private amount. Blintra shows both after **Show my numbers**.
+
 ## The five things the track asks about
 
 | Criterion | Where we are | Evidence |
@@ -22,7 +40,7 @@ Follow [Using Blintra](using-blintra.md). You need about 0.01 tBNB. The online f
 | **Use case** | Saving toward goals without showing everybody the balance. Others have measured the need: with the exact amount, 86% of depositors could be traced to one wallet, without it less than 1% | [Why people need this](the-need.md) |
 | **Confidentiality design** | Amounts are encrypted from the browser to the vault and back. What stays public is listed, including what can be guessed | [Privacy](privacy.md) |
 | **Functionality** | The whole journey done on BSC Testnet by our own wallet, from public token to private savings and back | [Transactions](../README.md#proof-you-can-check), [journeys](../contracts/test/live-journey.test.ts) |
-| **User experience** | Plan without a wallet, plain messages, phone and laptop sizes tested. Phone speed not measured | [Design](design.md) |
+| **User experience** | Plan without a wallet, one clear next step on every money screen, plain messages, phone and laptop sizes tested. Phone speed not measured | [Design](design.md) |
 | **Mainnet readiness** | No administrator, a tested recovery for stuck rounds, and a list of what is missing. Security-reviewed in-house, not independently audited | [Our own check](self-check.md), [package for an auditor](for-auditors.md), [what is missing](roadmap.md#before-real-money) |
 
 ## Questions you may ask
