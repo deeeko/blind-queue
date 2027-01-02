@@ -559,7 +559,7 @@ footer nav { display: block; }
 footer h2 { font-size: 17px; letter-spacing: -.015em; margin-bottom: 6px; }
 footer nav a { width: fit-content; color: var(--quiet); }
 footer nav a:hover { color: var(--text); }
-.footer-bar .note { text-align: right; align-self: end; }
+.footer-bar .note { align-self: end; }
 .signature {
   border-top: 1px solid var(--line);
   display: flex;
@@ -735,7 +735,6 @@ html:not(.enhanced) .name::after { display: none; }
   summary { padding-block: 18px; font-size: 16px; }
   details p { padding-right: 8px; }
   .footer-bar { grid-template-columns: 1fr 1fr; padding: 36px 0; gap: 32px 20px; }
-  .footer-bar .note { text-align: left; grid-column: 1 / -1; }
   .signature { padding: .6em 0; }
 }
 @media (max-width: 370px) {
@@ -882,7 +881,6 @@ footer nav a { min-width:44px; }
 .personal-example .saving-track div {width:16.6667%}
 .personal-steps ol {list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:0;margin:36px 0 24px}
 .personal-steps li {padding:clamp(22px,2.5vw,38px);border:1px solid var(--edge);border-radius:26px;background:var(--panel)}
-.personal-steps li span {color:var(--accent);font-weight:650;font-variant-numeric:tabular-nums}
 .personal-steps h3 {margin:24px 0 10px;font-size:clamp(22px,2vw,30px);letter-spacing:-.03em}
 .personal-steps p,.personal-example p {color:var(--quiet);line-height:1.5}
 .personal-steps li p {font-size:clamp(16px,1.2vw,19px)}
@@ -900,7 +898,7 @@ footer nav a { min-width:44px; }
   #compare .saving-switch button {font-size:13px;padding:0}
 }
 .personal-steps li {display:flex;flex-direction:column;align-items:flex-start}
-.personal-steps li svg {width:118px;height:56px;align-self:center;margin-top:22px;stroke:var(--accent);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.personal-steps li svg {width:118px;height:56px;align-self:center;stroke:var(--accent);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .personal-steps li a {display:inline-flex;align-items:center;min-height:44px;margin-top:auto;color:var(--accent);font-weight:650}
 .personal-steps li a:hover {text-decoration:underline}
 .personal-steps li p {margin-bottom:16px}
@@ -909,13 +907,39 @@ footer nav a { min-width:44px; }
   .personal-steps li.draw svg > :last-child {animation-delay:.14s}
   @keyframes step-draw {from {stroke-dasharray:180;stroke-dashoffset:180} to {stroke-dasharray:180;stroke-dashoffset:0}}
 }
-@media(max-width:760px) {
+@media(max-width:860px) {
   .personal-steps li {position:relative}
   .personal-steps li svg {position:absolute;right:6px;top:12px;width:70px;height:36px;margin:0}
-  .personal-steps li span {padding-right:54px}
+  .personal-steps h3 {padding-right:64px}
 }
 .footer-bar .note:last-child {grid-column:1/-1;text-align:left}
 @media(max-width:1040px){
   .footer-bar {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}
-  .footer-bar .note {grid-column:1/-1;text-align:left}
+}
+/* The same saver, looked up twice. */
+.two-views {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:36px 0 24px}
+.two-views .saving-example {padding:clamp(22px,2.5vw,38px)}
+.two-views h3 {letter-spacing:-.01em;line-height:1.3;min-height:24px}
+.two-views .saving-example:first-child {background:var(--panel)}
+.two-views .saving-example:first-child h3 {color:var(--text)}
+.two-views p {margin-top:22px}
+.two-views strong {font-size:clamp(30px,4vw,60px);line-height:1.2;white-space:nowrap}
+.two-views + .note {max-width:54em;font-size:16px}
+.proof .wrap > div p {margin-top:22px;max-width:24em}
+.proof ul {list-style:none;margin:0;padding:0}
+.proof li {border-bottom:1px solid var(--line);padding:16px 0 22px}
+.proof li:first-child {border-top:1px solid var(--line)}
+.proof h3 {font-size:clamp(18px,1.6vw,25px);letter-spacing:-.015em}
+.proof h3 a {display:inline-flex;align-items:center;min-height:44px;line-height:1.36}
+.proof a {color:var(--accent)}
+.proof p a {text-decoration:underline;text-underline-offset:4px}
+.proof h3 a:hover {text-decoration:underline;text-underline-offset:4px}
+@media(max-width:720px){
+  .two-views {grid-template-columns:minmax(0,1fr);gap:12px;margin:22px 0 18px}
+  .two-views .saving-example {border-radius:20px;padding:18px 20px}
+  .two-views p {margin-top:12px}
+  .proof .wrap > div {margin-bottom:24px}
+  .proof h2 {margin-bottom:0}
+  .proof .wrap > div p {margin-top:14px;max-width:none}
+  .proof li {padding:8px 0 16px}
 }

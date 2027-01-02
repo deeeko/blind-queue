@@ -8,7 +8,7 @@ It is for people who keep money in a wallet whose address others know: a friend 
 
 - **Live app:** [blintra.vercel.app](https://blintra.vercel.app/app)
 - **Live vault:** [on BscScan](https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad), with its [source checked by Sourcify](https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad)
-- **For judges:** [the two-minute path and 50 answers](guide/for-judges.md)
+- **For judges:** [the two-minute path and 51 answers](guide/for-judges.md)
 - **Guide:** [using it](guide/using-blintra.md), [how it works](guide/how-it-works.md), [privacy](guide/privacy.md), [security](guide/security.md), [our own security check](guide/self-check.md), [roadmap](guide/roadmap.md)
 
 ![The Blintra dashboard: 570 in the wallet, 430 saved, a Laptop goal at 250 of 800, and buttons to deposit and withdraw](guide/images/dashboard.png)
@@ -111,7 +111,7 @@ The live vault never lends money out, so a round there pays in full, minus a fee
 - **Blintra depends on Zama.** Enough of its key operators together could read amounts, or report false ones and take the test tokens. Whoever controls the test token and Zama's contracts can change or restrict them, which could block withdrawals or move tokens. If tokens went missing that way, the first to collect would be paid first.
 - **Few savers make guessing easier.** So do converting money back and adding public money only when a deposit needs it.
 - **Your reading signature opens your amounts.** Another site that got one could read everything you save, so [sign only here](guide/privacy.md#the-reading-signature).
-- **The vault accepts 1,000,000 deposits in total.** Somebody could use them up for about 100 test BNB, or stop new private money for about 10 by flooding the free test token. Withdrawals would carry on. [How we got these numbers](guide/the-maths.md#what-it-costs)
+- **The vault accepts 1,000,000 deposits in total, ever.** About 20,000 people who save every week would use that up in a year, so real use needs a new vault with another limit. Somebody could also use them up on purpose for about 100 test BNB, or stop new private money for about 10 by flooding the free test token. Withdrawals would carry on. [How we got these numbers](guide/the-maths.md#what-it-costs)
 - **We can pause new deposits** for one day, then not again for three. We cannot pause withdrawals.
 - **A lost wallet means lost savings.** There is no recovery.
 

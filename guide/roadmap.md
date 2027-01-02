@@ -17,6 +17,7 @@
 | 1 January | **Lock money already saved.** A lock can be started on any goal that holds money and has no lock yet, also after a refresh. Before release we attacked it, and [closed a way to end up with the wrong number of days](self-check.md#the-new-choice-lock-money-already-saved) |
 | 2 January | **Calmer screens.** One filled button for your next step on the money pages, a clock time instead of a wait without an end, a reminder of an open withdrawal, and one line for what you saved that opens to the details. Nothing was taken away. [What we changed and why](design.md#problems-we-found-by-using-it) |
 | 2 January | **First locks on the public testnet.** A demo wallet of ours [made its money private](https://testnet.bscscan.com/tx/0xb2c73d02069d72d195b7756753706330b4778c557bffc6942c6acadd3d87740f) before its deposits, then locked one goal [for 365 days](https://testnet.bscscan.com/tx/0xb90dd913ff56dabe316b7287ac7405553e094dc24e4799fb59e3bc624799d0cf) and one [for a day](https://testnet.bscscan.com/tx/0xadd8607deddb2b3ac259c5ca444e2c45fdab5c9a8378d4b4e2f82d28decf1af6). Anybody can [try to open the long one](https://blintra.vercel.app/demo) without a wallet |
+| 2 January | **A home page you can check.** It now shows what others see of an ordinary wallet and of a Blintra goal, and links to the real lock, the live vault, the code and our own mistakes. The product names are gone from it. The judges' page says what we could and could not do [if Zama's network were hacked](for-judges.md#trust-and-control) |
 
 ## Next, on the testnet
 

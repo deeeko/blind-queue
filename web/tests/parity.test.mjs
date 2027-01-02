@@ -1,4 +1,5 @@
 ﻿import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { formatAmount, parseAmount } from '../src/logic/amount.ts'
@@ -17,6 +18,18 @@ test('landing savings steps match all six decimals of the local contract example
     return route.fulfill({ path: 'dist/site' + url.pathname })
   })
   await page.goto('http://localhost/index.html')
+  // What a stranger sees: the same address twice, and no readable amount or goal name on the Blintra side.
+  const [ordinary, goal] = await page.locator('.two-views .saving-example').allInnerTexts()
+  assert.match(ordinary, /1,250\.00/)
+  assert.equal(ordinary.match(/0x4f2a…81bc/g)?.length, 1)
+  assert.equal(goal.match(/0x4f2a…81bc/g)?.length, 1)
+  assert.doesNotMatch(goal, /\d[.,]\d|laptop|rent/i)
+  // The proof links lead to the vault the app really uses.
+  const { vault } = JSON.parse(readFileSync('src/deployment.json', 'utf8'))
+  const links = await page.locator('#proof a').evaluateAll(all => all.map(a => a.getAttribute('href')))
+  for (const link of ['/demo', 'https://github.com/deeeko/blintra', 'https://testnet.bscscan.com/address/' + vault,
+    'https://repo.sourcify.dev/97/' + vault]) assert.ok(links.includes(link), 'Missing ' + link)
+  assert.match(await page.locator('#proof').innerText(), /Not yet independently audited/)
   await page.getByRole('button',{name:'50 a week'}).click()
   assert.equal(await page.locator('#pace-total').innerText(),'200.00')
   assert.equal(await page.locator('#pace-left').innerText(),'400.00')

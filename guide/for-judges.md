@@ -148,6 +148,8 @@ One way would be a small withdrawal fee, fixed in a new vault so that nobody can
 
 **What if Zama's service stops?** Nothing can be deposited, newly requested or shown until it is back. A request already in a round can still be finished and collected by calling the vault directly. We have not tested a real outage.
 
+**What would you do if Zama's network were hacked?** Warn everybody, take deposits off our website, and pause new ones in the vault for a day, after which we have to wait three. We could not do more. The vault has no rescue button, so we could not move savings to safety or hide an amount again that somebody has already read. Attackers with enough of the keys could also take the test tokens, and we could neither stop that nor pay it back. Savers could try to take out what is not locked, as long as Zama's service answers and the tokens are still there. Locked money would have to wait for its date, even then. A written plan for incidents does not exist yet. It is on the list of [what is missing before real money](roadmap.md#before-real-money).
+
 **What if your website disappears?** The vault carries on without us. The code is public, so anybody can build and host the same app.
 
 **Can you change the vault, or fix a fault in it?** No. A fix means a new vault, and savers would have to move their money themselves. That is the other side of "nobody can change the rules".

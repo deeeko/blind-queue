@@ -337,6 +337,24 @@
       </div>
     </section>
 
+    <section class="section" id="seen" aria-labelledby="seen-title">
+      <div class="wrap">
+        <h2 id="seen-title">What others see when they look you up.</h2>
+        <div class="two-views">
+          <div class="saving-example">
+            <h3 class="saving-cap">Money in an ordinary wallet</h3>
+            <p>Balance</p><strong>1,250.00</strong>
+            <dl><div><dt>Your address</dt><dd>0x4f2a…81bc</dd></div></dl>
+          </div>
+          <div class="saving-example">
+            <h3 class="saving-cap"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Money in a Blintra goal</h3>
+            <p>Amount, encrypted</p><strong>0x8c5e…a27f</strong>
+            <dl><div><dt>Your address</dt><dd>0x4f2a…81bc</dd></div></dl>
+          </div>
+        </div>
+        <p class="note">Others still see your address, when you do something, how many goals you have and when a lock ends. Turning public money into private money, or back, shows that amount, and people can guess from it. Goal names are never sent. Sample numbers.</p>
+      </div>
+    </section>
     <section class="section" id="saving" aria-labelledby="saving-title">
       <div class="wrap saving-story">
         <div>
@@ -344,7 +362,7 @@
           <p>See how a weekly contribution changes your timeline.</p>
           <dl class="saving-options">
             <div><dt>Save</dt><dd>Plan flexible contributions. No automatic payments.</dd></div>
-            <div><dt>Lock</dt><dd>Plan a fixed term. No early access or interest.</dd></div>
+            <div><dt>Lock</dt><dd>Plan a fixed term, so you can’t spend it early. No interest.</dd></div>
             <div><dt>Plan</dt><dd>See how much to save each week or month.</dd></div>
           </dl>
 
@@ -353,7 +371,7 @@
         </div>
         <div class="saving-example personal-example">
           <div class="saving-cap"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Sample goal · New laptop</div>
-          <p>Target in USDCMock</p><strong>600.00</strong>
+          <p>Target in USDCMock, a test dollar</p><strong>600.00</strong>
           <div class="saving-switch js-only" role="group" aria-label="Sample weekly contribution">
             <button type="button" aria-pressed="true">25 a week</button>
             <button type="button" aria-pressed="false">50 a week</button>
@@ -369,21 +387,18 @@
     </section>
     <section id="how" class="section personal-steps"><div class="wrap">
       <h2>How Blintra works</h2>
-      <ol>
-        <li><span>01 · Blintra Savings</span>
-          <svg aria-hidden="true" viewBox="0 0 120 56"><circle cx="60" cy="28" r="23"/><circle cx="60" cy="28" r="14"/><path d="M60 28 84 4m-10 0h10v10"/></svg>
+      <ol role="list">
+        <li><svg aria-hidden="true" viewBox="0 0 120 56"><circle cx="60" cy="28" r="23"/><circle cx="60" cy="28" r="14"/><path d="M60 28 84 4m-10 0h10v10"/></svg>
           <h3>Set a goal</h3><p>Start without a wallet. Choose a target and see what to save each week or month.</p>
           <a href="/savings">Plan my savings →</a></li>
-        <li><span>02 · Blintra Reserve</span>
-          <svg aria-hidden="true" viewBox="0 0 120 56"><path d="M17 45h86M25 38V24h14v14M53 38V14h14v24M81 38V5h14v33"/></svg>
+        <li><svg aria-hidden="true" viewBox="0 0 120 56"><path d="M17 45h86M25 38V24h14v14M53 38V14h14v24M81 38V5h14v33"/></svg>
           <h3>Leave room for bills</h3><p>Try a contribution against bills and an unexpected cost. This check stays on your device and moves no money.</p>
-          <a href="/savings#reserve">Check my reserve →</a></li>
-        <li><span>03 · Blintra Vault</span>
-          <svg aria-hidden="true" viewBox="0 0 120 56"><rect x="40" y="23" width="40" height="28" rx="6"/><path d="M48 23V16a12 12 0 0 1 24 0v7M60 34v6"/></svg>
-          <h3>Choose your access</h3><p>Keep emergency plans flexible or plan a lock for 1–365 days. Withdrawals take time. A plan alone never locks funds.</p>
+          <a href="/savings#reserve">Check my bills →</a></li>
+        <li><svg aria-hidden="true" viewBox="0 0 120 56"><rect x="40" y="23" width="40" height="28" rx="6"/><path d="M48 23V16a12 12 0 0 1 24 0v7M60 34v6"/></svg>
+          <h3>Lock it if you want</h3><p>Keep emergency savings flexible, or lock a goal for 1–365 days. Nobody can release a lock early. Planning alone moves no money.</p>
           <a href="/deposit">Make a test deposit →</a></li>
       </ol>
-      <p class="note">The app shows whether deposits are open.</p>
+      <p class="note">Deposits take test money only. The app tells you if they are paused.</p>
     </div></section>
     <section id="hidden" class="section privacy" aria-labelledby="privacy-title">
       <div class="wrap">
@@ -400,7 +415,7 @@
             </li>
             <li class="zone public-side">
               <h3>Encrypted addition</h3>
-              <p>The Zama design adds encrypted amounts without displaying them.</p>
+              <p>Zama’s encryption adds the amounts without opening them.</p>
               <div class="spot" aria-hidden="true">
                 <span class="where">What everyone else sees</span>
                 <div class="sum">
@@ -413,7 +428,7 @@
             </li>
             <li class="zone">
               <h3>Your new balance</h3>
-              <p>Only authorized viewers could reveal the updated amount.</p>
+              <p>You can open it with your wallet. We can’t. Enough of Zama’s key operators together could.</p>
               <div class="spot" aria-hidden="true">
                 <span class="where">Your device</span>
                 <div class="amount" id="paid"><b class="plain">140.00</b><span class="code">0xb204…7e1d</span><svg class="icon"><use href="#unlock"/></svg></div>
@@ -422,17 +437,29 @@
           </ol>
           <span class="traveller code" aria-hidden="true"></span>
           <div class="sealing-foot">
-            <p class="note">Illustration only. No encryption runs on this page. Wallet addresses, transaction times and gas fees are public. Wrapping or unwrapping tokens can reveal amounts.</p>
+            <p class="note">Illustration only. No encryption runs on this page. Wallet addresses, times and network fees are public. So is every amount you turn private or back.</p>
             <button type="button" class="button secondary js-only" id="replay"><svg class="icon" aria-hidden="true"><use href="#retry"/></svg>Play again</button>
           </div>
         </div>
         </div></section>
+    <section class="section questions proof" id="proof" aria-labelledby="proof-title">
+      <div class="wrap">
+        <div><h2 id="proof-title">Check it yourself.</h2><p>Not yet independently audited. We attacked our own vault, published what we found, and prepared <a href="https://github.com/deeeko/blintra/blob/main/guide/for-auditors.md" rel="noopener">the files an outside auditor needs</a>. This vault takes test money only.</p></div>
+        <ul role="list">
+          <li><h3><a href="/demo">Try to open a real lock</a></h3><p>The live vault refuses to release the money early. No wallet needed.</p></li>
+          <li><h3><a href="https://testnet.bscscan.com/address/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad" rel="noopener">Look at the live vault</a></h3><p>BscScan shows every step to everybody. The amounts in goals are encrypted. Our demo saver made one public, for the test above.</p></li>
+          <li><h3><a href="https://github.com/deeeko/blintra" rel="noopener">Read the code</a></h3><p>The vault, the app and all tests. Sourcify, a public checking service, confirms that <a href="https://repo.sourcify.dev/97/0xA00BCF53800594b49BaAa4617DFC53cf8F22e1Ad" rel="noopener">the live vault runs this code</a>.</p></li>
+          <li><h3><a href="https://github.com/deeeko/blintra/blob/main/guide/self-check.md" rel="noopener">See what we got wrong</a></h3><p>The mistakes we found and fixed, and the limits that remain.</p></li>
+        </ul>
+      </div>
+    </section>
     <section class="section questions" id="questions" aria-labelledby="questions-title">
       <div class="wrap"><h2 id="questions-title">Good questions</h2><div>
         <details><summary>Is my plan a real deposit?</summary><p>No. Goals stay in this tab and clear on refresh or disconnect, unless you keep an encrypted copy in this browser. The wallet check is read-only. A deposit is a separate step, and the app shows whether deposits are open. Investment is not offered. Never send real funds.</p></details>
-        <details><summary>Can someone else spend my savings?</summary><p>The reference vault keeps a separate balance per wallet and does not lend. Each request is capped at that wallet’s available savings. The reference withdrawal process uses rounds and charges about 0.39% of the gross payout. Instant access is not promised.</p></details>
+        <details><summary>Can someone else spend my savings?</summary><p>Not through the vault, unless they have your wallet. It gives nobody, including us, a way to take your balance, and it does not lend. Two others could still block or take the tokens: enough of Zama’s key operators together, and the owner of the test token. Whoever controls your wallet controls your savings, and a lost wallet means lost savings. <a href="https://github.com/deeeko/blintra/blob/main/guide/privacy.md#who-has-to-be-trusted" rel="noopener">Who has to be trusted</a></p></details>
+        <details><summary>How do I get my money back?</summary><p>Ask for an amount. You can’t cancel a request. Requests wait together for up to five minutes. Then you, or anybody else, press Finish round, best within the hour. A minute later you collect. The fee is about 0.39% of what is paid out. Money in a lock has to wait for its end date.</p></details>
         <details><summary>Why not just use a private wallet?</summary><p>If you only want to hide the amount, a private token in your own wallet may be all you need. It can’t stop you from spending it. Here you can lock a goal for 1–365 days: the amount stays encrypted, and the vault has no way to release the money early, for you or for us. Others can see when the lock ends.</p></details>
-        <details><summary>When would a lock end?</summary><p>The term would start when your lock is confirmed. No early withdrawal is allowed. At maturity the principal can be released into available savings. Withdrawal is a separate step.</p></details>
+        <details><summary>When does a lock end?</summary><p>You choose 1 to 365 days, and they start when the network confirms your lock. Nobody can release it earlier. After the end date you release the money into your available savings. Withdrawing it is a separate step.</p></details>
         <details><summary>Does locking earn interest?</summary><p>No. The <a href="/savings?view=calculator">Savings Planner</a> estimates contributions and time to your goal. Locking pays no interest.</p></details>
         <details><summary>Who sees my numbers?</summary><p>Hiding numbers covers the screen. It does not encrypt your plan. Ordinary wallet balances are public. The confidential vault encrypts saved amounts. <a href="/privacy">Review privacy controls</a></p></details>
         <details><summary>What does keeping money private mean?</summary><p>The money stays yours and stays in your wallet. Only its amount is encrypted, so what you save from it later shows no amount. Others still see your address, when you move it, and each amount you turn private or back. They can guess from that. It isn’t locked and earns nothing. To spend it, convert it back first. <a href="/privacy.html#private-money">Read the full explanation</a></p></details>
@@ -466,9 +493,10 @@
       <div class="footer-bar">
         <nav aria-label="On this site">
           <h2>Blintra</h2>
-          <a href="#saving">Blintra Savings</a>
+          <a href="#saving">Savings</a>
           <a href="#how">How it works</a>
           <a href="#hidden">Privacy</a>
+          <a href="#proof">Check it yourself</a>
           <a href="#questions">Questions</a>
         </nav>
         <nav aria-label="Built with">
@@ -482,7 +510,6 @@
           <a href="privacy.html">Privacy policy</a>
           <a href="risks.html">Risks</a>
         </nav>
-        <p class="note">Blintra Savings · Goal planning<br>Blintra Vault · Status in the app<br>Blintra Reserve · Local check<br>Blintra Pay and Blintra Business · Planned</p>
         <p class="note">© 2026 Blintra</p>
       </div>
       <div class="signature"><svg aria-hidden="true"><use href="#mark"/></svg><span class="name" data-name="blintra">blintra</span></div>
